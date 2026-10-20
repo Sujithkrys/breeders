@@ -13,3 +13,5 @@
 - [Instagram reference learnings](reference_instagram_learnings.md) — 8–16 sound events/10s, VO coverage, signature moves
 - [New references Oct 2026](reference_new_references.md) — 97 videos+19 images; learnings docs/new-references.md; top picks Wispr Flow, CRED, UPI, postcards
 - [International audience](feedback_international.md) — no Indian languages or India-only concepts; global English films
+- [Video generator idea (paused)](project_video_generator_idea.md) — open-source local AI motion director for 30s launch videos, <1 GB
+- [Podcast edit style](feedback_podcast_edits.md) — type behind the speaker, aevytv-style graphic world, Inter Tight not Anton, esheet first

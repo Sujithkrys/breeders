@@ -43,3 +43,14 @@ Approved:
 - Use drawn graphics only as accents.
 
 Related: [[discuss-before-building]], [[no-serif-fonts]], [[made-in-claude-only]].
+
+**Repeated 2026-10-17 (Figma Motion v1 rejected):**
+- I used heavy 800-weight type, a plain travel-app example and full Figma-window shots, and the user said it looked average and like a screen recording.
+- Always use Pine's type system: Inter Tight, Regular in ink2 with Bold in ink for emphasis, −0.04em tracking, masked rise with blur.
+- Make the demo content premium. For example, an original wallet app with graphite, aurora and pearl cards.
+- Show the product's UI as isolated, large glass pieces in depth on Pine's LightBg, never as a full app window.
+
+**2026-10-19 (the "Written, not animated" reel):**
+- When the user asks to change one element, such as "change the Claude logo colour (it's orange)", act like a senior motion designer. Pick a deliberate, better option that fits the whole palette. Don't make literal minimal swaps; turning it black was called "noob".
+- The Claude mark is now a violet #C4B5FF → #8F7BFF → blue #2F7BFF gradient with a soft glow, never orange.
+- The user prefers dark backgrounds (#09090B).

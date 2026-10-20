@@ -79,3 +79,29 @@ The full recipe is in [`docs/claude-memory/feedback_render_on_request.md`](claud
 - **Encoding:** encode 300-frame segments and join them losslessly, because ffmpeg runs out of memory after about 339
   4K frames.
 - **Storage:** keep temp files on E:, and installs and caches on D:. C: is nearly full.
+
+## 2026-10-17 → 2026-10-20
+
+- **FigmaMotion:** a Figma Motion launch film (the Loop app, Figma-style cuts, the Bunty voiceover). Rendered to out/FigmaMotion-4K.mp4.
+- **ElonReel:** "Raw vs Claude", Elon on AI (an Economist interview cut).
+  - Split screen: raw on top, the Claude edit below.
+  - The speaker is matted out with RVM, so type can sit behind him.
+  - Graphics are in the aevytv style, with a "Comment AI" call to action.
+  - Rendered to out/ElonReel-4K.mp4.
+- **SfxReel:** a "Comment SOUND" reel of 24 sounds. Rendered to out/SfxReel-4K.mp4. The shareable pack is out/Breeders SFX Pack (50).zip.
+- **FramerFilm:** "Tempo · Built in Framer", 34 cuts. Built in Studio; waiting for its voiceover.
+- **ClaudeFull:**
+  - The "Holy sh*t" screen film, to be played on the user's monitor and filmed.
+  - The craft level was set by a 7-second test segment (src/claudemade/Calib.tsx).
+  - Voiceover: Liam from ElevenLabs, sped to 1.06×.
+  - Every cut and sound effect is synced to the words.
+  - Rendered to out/ClaudeFull-4K.mp4.
+- Rejected directions were kept as look sheets: neon (Looks), editorial type (TypeLooks), chrome (ChromeLooks) and matte (MatteLooks).
+- Lessons:
+  - Match the reference's craft: per-letter motion blur, light, a drifting camera, realistic UI.
+  - Text must be readable, not frame-filling.
+  - Use the real Claude orange only at the Claude moment.
+  - Use dark backgrounds.
+- Backups:
+  - The final renders and this session's transcript are copied to D:\Breeders-backup.
+  - Code is pushed to GitHub (Sujithkrys/breeders).

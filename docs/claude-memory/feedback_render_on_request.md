@@ -10,7 +10,7 @@ metadata:
 
 **Every final video is 4K** (3840×2160, `--scale=2`). The user said "our video should be 4k everytime" on 2026-10-14. Don't hand over 1080p as the final.
 
-Still render only when the user asks. Until then, keep changes reviewable in Remotion Studio (port 3011) and check them yourself with stills.
+**Never render anything (not even a short demo clip) until the user explicitly says "render"/"yes render"**. "Give a demo" means a Studio link, not an mp4 (2026-10-17 correction). **Never start a render on your own, not even after fixes** (the user, 2026-10-16: "dont ever start render without making all changes… i need to watch and tell the corrections"). The user watches in Studio, sends corrections, and only renders when they say so explicitly. Still render only when the user asks. Until then, keep changes reviewable in Remotion Studio (port 3011) and check them yourself with stills.
 - Start Studio detached: `Start-Process cmd.exe -ArgumentList '/k','cd /d E:\Breeders && npx remotion studio --port=3011'`. Port 3000 belongs to another app; 3001 is the user's E:\AgentV project.
 
 **Why:** the laptop (MX250 2 GB, 8 GB RAM, often <500 MB free) can't do a one-shot render. Chrome runs out of memory, and x264 at 4K fails to allocate memory when it runs beside Chrome.
