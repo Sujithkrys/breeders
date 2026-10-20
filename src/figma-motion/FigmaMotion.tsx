@@ -413,7 +413,7 @@ const shot = (n: number, t: number): Shot => {
             <div style={{ position: "absolute", inset: 0, opacity: 1 - out }}>
               <Title t={t} lines={[[["Design", 24.5], ["that", 24.6], ["moves.", 24.7]]]} size={120} style={{ left: 0, right: 0, top: 440 }} />
               <div style={{ position: "absolute", left: 0, right: 0, top: 610, display: "flex", justifyContent: "center", alignItems: "center", gap: 14, opacity: ramp(t, [25.1, 25.4]), fontFamily: TITLE, fontSize: 36, color: C.yellow, letterSpacing: "-0.02em" }}>
-                <FigmaMark size={40} /> Figma Motion · Open beta
+                <FigmaMark size={40} /> Figma Motion
               </div>
               <div style={{ position: "absolute", left: 0, right: 0, bottom: 96, textAlign: "center", fontFamily: UI, fontSize: 17, color: "rgba(255,255,255,0.45)", opacity: ramp(t, [25.5, 25.9]) }}>Unofficial film by Breeders · not affiliated with Figma</div>
             </div>

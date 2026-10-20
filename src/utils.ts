@@ -80,10 +80,12 @@ const FONT_FILES: [family: string, weight: string, file: string][] = [
   ["Geist Mono", "400", "geist-mono-latin-400-normal.woff2"],
   ["Geist Mono", "500", "geist-mono-latin-500-normal.woff2"],
   ...["300", "400", "500", "600", "700", "800"].map((w): [string, string, string] => ["Inter Tight", w, `inter-tight-latin-${w}-normal.woff2`]),
-  ...["300", "400", "500", "600"].map((w): [string, string, string] => ["Figtree", w, `figtree-latin-${w}-normal.woff2`]),
+  ...["300", "400", "500", "600", "700", "800"].map((w): [string, string, string] => ["Figtree", w, `figtree-latin-${w}-normal.woff2`]),
   ["Instrument Serif", "400", "instrument-serif-latin-400-normal.woff2"],
   ["Sora", "600", "sora-latin-600-normal.woff2"],
   ["Anton", "400", "anton-latin-400-normal.woff2"],
+  ...["700", "800", "900"].map((w): [string, string, string] => ["Unbounded", w, `unbounded-latin-${w}-normal.woff2`]),
+  ...["Satoshi", "General Sans", "Cabinet Grotesk", "Switzer"].flatMap((fam) => ["400", "500", "700"].map((w): [string, string, string] => [fam, w, `${fam.toLowerCase().replace(" ", "-")}-${w}.woff2`])),
   ["Sora", "700", "sora-latin-700-normal.woff2"],
   ...(
     [

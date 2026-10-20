@@ -43,6 +43,22 @@ import { PORTRAIT_DEMO, PortraitDemo } from "./rajini/PortraitDemo";
 import { RAJINI_DOTS, RajiniDots } from "./rajini/RajiniDots";
 import { SHEET, ThalaivarSheet } from "./rajini/ThalaivarSheet";
 import { FIGMA, FigmaMotion } from "./figma-motion/FigmaMotion";
+import { ELON, ElonReel } from "./elon/ElonReel";
+import { SFX_REEL, SfxReel } from "./sfxreel/SfxReel";
+import { FRAMER_LOOKS, FramerLooks } from "./framer/Looks";
+import { FRAMER_BOARD, FramerBoard } from "./framer/Board";
+import { FRAMER_FILM, FramerFilm } from "./framer/FramerFilm";
+import { CM_LOOKS, ClaudeMadeLooks } from "./claudemade/Looks";
+import { CLAUDE_MADE, ClaudeMade } from "./claudemade/Film";
+import { TYPE_LOOKS, TypeLooks } from "./claudemade/TypeLooks";
+import { PALETTE_TEST, PaletteTest } from "./claudemade/Palettes";
+import { CHROME_LOOKS, ChromeLooks } from "./claudemade/ChromeLooks";
+import { MATTE_LOOKS, MatteLooks } from "./claudemade/MatteLooks";
+import { TYPE_TEST, TypeTest } from "./claudemade/TypeTest";
+import { VIRAL, Viral } from "./claudemade/Viral";
+import { VIRAL2, Viral2 } from "./claudemade/Viral2";
+import { CALIB, Calib } from "./claudemade/Calib";
+import { FULL, ClaudeFull } from "./claudemade/Full";
 import { loadFonts, toFrames } from "./utils";
 
 loadFonts();
@@ -50,6 +66,22 @@ loadFonts();
 export const RemotionRoot: React.FC = () => {
   return (
     <>
+      <Composition id="ClaudeFull" component={ClaudeFull} durationInFrames={Math.round(FULL.seconds * FULL.fps)} fps={FULL.fps} width={FULL.width} height={FULL.height} />
+      <Composition id="Calib" component={Calib} durationInFrames={CALIB.seconds * CALIB.fps} fps={CALIB.fps} width={CALIB.width} height={CALIB.height} />
+      <Composition id="ClaudeViral2" component={Viral2} durationInFrames={Math.round(VIRAL2.seconds * VIRAL2.fps)} fps={VIRAL2.fps} width={VIRAL2.width} height={VIRAL2.height} />
+      <Composition id="ClaudeViral" component={Viral} durationInFrames={Math.round(VIRAL.seconds * VIRAL.fps)} fps={VIRAL.fps} width={VIRAL.width} height={VIRAL.height} />
+      <Composition id="TypeTest" component={TypeTest} durationInFrames={TYPE_TEST.frames} fps={TYPE_TEST.fps} width={TYPE_TEST.width} height={TYPE_TEST.height} />
+      <Composition id="MatteLooks" component={MatteLooks} durationInFrames={MATTE_LOOKS.frames} fps={MATTE_LOOKS.fps} width={MATTE_LOOKS.width} height={MATTE_LOOKS.height} />
+      <Composition id="ChromeLooks" component={ChromeLooks} durationInFrames={CHROME_LOOKS.frames} fps={CHROME_LOOKS.fps} width={CHROME_LOOKS.width} height={CHROME_LOOKS.height} />
+      <Composition id="PaletteTest" component={PaletteTest} durationInFrames={PALETTE_TEST.frames} fps={PALETTE_TEST.fps} width={PALETTE_TEST.width} height={PALETTE_TEST.height} />
+      <Composition id="TypeLooks" component={TypeLooks} durationInFrames={TYPE_LOOKS.frames} fps={TYPE_LOOKS.fps} width={TYPE_LOOKS.width} height={TYPE_LOOKS.height} />
+      <Composition id="ClaudeMade" component={ClaudeMade} durationInFrames={CLAUDE_MADE.seconds * CLAUDE_MADE.fps} fps={CLAUDE_MADE.fps} width={CLAUDE_MADE.width} height={CLAUDE_MADE.height} />
+      <Composition id="ClaudeMadeLooks" component={ClaudeMadeLooks} durationInFrames={CM_LOOKS.frames} fps={CM_LOOKS.fps} width={CM_LOOKS.width} height={CM_LOOKS.height} />
+      <Composition id="FramerFilm" component={FramerFilm} durationInFrames={FRAMER_FILM.seconds * FRAMER_FILM.fps} fps={FRAMER_FILM.fps} width={FRAMER_FILM.width} height={FRAMER_FILM.height} />
+      <Composition id="FramerBoard" component={FramerBoard} durationInFrames={FRAMER_BOARD.frames} fps={FRAMER_BOARD.fps} width={FRAMER_BOARD.width} height={FRAMER_BOARD.height} />
+      <Composition id="FramerLooks" component={FramerLooks} durationInFrames={FRAMER_LOOKS.frames} fps={FRAMER_LOOKS.fps} width={FRAMER_LOOKS.width} height={FRAMER_LOOKS.height} />
+      <Composition id="SfxReel" component={SfxReel} durationInFrames={SFX_REEL.seconds * SFX_REEL.fps} fps={SFX_REEL.fps} width={SFX_REEL.width} height={SFX_REEL.height} />
+      <Composition id="ElonReel" component={ElonReel} durationInFrames={Math.round(ELON.seconds * ELON.fps)} fps={ELON.fps} width={ELON.width} height={ELON.height} />
       <Composition id="FigmaMotion" component={FigmaMotion} durationInFrames={Math.round(FIGMA.seconds * FIGMA.fps)} fps={FIGMA.fps} width={FIGMA.width} height={FIGMA.height} />
       <Composition id="ThalaivarSheet" component={ThalaivarSheet} durationInFrames={SHEET.frames} fps={SHEET.fps} width={SHEET.width} height={SHEET.height} />
       <Composition id="RajiniDots" component={RajiniDots} durationInFrames={Math.round(RAJINI_DOTS.seconds * RAJINI_DOTS.fps)} fps={RAJINI_DOTS.fps} width={RAJINI_DOTS.width} height={RAJINI_DOTS.height} />
