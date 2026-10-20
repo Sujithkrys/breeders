@@ -1,4 +1,4 @@
-// Sound for ClaudeFull (src/claudemade/Full.tsx) -> public/claudefull/mix2.wav. Usage: node scripts/compose-full.mjs [vo.mp3] [voStart]
+// Sound for ClaudeFull (src/claudemade/Full.tsx) -> public/claudefull/mix5.wav. Usage: node scripts/compose-full.mjs [vo.mp3] [voStart]
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -12,9 +12,9 @@ const SR = 44100;
 const S = { body: 43.5 };
 const DUR = S.body;
 const N = Math.round(SR * DUR);
-const VO_FILE = process.argv[2] ?? join(ROOT, "audio/claudefull-vo.wav"); // Liam, sped to 1.06× (pitch kept)
+const VO_FILE = process.argv[2] ?? join(ROOT, "audio/claudefull-vo.wav"); // Liam, 1.06× (pitch kept), natural pauses
 const VO_AT = Number(process.argv[3] ?? 0.1);
-const CUTS = [0, 0.55, 1.5, 1.92, 2.18, 3.62, 4.95, 5.25, 5.55, 6.45, 7.72, 9.5, 12.5, 15.25, 15.62, 16.6, 21.55, 22.6, 25.75, 27.45, 28.1, 32.2, 35.0, 35.55, 37.7, 38.5, 39.65];
+const CUTS = [0, 0.55, 1.5, 1.92, 2.18, 3.62, 4.95, 5.25, 5.55, 6.45, 7.72, 9.5, 11.2, 12.5, 14.27, 15.25, 15.62, 16.6, 18.05, 18.82, 19.68, 20.33, 21.55, 22.6, 24.2, 25.05, 25.75, 27.45, 28.1, 32.2, 33.3, 35.0, 35.55, 37.7, 38.5, 39.65];
 
 const cache = new Map();
 const decode = (path) => {
@@ -57,9 +57,11 @@ const peakOf = (name) => {
   return Math.max(0, at);
 };
 // place a sound so its loudest moment lands on `t`
-const hit = (name, t, gain, opts = {}) => put(opts.big ? BIG : FX, sfx(name), t - peakOf(name), { gain, ...opts });
+const HOLDS = [];
+const hold = (x) => x + HOLDS.reduce((a, [p, d]) => (x > p ? a + d : a), 0);
+const hit = (name, t0, gain, opts = {}, t = hold(t0)) => put(opts.big ? BIG : FX, sfx(name), t - peakOf(name), { gain, ...opts });
 // play from the file's start (for sounds whose start matters, like typing)
-const at = (name, t, gain, opts = {}) => put(opts.big ? BIG : FX, sfx(name), t, { gain, ...opts });
+const at = (name, t0, gain, opts = {}, t = hold(t0)) => put(opts.big ? BIG : FX, sfx(name), t, { gain, ...opts });
 
 
 
@@ -72,32 +74,34 @@ const WH = ["Swishes/Fast swish.wav", "Swishes/Fast zing.wav", "Swishes/Short wh
 CUTS.slice(1).forEach((x, i) => { hit(WH[i % 4], x, 0.22, { pan: (i % 3 - 1) * 0.2 }); hit(CLICK, x, 0.13); });
 // HOLY SH*T.
 hit("Swishes/Future zing.wav", 0.05, 0.2); hit(IMP, 0.6, 0.45, { big: true }); hit("Subdrop Low+Hi/SD_Low+Hi_02.wav", 0.6, 0.4, { big: true });
-// editing app: window slides up, the blade, sparks
+// editing app: blade, sparks
 hit("Swishes/Delay woosh.wav", 2.3, 0.16); hit("Swishes/Sharp swoosh.wav", 3.15, 0.34); hit("Wine Glass Shatter.mp3", 3.2, 0.12); hit(IMP, 3.25, 0.34, { big: true });
-// 30 days: the counter ticks, DAYS lands
+// 30 days
 for (let i = 0; i < 10; i++) hit("Clicks/Click_03.wav", 3.62 + i * 0.06, 0.09); hit(IMP, 4.07, 0.24, { big: true });
-// frame: corners slam, shutter
+// frame
 hit(IMP, 5.42, 0.24, { big: true }); hit("camera shot flash 2.wav", 5.45, 0.16);
-// written by Claude: the mark assembles, flare, sparks
+// written by Claude
 hit("shot light energy.mp3", 6.7, 0.24); hit("Swishes/Golden swoosh.wav", 6.75, 0.24); hit(IMP, 6.95, 0.36, { big: true }); hit("Bells/Bells 03.wav", 7.1, 0.12);
-// not a template / not a plugin: two slashes
+// not a template / plugin
 [8.07, 8.77].forEach((x) => { hit(IMP, x, 0.24, { big: true }); hit("Swishes/Short whip.wav", x, 0.16); });
-// MCP: nodes pop, the cursor clicks, the blade, the split
+// MCP: pops, clicks, blade
 [9.5, 9.7, 9.9].forEach((x) => hit(POP, x + 0.1, 0.16)); [10.4, 10.7].forEach((x) => hit(MC, x, 0.24));
 hit("Swishes/Sharp swoosh.wav", 10.85, 0.32); hit(IMP, 10.95, 0.38, { big: true }); hit("Subdrop Low+Hi/SD_Low+Hi_04.wav", 11.0, 0.26, { big: true });
-// direct pipeline
-[12.5, 12.75, 13.0].forEach((x) => hit(POP, x + 0.1, 0.18)); hit("shot light energy.mp3", 13.3, 0.22);
-// the prompt types, send
-at(TYPE, 16.85, 0.28, { from: 0.4, len: 3.7, fadeOut: 0.15 }); hit(MC, 20.7, 0.4); hit("Iphone Send.wav", 20.75, 0.22);
-// seconds later… the showreel: type, 3D, camera
-hit("ES_Riser Suction 5 - SFX Producer.mp3", 21.6, 0.16); hit(IMP, 22.65, 0.36, { big: true }); hit("Swishes/Future zing.wav", 24.2, 0.24); hit(IMP, 24.25, 0.22, { big: true }); hit("Swishes/Space ship fly by.wav", 25.1, 0.24);
-// all on the beat: four markers
+hit(IMP, 11.25, 0.22, { big: true });
+// direct pipeline, AS CODE
+[12.55, 12.76, 12.97].forEach((x) => hit(POP, x + 0.05, 0.18)); hit("shot light energy.mp3", 13.2, 0.2); hit(IMP, 14.32, 0.36, { big: true });
+// prompt, send, the slams
+at(TYPE, 16.7, 0.28, { from: 0.4, len: 1.35, fadeOut: 0.1 }); hit(MC, 18.0, 0.36); hit("Iphone Send.wav", 18.02, 0.2);
+[18.05, 18.82, 19.68, 20.33].forEach((x) => hit(IMP, x + 0.05, 0.22, { big: true }));
+// seconds later… type, 3D, camera
+hit("ES_Riser Suction 5 - SFX Producer.mp3", 21.6, 0.16); hit(IMP, 22.65, 0.36, { big: true }); hit(IMP, 24.25, 0.28, { big: true }); hit("Swishes/Space ship fly by.wav", 25.05, 0.26);
+// all on the beat
 [0.12, 0.36, 0.6, 0.84].forEach((p) => { hit(IMP, 25.75 + p * 1.6, 0.22, { big: true }); hit(POP, 25.75 + p * 1.6, 0.16); });
-// old editor: a pop per label (timeline · layers · keyframes · graph editor · render · redo)
+// old editor labels
 for (let i = 0; i < 6; i++) hit(POP, 28.1 + i * 0.74 + 0.1, 0.18, { pan: (i % 3 - 1) * 0.3 }); hit("Glitch transition sounds/T6.wav", 31.9, 0.14);
-// the slice, 8 hours
-hit("Swishes/Sharp swoosh.wav", 32.25, 0.34); hit("Wine Glass Shatter.mp3", 32.3, 0.14); hit("Subdrop Low+Hi/SD_Low+Hi_04.wav", 32.45, 0.3, { big: true }); hit(IMP, 32.8, 0.32, { big: true });
-// now: describe · watch · ship
+// the slice, 8 hours, 30 seconds
+hit("Swishes/Sharp swoosh.wav", 32.25, 0.34); hit("Wine Glass Shatter.mp3", 32.3, 0.14); hit("Subdrop Low+Hi/SD_Low+Hi_04.wav", 32.45, 0.3, { big: true }); hit(IMP, 32.8, 0.32, { big: true }); hit(IMP, 33.35, 0.26, { big: true });
+// now
 hit(IMP, 35.05, 0.36, { big: true }); [35.55, 36.25, 36.95].forEach((x) => { hit(POP, x + 0.15, 0.22); hit("Digital HUD Interface Sounds/Select - 01.wav", x + 0.15, 0.12); });
 // cta
 hit("Swishes/Golden swoosh.wav", 39.75, 0.26); hit("Bells/Bells 03.wav", 40.1, 0.14);
@@ -150,7 +154,7 @@ const gr = new Float32Array(N);
     gr[j] = g;
   }
 }
-const out = join(ROOT, "public/claudefull/mix2.wav");
+const out = join(ROOT, "public/claudefull/mix5.wav");
 mkdirSync(dirname(out), { recursive: true });
 const buf = Buffer.alloc(44 + N * 4);
 buf.write("RIFF", 0); buf.writeUInt32LE(36 + N * 4, 4); buf.write("WAVE", 8);
