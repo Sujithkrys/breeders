@@ -1,6 +1,6 @@
 # Waveform peaks for the SFX reel: each chosen sound -> 64 peak bins + duration, into public/sfxreel/waves.json
 import json, subprocess, sys, numpy as np
-SFX = "E:/Breeders/audio/sfx/"
+SFX = "D:/Breeders/audio/sfx/"
 PICK = [
  ("Golden swoosh", "Swishes/Golden swoosh.wav"), ("Nova zing", "Swishes/Future zing.wav"), ("Titan hit", "05 Impact.wav"),
  ("Glass bells", "Bells/Bells 03.wav"), ("UI select", "Digital HUD Interface Sounds/Select - 01.wav"), ("Grand hit", "03 Grand Hit A.wav"),
@@ -20,5 +20,5 @@ for name, f in PICK:
     bins = np.array_split(x, 64)
     pk = np.array([b.max() if len(b) else 0 for b in bins]); pk = pk / (pk.max() + 1e-9)
     out.append({"name": name, "file": f, "dur": round(len(x) / 22050, 2), "peaks": [round(float(v), 3) for v in pk]})
-json.dump(out, open("E:/Breeders/public/sfxreel/waves.json", "w"), indent=0)
+json.dump(out, open("D:/Breeders/public/sfxreel/waves.json", "w"), indent=0)
 print([(o["name"], o["dur"]) for o in out])

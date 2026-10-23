@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 // Bundles and per-still render folders go to E: (out/.tmp), not C:\...\Temp, and are removed at the end: each still
 // leaves a ~10 MB folder behind, and a few hundred of them filled the system drive.
-const TMP = join(ROOT, `out/.tmp-${process.pid}`); // per run: a locked file left by an earlier run cannot block this one
+const TMP = `D:/render/.tmp-stills-${process.pid}`; // D: has room; E: filled up // per run: a locked file left by an earlier run cannot block this one
 rmSync(TMP, { recursive: true, force: true, maxRetries: 3 });
 mkdirSync(TMP, { recursive: true });
 process.env.TEMP = process.env.TMP = TMP;
@@ -25,4 +25,5 @@ for (const s of secs) {
   await renderStill({ serveUrl, composition, frame, output, scale: Number(process.env.SCALE ?? 0.5), ...(process.env.GL ? { chromiumOptions: { gl: process.env.GL } } : {}) });
   console.log(output);
 }
-rmSync(TMP, { recursive: true, force: true, maxRetries: 3 });
+// a video the compositor still holds can block the cleanup; the next run uses its own folder anyway
+try { rmSync(TMP, { recursive: true, force: true, maxRetries: 3 }); } catch {}

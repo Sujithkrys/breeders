@@ -30,6 +30,15 @@ import { MustangRealFrames } from "./mustang/RealFrames";
 import { MustangWorldFrames } from "./mustang/WorldFrames";
 import { MUSTANG, MustangBeatIt } from "./mustang/Film";
 import { BEATME, MustangBeatMe } from "./mustang/BeatMe";
+import { FLOWCUT, MustangFlowCut } from "./mustang/FlowCut";
+import { RAJINI_FILMS, RajiniFilms } from "./rajini/films/RajiniFilms";
+import { RAJINI_FILMS_LOOKS, RajiniFilmsLooks } from "./rajini/films/Looks";
+import { PRABHAS_TEST, PrabhasTest } from "./prabhas/Archive";
+import { LIFT_LOOKS, LiftLooks } from "./lift/Looks";
+import { PEOPLE_TEST, PeopleTest } from "./lift/PeopleTest";
+import { LIFT_FILM, LiftFilm } from "./lift/LiftFilm";
+import { LIFT_COVER, LiftCover } from "./lift/Cover";
+import { RAJINI_ESHEET, RajiniEsheet } from "./rajini/films/Esheet";
 import { SpotifyStems, STEMS_FILM } from "./spotify-stems/StemsFilm";
 import { YAAD, YaadFilm } from "./yaad/YaadFilm";
 import { HUKUM, HukumReel } from "./hukum/HukumReel";
@@ -44,6 +53,7 @@ import { RAJINI_DOTS, RajiniDots } from "./rajini/RajiniDots";
 import { SHEET, ThalaivarSheet } from "./rajini/ThalaivarSheet";
 import { FIGMA, FigmaMotion } from "./figma-motion/FigmaMotion";
 import { ELON, ElonReel } from "./elon/ElonReel";
+import { CAT, CatReel } from "./catreel/CatReel";
 import { SFX_REEL, SfxReel } from "./sfxreel/SfxReel";
 import { FRAMER_LOOKS, FramerLooks } from "./framer/Looks";
 import { FRAMER_BOARD, FramerBoard } from "./framer/Board";
@@ -81,6 +91,7 @@ export const RemotionRoot: React.FC = () => {
       <Composition id="FramerBoard" component={FramerBoard} durationInFrames={FRAMER_BOARD.frames} fps={FRAMER_BOARD.fps} width={FRAMER_BOARD.width} height={FRAMER_BOARD.height} />
       <Composition id="FramerLooks" component={FramerLooks} durationInFrames={FRAMER_LOOKS.frames} fps={FRAMER_LOOKS.fps} width={FRAMER_LOOKS.width} height={FRAMER_LOOKS.height} />
       <Composition id="SfxReel" component={SfxReel} durationInFrames={SFX_REEL.seconds * SFX_REEL.fps} fps={SFX_REEL.fps} width={SFX_REEL.width} height={SFX_REEL.height} />
+      <Composition id="CatReel" component={CatReel} durationInFrames={Math.round(CAT.seconds * CAT.fps)} fps={CAT.fps} width={CAT.width} height={CAT.height} />
       <Composition id="ElonReel" component={ElonReel} durationInFrames={Math.round(ELON.seconds * ELON.fps)} fps={ELON.fps} width={ELON.width} height={ELON.height} />
       <Composition id="FigmaMotion" component={FigmaMotion} durationInFrames={Math.round(FIGMA.seconds * FIGMA.fps)} fps={FIGMA.fps} width={FIGMA.width} height={FIGMA.height} />
       <Composition id="ThalaivarSheet" component={ThalaivarSheet} durationInFrames={SHEET.frames} fps={SHEET.fps} width={SHEET.width} height={SHEET.height} />
@@ -95,6 +106,15 @@ export const RemotionRoot: React.FC = () => {
       <Composition id="HukumReel" component={HukumReel} durationInFrames={Math.round(HUKUM.seconds * HUKUM.fps)} fps={HUKUM.fps} width={HUKUM.width} height={HUKUM.height} />
       <Composition id="YaadFilm" component={YaadFilm} durationInFrames={Math.round(YAAD.seconds * YAAD.fps)} fps={YAAD.fps} width={YAAD.width} height={YAAD.height} />
       <Composition id="SpotifyStems" component={SpotifyStems} durationInFrames={Math.round(STEMS_FILM.seconds * STEMS_FILM.fps)} fps={STEMS_FILM.fps} width={STEMS_FILM.width} height={STEMS_FILM.height} />
+      <Composition id="RajiniEsheet" component={RajiniEsheet} durationInFrames={RAJINI_ESHEET.frames} fps={RAJINI_ESHEET.fps} width={RAJINI_ESHEET.width} height={RAJINI_ESHEET.height} />
+      <Composition id="PrabhasTest" component={PrabhasTest} durationInFrames={PRABHAS_TEST.seconds * PRABHAS_TEST.fps} fps={PRABHAS_TEST.fps} width={PRABHAS_TEST.width} height={PRABHAS_TEST.height} />
+      <Composition id="LiftCover" component={LiftCover} durationInFrames={LIFT_COVER.frames} fps={LIFT_COVER.fps} width={LIFT_COVER.width} height={LIFT_COVER.height} />
+      <Composition id="LiftFilm" component={LiftFilm} durationInFrames={LIFT_FILM.seconds * LIFT_FILM.fps} fps={LIFT_FILM.fps} width={LIFT_FILM.width} height={LIFT_FILM.height} />
+      <Composition id="PeopleTest" component={PeopleTest} durationInFrames={PEOPLE_TEST.frames} fps={PEOPLE_TEST.fps} width={PEOPLE_TEST.width} height={PEOPLE_TEST.height} />
+      <Composition id="LiftLooks" component={LiftLooks} durationInFrames={LIFT_LOOKS.frames} fps={LIFT_LOOKS.fps} width={LIFT_LOOKS.width} height={LIFT_LOOKS.height} />
+      <Composition id="RajiniFilmsLooks" component={RajiniFilmsLooks} durationInFrames={RAJINI_FILMS_LOOKS.frames} fps={RAJINI_FILMS_LOOKS.fps} width={RAJINI_FILMS_LOOKS.width} height={RAJINI_FILMS_LOOKS.height} />
+      <Composition id="RajiniFilms" component={RajiniFilms} durationInFrames={Math.round(RAJINI_FILMS.seconds * RAJINI_FILMS.fps)} fps={RAJINI_FILMS.fps} width={RAJINI_FILMS.width} height={RAJINI_FILMS.height} />
+      <Composition id="MustangFlowCut" component={MustangFlowCut} durationInFrames={Math.round(FLOWCUT.seconds * FLOWCUT.fps)} fps={FLOWCUT.fps} width={FLOWCUT.width} height={FLOWCUT.height} />
       <Composition id="MustangBeatMe" component={MustangBeatMe} durationInFrames={Math.round(BEATME.seconds * BEATME.fps)} fps={BEATME.fps} width={BEATME.width} height={BEATME.height} />
       <Composition id="MustangBeatIt" component={MustangBeatIt} durationInFrames={Math.round(MUSTANG.seconds * MUSTANG.fps)} fps={MUSTANG.fps} width={MUSTANG.width} height={MUSTANG.height} />
       <Composition id="MustangWorldFrames" component={MustangWorldFrames} durationInFrames={3} fps={30} width={1920} height={1080} />

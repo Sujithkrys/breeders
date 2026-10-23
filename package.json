@@ -10,6 +10,7 @@
     "@react-three/postprocessing": "^3.2.0",
     "@remotion/cli": "4.0.529",
     "@remotion/fonts": "4.0.529",
+    "@remotion/layout-utils": "^4.0.529",
     "@remotion/motion-blur": "^4.0.529",
     "@remotion/tailwind-v4": "4.0.529",
     "@remotion/three": "^4.0.529",
