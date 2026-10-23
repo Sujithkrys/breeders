@@ -1,0 +1,9 @@
+24
+48
+72
+96
+120
+144
+168
+192
+done 192 frames -> public/catreel/matte/clip-2.webm

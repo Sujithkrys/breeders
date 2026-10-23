@@ -1,0 +1,525 @@
+{
+ "fps": 30,
+ "seconds": 54.844,
+ "scenes": [
+  {
+   "k": "hook",
+   "t": 0.0,
+   "line": 0,
+   "text": "This is how I make my videos look this good, with Claude. Watch.",
+   "lineT": 0.1,
+   "lineLen": 3.96,
+   "words": [
+    [
+     "This",
+     -0.045
+    ],
+    [
+     "is",
+     0.215
+    ],
+    [
+     "how",
+     0.375
+    ],
+    [
+     "I",
+     0.535
+    ],
+    [
+     "make",
+     0.655
+    ],
+    [
+     "my",
+     0.775
+    ],
+    [
+     "videos",
+     0.955
+    ],
+    [
+     "look",
+     1.255
+    ],
+    [
+     "this",
+     1.535
+    ],
+    [
+     "good,",
+     1.895
+    ],
+    [
+     "with",
+     2.475
+    ],
+    [
+     "Claude.",
+     2.735
+    ],
+    [
+     "Watch.",
+     3.555
+    ]
+   ],
+   "len": 4.51
+  },
+  {
+   "k": "home",
+   "t": 4.51,
+   "len": 1.1
+  },
+  {
+   "k": "depth",
+   "t": 5.61,
+   "line": 1,
+   "text": "Want your title behind your head?",
+   "lineT": 7.11,
+   "lineLen": 1.499,
+   "words": [
+    [
+     "Want",
+     -0.055
+    ],
+    [
+     "your",
+     0.145
+    ],
+    [
+     "title",
+     0.325
+    ],
+    [
+     "behind",
+     0.705
+    ],
+    [
+     "your",
+     0.925
+    ],
+    [
+     "head?",
+     1.165
+    ]
+   ],
+   "len": 3.8,
+   "cmd": "/depth-title"
+  },
+  {
+   "k": "orbit",
+   "t": 9.41,
+   "line": 2,
+   "text": "Or your product floating around you?",
+   "lineT": 10.91,
+   "lineLen": 1.67,
+   "words": [
+    [
+     "Or",
+     -0.056
+    ],
+    [
+     "your",
+     0.104
+    ],
+    [
+     "product",
+     0.224
+    ],
+    [
+     "floating",
+     0.564
+    ],
+    [
+     "around",
+     0.944
+    ],
+    [
+     "you?",
+     1.304
+    ]
+   ],
+   "len": 3.8,
+   "cmd": "/ui-orbit"
+  },
+  {
+   "k": "wall",
+   "t": 13.21,
+   "line": 3,
+   "text": "Put your app on the wall behind you.",
+   "lineT": 14.71,
+   "lineLen": 1.914,
+   "words": [
+    [
+     "Put",
+     -0.038
+    ],
+    [
+     "your",
+     0.122
+    ],
+    [
+     "app",
+     0.282
+    ],
+    [
+     "on",
+     0.542
+    ],
+    [
+     "the",
+     0.742
+    ],
+    [
+     "wall",
+     0.862
+    ],
+    [
+     "behind",
+     1.142
+    ],
+    [
+     "you.",
+     1.462
+    ]
+   ],
+   "len": 3.864,
+   "cmd": "/wall-screen"
+  },
+  {
+   "k": "track",
+   "t": 17.074,
+   "line": 4,
+   "text": "Labels that follow you around.",
+   "lineT": 18.574,
+   "lineLen": 1.854,
+   "words": [
+    [
+     "Labels",
+     0.029
+    ],
+    [
+     "that",
+     0.489
+    ],
+    [
+     "follow",
+     0.689
+    ],
+    [
+     "you",
+     1.049
+    ],
+    [
+     "around.",
+     1.269
+    ]
+   ],
+   "len": 3.804,
+   "cmd": "/track-label"
+  },
+  {
+   "k": "keynote",
+   "t": 20.878,
+   "line": 5,
+   "text": "Show your app like a keynote.",
+   "lineT": 22.378,
+   "lineLen": 1.676,
+   "words": [
+    [
+     "Show",
+     0.062
+    ],
+    [
+     "your",
+     0.222
+    ],
+    [
+     "app",
+     0.382
+    ],
+    [
+     "like",
+     0.702
+    ],
+    [
+     "a",
+     0.902
+    ],
+    [
+     "keynote.",
+     1.042
+    ]
+   ],
+   "len": 3.8,
+   "cmd": "/keynote-device"
+  },
+  {
+   "k": "split",
+   "t": 24.678,
+   "line": 6,
+   "text": "Show the proof, side by side.",
+   "lineT": 26.178,
+   "lineLen": 2.071,
+   "words": [
+    [
+     "Show",
+     -0.047
+    ],
+    [
+     "the",
+     0.213
+    ],
+    [
+     "proof,",
+     0.353
+    ],
+    [
+     "side",
+     1.073
+    ],
+    [
+     "by",
+     1.393
+    ],
+    [
+     "side.",
+     1.573
+    ]
+   ],
+   "len": 4.021,
+   "cmd": "/split-screen"
+  },
+  {
+   "k": "rank",
+   "t": 28.699,
+   "line": 7,
+   "text": "Rank anything in seconds.",
+   "lineT": 30.199,
+   "lineLen": 2.048,
+   "words": [
+    [
+     "Rank",
+     0.05
+    ],
+    [
+     "anything",
+     0.25
+    ],
+    [
+     "in",
+     0.81
+    ],
+    [
+     "seconds.",
+     1.23
+    ]
+   ],
+   "len": 3.998,
+   "cmd": "/rank-it"
+  },
+  {
+   "k": "data",
+   "t": 32.697,
+   "line": 8,
+   "text": "Numbers that pop the moment you say them.",
+   "lineT": 34.197,
+   "lineLen": 2.258,
+   "words": [
+    [
+     "Numbers",
+     0.042
+    ],
+    [
+     "that",
+     0.382
+    ],
+    [
+     "pop",
+     0.602
+    ],
+    [
+     "the",
+     0.862
+    ],
+    [
+     "moment",
+     1.122
+    ],
+    [
+     "you",
+     1.502
+    ],
+    [
+     "say",
+     1.762
+    ],
+    [
+     "them.",
+     1.962
+    ]
+   ],
+   "len": 4.208,
+   "cmd": "/data-pop"
+  },
+  {
+   "k": "freeze",
+   "t": 36.905,
+   "line": 9,
+   "text": "An intro like a movie.",
+   "lineT": 38.405,
+   "lineLen": 1.486,
+   "words": [
+    [
+     "An",
+     -0.025
+    ],
+    [
+     "intro",
+     0.135
+    ],
+    [
+     "like",
+     0.535
+    ],
+    [
+     "a",
+     0.815
+    ],
+    [
+     "movie.",
+     0.975
+    ]
+   ],
+   "len": 3.8,
+   "cmd": "/freeze-intro"
+  },
+  {
+   "k": "caption",
+   "t": 40.705,
+   "line": 10,
+   "text": "Captions that actually look premium.",
+   "lineT": 42.205,
+   "lineLen": 2.245,
+   "words": [
+    [
+     "Captions",
+     0.043
+    ],
+    [
+     "that",
+     0.463
+    ],
+    [
+     "actually",
+     0.663
+    ],
+    [
+     "look",
+     1.263
+    ],
+    [
+     "premium.",
+     1.603
+    ]
+   ],
+   "len": 4.195,
+   "cmd": "/caption-pro"
+  },
+  {
+   "k": "pip",
+   "t": 44.9,
+   "line": 11,
+   "text": "And demos that keep you on screen.",
+   "lineT": 46.4,
+   "lineLen": 1.994,
+   "words": [
+    [
+     "And",
+     -0.035
+    ],
+    [
+     "demos",
+     0.165
+    ],
+    [
+     "that",
+     0.485
+    ],
+    [
+     "keep",
+     0.785
+    ],
+    [
+     "you",
+     1.085
+    ],
+    [
+     "on",
+     1.285
+    ],
+    [
+     "screen.",
+     1.445
+    ]
+   ],
+   "len": 3.944,
+   "cmd": "/pip-demo"
+  },
+  {
+   "k": "cta",
+   "t": 48.844,
+   "line": 12,
+   "text": "Comment breeders and I'll send you the whole pack. It's free.",
+   "lineT": 49.794,
+   "lineLen": 3.264,
+   "words": [
+    [
+     "Comment",
+     -0.667
+    ],
+    [
+     "breeders",
+     0.153
+    ],
+    [
+     "and",
+     0.913
+    ],
+    [
+     "I'll",
+     1.233
+    ],
+    [
+     "send",
+     1.393
+    ],
+    [
+     "you",
+     1.553
+    ],
+    [
+     "the",
+     1.673
+    ],
+    [
+     "whole",
+     1.793
+    ],
+    [
+     "pack.",
+     2.053
+    ],
+    [
+     "It's",
+     2.753
+    ],
+    [
+     "free.",
+     2.973
+    ]
+   ],
+   "len": 6.0
+  }
+ ]
+}
