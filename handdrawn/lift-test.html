@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lift Watercolour Test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#d8d0c0}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+       font:12px/1.4 ui-monospace,Consolas,monospace;color:#5a5048}
+  canvas{display:block;border-radius:6px;box-shadow:0 12px 40px rgba(40,30,20,.22);background:#efe7d6}
+  .bar{display:flex;gap:14px;align-items:center}
+  button{font:inherit;padding:4px 10px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+  body.still{display:block;background:#efe7d6} body.still canvas{border-radius:0;box-shadow:none} body.still .bar{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bar"><button id="snd">sound: off</button><span>click / space: pause · ← →: scrub · R: restart</span></div>
+<script>
+// Watercolour test of the lift explainer's cold open: the same beats and the same sound as the 3D version.
+// 0–0.85 the ropes strain at the hitch · 0.85 they snap · 1.25 riding down with the riders (floor display counts down) ·
+// 2.15 the whole shaft, the cabin plunging · 3.45 from the pit, it rushes at the buffers · 4.05 FREEZE, a hand's width
+// above them; the colour drains, the sparks hang in the air · 4.6 the first narration line asks the question.
+// Every value is a pure function of time t.
+
+// ---------- ① canvas ----------
+const W = 720, H = 1280;                                // the view (9:16)
+const WW = 720, WH = 1900;                              // the painted world, y down
+const DUR = 9.2, OPEN = 4.6, SNAP = .85, FREEZE = 4.05;
+const LIGHT = { x: -.7, y: -.7 };
+const GRADE = { warm: '255,226,176', cool: '30,40,80', vig: '40,36,58', amt: .22, vigA: .26 };
+const PAPER = '#efe7d6', PAPER_RGB = '239,231,214', INK = '30,28,34', ORANGE = '#FF7A1A';
+const STILL = new URLSearchParams(location.search).has('still');
+if (STILL) document.body.classList.add('still');
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let K = 1, BF = 0;
+function setPixelWidth(px) { cv.width = Math.round(px); cv.height = Math.round(px * H / W); K = cv.width / W; }
+function fit() {
+  const dpr = STILL ? 1 : Math.min(devicePixelRatio || 1, 2);
+  const h = STILL ? innerHeight : Math.min(innerHeight - 52, (innerWidth - 32) * H / W), w = h * W / H;
+  cv.style.width = w + 'px'; cv.style.height = h + 'px'; setPixelWidth(w * dpr);
+}
+addEventListener('resize', fit); fit();
+
+// ---------- ② math ----------
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+function rng(seed) {
+  return () => {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- ③ the building (world units, y down) ----------
+const FL = [680, 980, 1280, 1580];                      // floor surfaces: floor 4 (top) … floor 1 (ground)
+const ROOF = 380, MR = { l: 230, r: 560, top: 210 }, PIT_B = 1700;
+const BLD = { l: 100, r: 620 }, SH = { l: 245, r: 500 };
+const CX = 360, CABW = 190, CABH = 230;
+const SHEAVE = { x: 420, y: 300, r: 60 };
+const BUF_TOP = PIT_B - 64;
+const Y0 = FL[0], YF = BUF_TOP - 30 - 16;               // the cabin floor at the start, and where it freezes
+// The fall: slow to start, then faster and faster; it stops dead at the freeze.
+const fallK = t => Math.pow(clamp((Math.min(t, FREEZE) - SNAP) / (FREEZE - SNAP)), 2.3);
+const cabY = t => t < SNAP ? Y0 : Y0 + (YF - Y0) * fallK(t);
+const cabV = t => (t <= SNAP || t >= FREEZE) ? 0 : (YF - Y0) * 2.3 * Math.pow((t - SNAP) / (FREEZE - SNAP), 1.3) / (FREEZE - SNAP);
+const floorAt = y => clamp(4 - Math.round((y - FL[0]) / 300), 1, 4);
+
+// ---------- ④ watercolour helpers ----------
+function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function blot(g, x, y, r, rgb, a) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+}
+function specks(g, n, x0, y0, w, h, cols, r) {
+  for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${cols[i % cols.length]},${r() * .13})`; g.fillRect(x0 + r() * w, y0 + r() * h, .8 + r() * 1.6, .8 + r() * 1.6); }
+}
+// a hand-cut polygon: every edge split into short steps, each nudged a little off the line
+function handPoly(pts, amp, r) {
+  const p = new Path2D();
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length], L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(L / 14));
+    const nx = -(by - ay) / (L || 1), ny = (bx - ax) / (L || 1);
+    for (let k = 0; k < n; k++) {
+      const u = k / n, d = k ? (r() - .5) * amp : 0, x = lerp(ax, bx, u) + nx * d, y = lerp(ay, by, u) + ny * d;
+      i || k ? p.lineTo(x, y) : p.moveTo(x, y);
+    }
+  }
+  p.closePath(); return p;
+}
+const rect = (x, y, w, h, amp, r) => handPoly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], amp, r);
+// fill a shape as a wash: base colour, wet-in-wet blots, granulation, pigment pooled at the edge
+function wash(g, path, base, { dark, light, box, n = 30, r0 = 8, r1 = 50, pool, a = .93, r }) {
+  g.save(); g.globalAlpha = a; g.fillStyle = base; g.fill(path); g.globalAlpha = 1; g.clip(path);
+  const [bx, by, bw, bh] = box;
+  for (let i = 0; i < n; i++) blot(g, bx + r() * bw, by + r() * bh, r0 + (r1 - r0) * r() ** 1.5, r() < .55 ? dark : light, .06 + r() * .14);
+  specks(g, Math.round(bw * bh / 60), bx, by, bw, bh, [dark, dark, PAPER_RGB], r);
+  if (pool) { g.filter = `blur(${1.2 * g.TS}px)`; g.strokeStyle = `rgba(${pool},.36)`; g.lineWidth = 5; g.stroke(path); g.filter = 'none'; }
+  g.restore();
+}
+function ink(g, path, lw = 1.8, a = .85) { g.strokeStyle = `rgba(${INK},${a})`; g.lineWidth = lw; g.lineJoin = g.lineCap = 'round'; g.stroke(path); }
+function inkLine(g, pts, lw, a, r, amp = 1) {
+  const p = new Path2D();
+  pts.forEach(([x, y], i) => i ? p.lineTo(x + (r() - .5) * amp, y + (r() - .5) * amp) : p.moveTo(x, y));
+  ink(g, p, lw, a);
+}
+
+// ---------- ⑤ the world painting (built once) ----------
+const WORLD = (() => {
+  const TS = 3, c = makeCanvas(WW * TS, WH * TS), g = c.getContext('2d'), r = rng(7);
+  g.TS = TS; g.scale(TS, TS);
+  g.fillStyle = PAPER; g.fillRect(0, 0, WW, WH);
+  for (let i = 0; i < 260; i++) blot(g, r() * WW, r() * WH, 40 + r() * 200, r() < .5 ? '214,200,172' : '255,252,242', .05 + r() * .07);
+  // sky: a wet wash with a deckled edge, blue above, warm near the ground; the sun left as paper
+  const sky = handPoly([[16, 24], [704, 18], [708, 1590], [12, 1594]], 9, r);
+  g.save(); g.clip(sky);
+  const sg = g.createLinearGradient(0, 0, 0, 1580); sg.addColorStop(0, '#93b6d6'); sg.addColorStop(.55, '#c9d7df'); sg.addColorStop(1, '#efdcc0');
+  g.fillStyle = sg; g.fillRect(0, 0, WW, 1600);
+  for (let i = 0; i < 120; i++) blot(g, r() * WW, r() * 1580, 40 + r() * 160, r() < .5 ? '110,150,196' : '250,236,214', .05 + r() * .1);
+  for (let k = 0; k < 5; k++) {                         // clouds, lit from the sun's side
+    const cx = 60 + r() * 600, cy = 70 + r() * 220;
+    for (let j = 0; j < 7; j++) { const x = cx + (r() - .5) * 120, y = cy + (r() - .5) * 18, rr = 18 + r() * 26; blot(g, x, y + 5, rr * 1.4, '150,160,196', .14); blot(g, x - 6, y - 5, rr * 1.2, '255,250,240', .3); }
+  }
+  blot(g, 92, 150, 120, '255,220,160', .5);
+  g.fillStyle = 'rgba(250,245,232,.95)'; g.beginPath(); g.arc(92, 150, 30, 0, TAU); g.fill();
+  specks(g, 9000, 0, 0, WW, 1590, ['80,110,150', '255,250,240'], r);
+  g.filter = `blur(${1.2 * TS}px)`; g.strokeStyle = 'rgba(70,96,140,.3)'; g.lineWidth = 6; g.stroke(sky); g.filter = 'none';
+  g.restore();
+  // earth below the street, with hatching
+  const earth = handPoly([[10, 1590], [710, 1586], [714, 1880], [8, 1886]], 8, r);
+  wash(g, earth, '#b9946a', { dark: '120,84,52', light: '220,190,140', box: [0, 1580, WW, 320], n: 60, r0: 14, r1: 70, pool: '96,66,40', r });
+  g.save(); g.clip(earth);
+  for (let i = 0; i < 140; i++) { const x = r() * WW, y = 1610 + r() * 270; inkLine(g, [[x, y], [x + 10 + r() * 14, y + 6 + r() * 4]], .8, .25, r, .4); }
+  for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(110,80,52,${.3 + r() * .3})`; g.beginPath(); g.ellipse(r() * WW, 1620 + r() * 250, 3 + r() * 6, 2 + r() * 4, r() * 3, 0, TAU); g.fill(); }
+  g.restore();
+  // grass and a bush either side of the building
+  for (const [x0, x1] of [[12, BLD.l], [BLD.r, 708]]) {
+    g.strokeStyle = 'rgba(70,110,52,.7)'; g.lineWidth = 1.2;
+    for (let x = x0 + 4; x < x1 - 2; x += 5) { const h = 5 + r() * 9; g.beginPath(); g.moveTo(x, 1588); g.quadraticCurveTo(x + 1, 1588 - h * .6, x + (r() - .5) * 6, 1588 - h); g.stroke(); }
+    const bx = (x0 + x1) / 2, by = 1572;
+    for (let j = 0; j < 9; j++) { g.fillStyle = `rgba(${j % 3 ? '74,120,66' : '110,150,80'},${.55 + r() * .3})`; g.beginPath(); g.ellipse(bx + (r() - .5) * 46, by - r() * 34, 12 + r() * 10, 10 + r() * 8, 0, 0, TAU); g.fill(); }
+  }
+  // building shell
+  const shell = handPoly([[BLD.l, ROOF - 22], [BLD.r, ROOF - 22], [BLD.r, FL[3] + 22], [BLD.l, FL[3] + 22]], 1.2, r);
+  wash(g, shell, '#ead9bc', { dark: '196,170,130', light: '252,242,222', box: [BLD.l, ROOF - 22, BLD.r - BLD.l, FL[3] - ROOF + 44], n: 60, r });
+  // rooms either side of the shaft, one colour per room, a few things in each
+  const ROOMS = ['250,214,190', '214,226,196', '226,214,236', '246,230,176', '208,224,232', '244,206,206', '232,222,196', '214,226,196'];
+  for (let i = 0; i < 4; i++) {
+    const fy = FL[i], top = fy - 300 + 22;
+    [[BLD.l + 10, SH.l], [SH.r, BLD.r - 10]].forEach(([x0, x1], side) => {
+      const col = ROOMS[i * 2 + side], room = rect(x0, top, x1 - x0, fy - top, 1, r);
+      wash(g, room, `rgb(${col})`, { dark: col.split(',').map(v => Math.round(v * .82)).join(','), light: '255,250,240', box: [x0, top, x1 - x0, fy - top], n: 18, r0: 10, r1: 40, pool: col.split(',').map(v => Math.round(v * .6)).join(','), r });
+      const outer = side ? x1 - 12 : x0 + 2;                // a window on the outer wall
+      wash(g, rect(outer, top + 50, 10, 150, .6, r), '#a9c8de', { dark: '120,160,196', light: '240,248,252', box: [outer, top + 50, 10, 150], n: 4, r });
+      const mid = (x0 + x1) / 2, kind = (i + side * 3) % 4;
+      if (kind === 0) {                                     // a potted plant
+        wash(g, handPoly([[mid - 14, fy - 30], [mid + 14, fy - 30], [mid + 10, fy], [mid - 10, fy]], .6, r), '#c46a44', { dark: '140,70,40', light: '230,150,110', box: [mid - 14, fy - 30, 28, 30], n: 4, r });
+        for (let j = 0; j < 8; j++) { g.fillStyle = `rgba(${j % 2 ? '70,120,60' : '110,160,80'},.75)`; g.beginPath(); g.ellipse(mid + (r() - .5) * 30, fy - 44 - r() * 34, 6 + r() * 6, 11 + r() * 6, (r() - .5) * 1.4, 0, TAU); g.fill(); }
+      } else if (kind === 1) {                              // a framed picture
+        wash(g, rect(mid - 18, top + 70, 36, 28, .5, r), '#7fa0b8', { dark: '70,100,130', light: '230,236,240', box: [mid - 18, top + 70, 36, 28], n: 4, r });
+        ink(g, rect(mid - 18, top + 70, 36, 28, .5, r), 1.4, .8);
+      } else if (kind === 2) {                              // a lamp
+        inkLine(g, [[mid, fy], [mid, fy - 90]], 1.4, .8, r, .4);
+        wash(g, handPoly([[mid - 14, fy - 112], [mid + 14, fy - 112], [mid + 20, fy - 88], [mid - 20, fy - 88]], .5, r), '#f2c66a', { dark: '214,160,70', light: '255,240,190', box: [mid - 20, fy - 112, 40, 24], n: 4, r });
+        blot(g, mid, fy - 90, 50, '255,220,140', .25);
+      } else {                                              // a small sofa
+        wash(g, rect(mid - 34, fy - 28, 68, 28, .8, r), '#8a9ac6', { dark: '90,100,150', light: '210,216,236', box: [mid - 34, fy - 28, 68, 28], n: 6, r });
+        ink(g, rect(mid - 34, fy - 28, 68, 28, .8, r), 1.2, .7);
+      }
+      ink(g, room, 1.4, .55);
+    });
+  }
+  // floor slabs (they stop at the shaft) and the roof
+  for (const fy of [...FL, ROOF - 22]) for (const [x0, x1] of [[BLD.l - 8, SH.l], [SH.r, BLD.r + 8]]) {
+    const s = rect(x0, fy, x1 - x0, 22, .8, r);
+    wash(g, s, '#c4ab86', { dark: '150,120,84', light: '230,210,176', box: [x0, fy, x1 - x0, 22], n: 6, r }); ink(g, s, 1.6, .85);
+  }
+  // the shaft: cool and darker toward the pit
+  const shaft = rect(SH.l, ROOF - 22, SH.r - SH.l, PIT_B - ROOF + 22, 1, r);
+  g.save(); g.clip(shaft);
+  const shg = g.createLinearGradient(0, ROOF, 0, PIT_B); shg.addColorStop(0, '#9aa6ba'); shg.addColorStop(1, '#5d6880');
+  g.fillStyle = shg; g.fillRect(SH.l, ROOF - 22, SH.r - SH.l, PIT_B - ROOF + 22);
+  for (let i = 0; i < 90; i++) blot(g, SH.l + r() * (SH.r - SH.l), ROOF + r() * (PIT_B - ROOF), 14 + r() * 50, r() < .6 ? '60,70,96' : '190,200,214', .06 + r() * .12);
+  specks(g, 6000, SH.l, ROOF, SH.r - SH.l, PIT_B - ROOF, ['40,48,70', '40,48,70', PAPER_RGB], r);
+  g.filter = `blur(${1.5 * TS}px)`; g.strokeStyle = 'rgba(40,48,70,.4)'; g.lineWidth = 8; g.stroke(shaft); g.filter = 'none';
+  g.restore();
+  ink(g, shaft, 2, .85);
+  // landing doors, floor numbers and call buttons at every floor
+  FL.forEach((fy, i) => {
+    for (const x of [SH.l, SH.r]) { g.fillStyle = 'rgba(150,158,172,.9)'; g.fillRect(x - 3, fy - 200, 6, 200); inkLine(g, [[x - 3, fy - 200], [x - 3, fy]], 1, .6, r, .3); }
+    g.fillStyle = ORANGE; g.beginPath(); g.arc(SH.l - 20, fy - 176, 11, 0, TAU); g.fill();
+    g.fillStyle = '#fff'; g.font = '600 14px Geist, Inter, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(4 - i), SH.l - 20, fy - 175.5);
+    g.fillStyle = 'rgba(46,48,56,.9)'; g.fillRect(SH.l - 26, fy - 120, 12, 22); g.fillStyle = 'rgba(255,160,70,.95)'; g.beginPath(); g.arc(SH.l - 20, fy - 109, 2.6, 0, TAU); g.fill();
+  });
+  // guide rails with brackets
+  for (const x of [258, 462]) {
+    inkLine(g, [[x, ROOF], [x, PIT_B]], 3.2, .8, r, .2);
+    for (let y = ROOF + 40; y < PIT_B; y += 90) inkLine(g, [[x, y], [x < CX ? SH.l : SH.r, y]], 1.4, .55, r, .3);
+  }
+  // the pit: concrete, two oil buffers under the cabin, a small one under the counterweight
+  const pit = rect(SH.l, FL[3] + 22, SH.r - SH.l, PIT_B - FL[3] - 22, .8, r);
+  wash(g, pit, '#8d8f96', { dark: '70,72,80', light: '170,172,178', box: [SH.l, FL[3], SH.r - SH.l, PIT_B - FL[3]], n: 16, r, a: .55 });
+  const pitFloor = rect(SH.l - 6, PIT_B, SH.r - SH.l + 12, 22, .8, r);
+  wash(g, pitFloor, '#9a948a', { dark: '110,104,96', light: '200,196,186', box: [SH.l - 6, PIT_B, SH.r - SH.l + 12, 22], n: 6, r }); ink(g, pitFloor, 1.6, .85);
+  for (const bx of [CX - 45, CX + 45]) {
+    const body = rect(bx - 13, BUF_TOP + 24, 26, PIT_B - BUF_TOP - 24, .5, r);
+    wash(g, body, '#e6b93a', { dark: '190,140,30', light: '255,226,130', box: [bx - 13, BUF_TOP + 24, 26, 40], n: 5, r }); ink(g, body, 1.4, .85);
+    g.fillStyle = 'rgba(200,206,212,.95)'; g.fillRect(bx - 5, BUF_TOP + 6, 10, 18); ink(g, rect(bx - 5, BUF_TOP + 6, 10, 18, .3, r), 1.1, .75);
+    const cap = rect(bx - 16, BUF_TOP, 32, 7, .3, r); g.fillStyle = 'rgba(44,46,52,.95)'; g.fill(cap); ink(g, cap, 1, .8);
+    for (let k = 0; k < 3; k++) inkLine(g, [[bx - 13, BUF_TOP + 34 + k * 10], [bx + 13, BUF_TOP + 34 + k * 10]], 1, .5, r, .3);
+  }
+  // machine room on the roof
+  const mr = rect(MR.l, MR.top, MR.r - MR.l, ROOF - 22 - MR.top, 1.2, r);
+  wash(g, mr, '#dccbb0', { dark: '170,150,120', light: '246,236,216', box: [MR.l, MR.top, MR.r - MR.l, ROOF - MR.top], n: 30, pool: '130,110,84', r });
+  ink(g, mr, 2, .85);
+  wash(g, rect(MR.l - 6, MR.top - 12, MR.r - MR.l + 12, 12, .6, r), '#b8a080', { dark: '140,120,90', light: '220,200,170', box: [MR.l - 6, MR.top - 12, MR.r - MR.l + 12, 12], n: 4, r });
+  const motor = rect(250, 285, 92, 58, 1, r);                  // motor
+  wash(g, motor, '#3f73b8', { dark: '30,60,110', light: '120,160,214', box: [250, 285, 92, 58], n: 10, r }); ink(g, motor, 1.6, .85);
+  inkLine(g, [[342, 314], [SHEAVE.x - 8, 314]], 5, .6, r, .3);
+  inkLine(g, [[528, 336], [528, 300]], 3, .8, r, .3);          // the governor on its stand
+  g.fillStyle = '#e8b40c'; g.beginPath(); g.arc(528, 292, 17, 0, TAU); g.fill(); ink(g, (() => { const p = new Path2D(); p.arc(528, 292, 17, 0, TAU); return p; })(), 1.6, .85);
+  g.fillStyle = '#c42f1f'; g.fillRect(522, 284, 5, 7); g.fillRect(530, 293, 5, 7);
+  // the building's outline last, so the ink sits on top of every wash
+  ink(g, shell, 2.2, .9);
+  specks(g, 6000, 0, 0, WW, WH, ['120,100,80', PAPER_RGB], r);
+  return c;
+})();
+
+// ---------- ⑥ the cabin (built once; local origin = middle of the cabin floor) ----------
+const CAB = (() => {
+  const TS = 4, OX = 120, OY = 270, CW = 240, CH = 320, c = makeCanvas(CW * TS, CH * TS), g = c.getContext('2d'), r = rng(31);
+  g.TS = TS; g.scale(TS, TS); g.translate(OX, OY);
+  const back = rect(-90, -CABH + 14, 180, CABH - 26, .8, r);    // the lit back wall
+  wash(g, back, '#efe2c8', { dark: '210,190,150', light: '255,250,236', box: [-90, -CABH, 180, CABH], n: 24, r0: 10, r1: 44, pool: '170,150,110', r });
+  g.strokeStyle = 'rgba(200,204,210,.95)'; g.lineWidth = 4; g.beginPath(); g.moveTo(-80, -95); g.lineTo(80, -95); g.stroke();   // handrail
+  ink(g, (() => { const p = new Path2D(); p.moveTo(-80, -97); p.lineTo(80, -97); return p; })(), 1, .6);
+  const panel = rect(56, -150, 18, 46, .4, r); g.fillStyle = 'rgba(42,44,50,.95)'; g.fill(panel); ink(g, panel, 1, .8);
+  for (let k = 0; k < 4; k++) { g.fillStyle = 'rgba(255,160,70,.95)'; g.beginPath(); g.arc(65, -142 + k * 10, 2.4, 0, TAU); g.fill(); }
+  const disp = rect(-20, -212, 40, 20, .3, r); g.fillStyle = 'rgba(30,30,36,.96)'; g.fill(disp); ink(g, disp, 1, .8);   // floor display (digit drawn live)
+  for (const [x, w] of [[-97, 10], [87, 10]]) {                 // side walls seen edge-on, steel
+    const s = rect(x, -CABH + 8, w, CABH - 8, .5, r);
+    wash(g, s, '#97a3b3', { dark: '80,92,110', light: '210,216,226', box: [x, -CABH, w, CABH], n: 6, r }); ink(g, s, 1.6, .85);
+  }
+  const ceil = rect(-100, -CABH, 200, 16, .6, r);
+  wash(g, ceil, '#8f9bab', { dark: '70,80,96', light: '200,206,216', box: [-100, -CABH, 200, 16], n: 6, r }); ink(g, ceil, 1.8, .9);
+  const floor = rect(-100, -12, 200, 14, .6, r);
+  wash(g, floor, '#4b4f58', { dark: '30,32,38', light: '110,114,122', box: [-100, -12, 200, 14], n: 6, r }); ink(g, floor, 1.8, .9);
+  const beam = rect(-104, -CABH - 18, 208, 12, .6, r);           // crosshead beam and rope hitch
+  wash(g, beam, '#5c636e', { dark: '40,44,52', light: '140,146,156', box: [-104, -CABH - 18, 208, 12], n: 4, r }); ink(g, beam, 1.6, .9);
+  const hitch = rect(-16, -CABH - 30, 32, 14, .4, r); g.fillStyle = '#4a505a'; g.fill(hitch); ink(g, hitch, 1.4, .9);
+  inkLine(g, [[-100, -CABH - 6], [-100, -CABH + 8]], 3, .8, r, .2); inkLine(g, [[100, -CABH - 6], [100, -CABH + 8]], 3, .8, r, .2);
+  for (const s of [-1, 1]) {                                    // guide shoes and the red safety gear under the floor
+    const shoe = rect(s * 100 - 5, -6, 10, 14, .3, r); g.fillStyle = '#3a3f48'; g.fill(shoe); ink(g, shoe, 1, .8);
+    const gear = rect(s * 88 - 9, 2, 18, 28, .4, r);
+    wash(g, gear, '#d9452b', { dark: '150,40,24', light: '240,130,100', box: [s * 88 - 9, 2, 18, 28], n: 4, r }); ink(g, gear, 1.3, .9);
+  }
+  inkLine(g, [[-88, 18], [88, 18]], 2.2, .75, r, .3);            // safety lever
+  return { c, ox: OX, oy: OY, w: CW, h: CH };
+})();
+
+// ---------- ⑦ people: simple ink figures with a watercolour fill ----------
+// `fear` 0..1 raises the arms, opens the eyes and mouth; `lift` floats them off the floor in free fall
+const PEOPLE = [
+  { x: -46, face: 1, skin: '#d9a07a', hair: '#2a2420', shirt: '#3f8f8a', pants: '#34405a', long: false, ph: 0 },
+  { x: 40, face: -1, skin: '#c98a62', hair: '#3a2418', shirt: '#e0a63a', pants: '#5a4a6a', long: true, ph: 1.7 },
+];
+function limb(ax, ay, bx, by, cx2, cy2, w, col) {             // an outlined limb: ink stroke under a colour stroke
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [lw, c] of [[w + 3, `rgba(${INK},.9)`], [w, col]]) {
+    ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(ax, ay);
+    cx2 === undefined ? ctx.lineTo(bx, by) : ctx.quadraticCurveTo(cx2, cy2, bx, by); ctx.stroke();
+  }
+}
+function drawPerson(P, fear, lift, t, tf) {
+  const j = fear * Math.sin(tf * 70 + P.ph) * 1.1, x = P.x + j, f = lift + (1 - fear) * Math.sin(tf * 2 + P.ph) * .8, fc = P.face;
+  ctx.save(); ctx.translate(x, -f);
+  // legs (pulled up a little when floating)
+  const kn = lift * .12;                                 // knees come forward a touch as they float
+  limb(-6, -76, -9, -1, -7 + kn * 3 * fc, -38, 12, P.pants);
+  limb(6, -76, 9, -1, 7 + kn * 3 * fc, -38, 12, P.pants);
+  ctx.fillStyle = `rgba(${INK},.9)`; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 9 + 4 * fc, 0, 9, 4, 0, 0, TAU); ctx.fill(); }
+  // long hair hangs behind; in the fall it lifts
+  const hk = smooth(.2, 1, lift / 16);
+  if (P.long) { ctx.fillStyle = P.hair; ctx.beginPath(); ctx.ellipse(-4 * fc, -150 - 14 * hk, 20, 26 + 8 * hk, 0, 0, TAU); ctx.fill(); }
+  // torso
+  const torso = new Path2D(); torso.moveTo(-18, -134); torso.quadraticCurveTo(-22, -100, -15, -72); torso.lineTo(15, -72); torso.quadraticCurveTo(22, -100, 18, -134); torso.quadraticCurveTo(0, -140, -18, -134);
+  ctx.fillStyle = P.shirt; ctx.fill(torso); ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 2; ctx.stroke(torso);
+  ctx.save(); ctx.clip(torso); blot(ctx, -8 + LIGHT.x * 6, -118, 22, '255,255,255', .22); blot(ctx, 12, -84, 24, '0,0,0', .14); ctx.restore();
+  // arms: down at rest, thrown up beside the head in fear
+  for (const s of [-1, 1]) {
+    const sx = s * 16, sy = -128;
+    const hx = lerp(s * 22, s * 16, fear), hy = lerp(-80, -186, fear), ex = lerp(s * 25, s * 38, fear), ey = lerp(-104, -150, fear);
+    limb(sx, sy, hx, hy, ex, ey, 8, P.shirt);
+    ctx.fillStyle = P.skin; ctx.beginPath(); ctx.arc(hx, hy, 5.5, 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 1.4; ctx.stroke();
+  }
+  // head
+  const hy = -160;
+  ctx.fillStyle = P.skin; ctx.beginPath(); ctx.arc(0, hy, 19, 0, TAU); ctx.fill();
+  blot(ctx, -6, hy - 6, 12, '255,236,214', .35);
+  ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = P.hair; ctx.beginPath();
+  if (P.long) { ctx.ellipse(0, hy - 10 - 6 * hk, 21, 13 + 4 * hk, 0, Math.PI, TAU); ctx.fill(); }
+  else { ctx.ellipse(-2 * fc, hy - 11 - 3 * hk, 19, 10 + 3 * hk, 0, Math.PI * 1.02, TAU * .99); ctx.fill(); }
+  // face, looking the way they face; in fear the eyes go wide and the mouth opens
+  const ex = 6 * fc;
+  for (const s of [-1, 1]) {
+    const px = ex + s * 6.5, py = hy - 1;
+    if (fear > .4) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py, 4.4, 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.8)`; ctx.lineWidth = 1; ctx.stroke(); }
+    ctx.fillStyle = `rgba(${INK},.95)`; ctx.beginPath(); ctx.arc(px + fc * .8, py, fear > .4 ? 1.8 : 1.6, 0, TAU); ctx.fill();
+    ctx.strokeStyle = `rgba(${INK},.8)`; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(px - 3, py - 7 - 3 * fear); ctx.lineTo(px + 3, py - 7 - 3 * fear + s * fear * -1.5); ctx.stroke();
+  }
+  if (fear > .4) { ctx.fillStyle = 'rgba(60,20,24,.95)'; ctx.beginPath(); ctx.ellipse(ex, hy + 9, 4.5, 6 * fear, 0, 0, TAU); ctx.fill(); }
+  else { ctx.strokeStyle = `rgba(${INK},.8)`; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(ex - 4, hy + 8); ctx.quadraticCurveTo(ex, hy + 10, ex + 4, hy + 8); ctx.stroke(); }
+  ctx.restore();
+}
+
+// ---------- ⑧ moving parts ----------
+const ROPES = [351, 357, 363, 369];
+function drawSheave(t) {
+  const ang = t < SNAP ? 0 : (smooth(SNAP, SNAP + .5, Math.min(t, FREEZE)) * 160) / SHEAVE.r;
+  ctx.save(); ctx.translate(SHEAVE.x, SHEAVE.y);
+  ctx.fillStyle = '#8f98a4'; ctx.beginPath(); ctx.arc(0, 0, SHEAVE.r, 0, TAU); ctx.fill();
+  blot(ctx, LIGHT.x * 20, LIGHT.y * 20, 40, '230,236,242', .45);
+  ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 2; ctx.stroke();
+  ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, SHEAVE.r - 7, 0, TAU); ctx.stroke();
+  ctx.rotate(ang); ctx.lineWidth = 3.2; ctx.strokeStyle = `rgba(${INK},.75)`;
+  for (let k = 0; k < 6; k++) { ctx.rotate(TAU / 6); ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(SHEAVE.r - 9, 0); ctx.stroke(); }
+  ctx.fillStyle = '#3a3f48'; ctx.beginPath(); ctx.arc(0, 0, 9, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+function drawRopes(t, y) {
+  ctx.lineCap = 'round';
+  const top = SHEAVE.y, hitch = y - CABH - 30;
+  // the counterweight on its own side, behind the cabin; once the ropes snap it drops onto its buffer
+  const cwTop = 1440 + 70 * smooth(SNAP, SNAP + .45, Math.min(t, FREEZE));
+  ctx.strokeStyle = 'rgba(52,56,64,.8)'; ctx.lineWidth = 1.6;
+  for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(474 + i * 4, top); ctx.lineTo(474 + i * 4, cwTop); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(74,78,88,.95)'; ctx.fillRect(466, cwTop, 30, 150);
+  ctx.strokeStyle = `rgba(${INK},.8)`; ctx.lineWidth = 1.4; ctx.strokeRect(466, cwTop, 30, 150);
+  for (let k = 1; k < 7; k++) { ctx.beginPath(); ctx.moveTo(466, cwTop + k * 21); ctx.lineTo(496, cwTop + k * 21); ctx.stroke(); }
+  if (t < SNAP) {                                     // taut, then trembling harder as the strain builds
+    const a = 2.2 * smooth(.1, SNAP, t);
+    ROPES.forEach((x, i) => {
+      const w = a * Math.sin(t * 95 + i * 1.9);
+      ctx.strokeStyle = '#3c4049'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.quadraticCurveTo(x + w, (top + hitch) / 2, x, hitch); ctx.stroke();
+    });
+    return;
+  }
+  // snapped: the loose ends whip up toward the sheave and settle swinging; frayed stubs stay on the hitch
+  const tau = Math.min(t, FREEZE) - SNAP, rec = 100 * (1 - Math.exp(-6 * tau)), end0 = Y0 - CABH - 30;
+  ROPES.forEach((x, i) => {
+    const e = end0 - rec, sw = 22 * Math.exp(-2.5 * tau) * Math.sin(tau * 22 + i * 1.3);
+    ctx.strokeStyle = '#3c4049'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(x, top); ctx.quadraticCurveTo(x + sw * .3, (top + e) / 2, x + sw, e); ctx.stroke();
+    ctx.lineWidth = 1;
+    for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(x + sw, e); ctx.lineTo(x + sw + k * 4, e + 7); ctx.stroke(); }
+    ctx.lineWidth = 1.2;                              // stub on the cabin
+    for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(x, hitch); ctx.quadraticCurveTo(x + k * 3, hitch - 6, x + k * 6, hitch - 10 - (i % 2) * 3); ctx.stroke(); }
+  });
+}
+function drawCabin(t, y) {
+  const tf = Math.min(t, FREEZE);
+  const flick = t < SNAP ? 1 : (hash(Math.floor(tf * 14)) > .32 ? 1 : .3);
+  ctx.save(); ctx.translate(CX, y);
+  ctx.drawImage(CAB.c, -CAB.ox, -CAB.oy, CAB.w, CAB.h);
+  ctx.save(); ctx.globalCompositeOperation = 'screen';  // the ceiling light
+  const lg = ctx.createRadialGradient(0, -CABH + 20, 4, 0, -CABH + 60, 190);
+  lg.addColorStop(0, `rgba(255,226,170,${.55 * flick})`); lg.addColorStop(1, 'rgba(255,226,170,0)');
+  ctx.fillStyle = lg; ctx.fillRect(-90, -CABH + 14, 180, CABH - 26); ctx.restore();
+  ctx.fillStyle = `rgba(255,248,226,${.5 + .5 * flick})`; ctx.fillRect(-50, -CABH + 14, 100, 4);
+  // the floor display counts down as it falls
+  ctx.fillStyle = t < SNAP ? 'rgba(255,170,80,.95)' : `rgba(255,${hash(Math.floor(tf * 9)) > .5 ? 80 : 60},50,.95)`;
+  ctx.font = '600 15px Geist, Inter, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(floorAt(y)), 0, -201);
+  // the riders
+  const fear = smooth(SNAP + .08, SNAP + .38, t), lift = 16 * smooth(SNAP + .3, SNAP + 1.1, tf);
+  for (const P of PEOPLE) drawPerson(P, fear, lift, t, tf);
+  ctx.restore();
+}
+// sparks where the guide shoes scrape the rails: each one leaves the cabin and flies on its own, so they trail above it
+function drawSparks(t) {
+  const tt = Math.min(t, FREEZE);
+  ctx.lineCap = 'round';
+  for (let i = 0; ; i++) {
+    const te = SNAP + .3 + i * .016; if (te > FREEZE) break;
+    const age = tt - te; if (age < 0 || age > .34) continue;
+    const side = i % 2 ? 1 : -1, ey = cabY(te) + (i % 4 < 2 ? 2 : -CABH);
+    const vx = side * (50 + 150 * hash(i)), vy = -(60 + 260 * hash(i + 7)) + cabV(te) * .25;
+    const x = CX + side * 100 + vx * age, y = ey + vy * age + 500 * age * age, k = 1 - age / .34;
+    ctx.strokeStyle = `rgba(255,${200 + 40 * hash(i + 3) | 0},120,${.95 * k})`; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - vx * .025, y - (vy + 1000 * age) * .025); ctx.stroke();
+    blot(ctx, x, y, 7, '255,170,70', .35 * k);
+  }
+}
+
+// ---------- ⑨ camera: one shot per beat, hard cuts; after the freeze a slow bullet-time drift ----------
+function camAt(t) {
+  const y = cabY(t);
+  let c, amp;
+  if (t < 1.25) { c = { s: 2.25 + .1 * t, x: 360, y: Y0 - 215 + (y - Y0) * .5 }; amp = t < SNAP ? .4 * smooth(.2, SNAP, t) : 7 * Math.exp(-5 * (t - SNAP)); }
+  else if (t < 2.15) { c = { s: 1.85, x: 360, y: y - 125 }; amp = 3; }
+  else if (t < 3.45) { c = { s: .74, x: 360, y: 1000 }; amp = 1.2; }
+  else if (t < FREEZE) { c = { s: 1.75, x: 360, y: 1505 }; amp = 2.5; }
+  else { const k = smooth(FREEZE, DUR, t); c = { s: lerp(1.75, 1.45, k), x: lerp(360, 370, k), y: lerp(1505, 1470, k), r: lerp(0, .022, k) }; amp = 0; }
+  c.x += Math.sin(t * 61) * amp; c.y += Math.sin(t * 47 + 1) * amp;
+  return c;
+}
+
+// ---------- ⑩ subtitle (one line, the film's style: spoken words fill white, the key word orange) ----------
+const LINE0 = { at: [0, 3.41], sub: 'Lift lo meeru unnappudu, *cable* tegipothe emavuthundhi?' };
+const CHUNKS = (() => {
+  const raw = LINE0.sub.split(' ').map(w => ({ w: w.replace(/\*/g, ''), key: w.includes('*') }));
+  const total = raw.reduce((s, x) => s + x.w.length + 1, 0); let acc = 0;
+  const words = raw.map(x => { const at = OPEN + LINE0.at[0] + (LINE0.at[1] - LINE0.at[0]) * acc / total; acc += x.w.length + 1; return { ...x, at }; });
+  const a = words.slice(0, 5), b = words.slice(5);
+  return [{ words: a, from: a[0].at, to: b[0].at }, { words: b, from: b[0].at, to: OPEN + LINE0.at[1] + .5 }];
+})();
+function subtitle(t) {
+  const c = CHUNKS.find(x => t >= x.from - .05 && t < x.to); if (!c) return;
+  const k = smooth(c.from - .05, c.from + .12, t), cw = cv.width, sc = cw / W, y = 993 * sc;
+  ctx.save();
+  const band = ctx.createLinearGradient(0, y - 80 * sc, 0, y + 120 * sc);
+  band.addColorStop(0, 'rgba(10,10,12,0)'); band.addColorStop(.45, 'rgba(10,10,12,.34)'); band.addColorStop(.6, 'rgba(10,10,12,.34)'); band.addColorStop(1, 'rgba(10,10,12,0)');
+  ctx.fillStyle = band; ctx.fillRect(0, y - 80 * sc, cw, 200 * sc);
+  const size = 36 * sc; ctx.font = `500 ${size}px Geist, Inter, sans-serif`; ctx.textBaseline = 'top';
+  const gap = size * .28, widths = c.words.map(w => ctx.measureText(w.w).width), total = widths.reduce((a, b) => a + b, 0) + gap * (c.words.length - 1);
+  let x = (cw - total) / 2; ctx.globalAlpha = k; ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 12 * sc;
+  c.words.forEach((w, i) => { ctx.fillStyle = t >= w.at ? (w.key ? ORANGE : '#fff') : 'rgba(255,255,255,.42)'; ctx.fillText(w.w, x, y + (1 - k) * 10 * sc); x += widths[i] + gap; });
+  ctx.restore();
+}
+
+// ---------- ⑪ frame ----------
+const paperTex = (() => {
+  const c = makeCanvas(W, H), g = c.getContext('2d'), r = rng(11);
+  g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 160; i++) blot(g, r() * W, r() * H, 40 + r() * 160, r() < .5 ? '214,200,172' : '255,252,242', .05 + r() * .07);
+  return c;
+})();
+const grainPat = (() => {
+  const c = makeCanvas(256, 256), g = c.getContext('2d'), d = g.createImageData(256, 256), r = rng(3);
+  for (let i = 0; i < d.data.length; i += 4) { const v = r() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0); return ctx.createPattern(c, 'repeat');
+})();
+function finish() {
+  const cw = cv.width, ch = cv.height, D = Math.hypot(cw, ch);
+  const lx = cw / 2 + LIGHT.x * cw / 2, ly = ch / 2 + LIGHT.y * ch / 2;
+  ctx.save(); ctx.globalCompositeOperation = 'soft-light';
+  const lg = ctx.createLinearGradient(lx, ly, cw - lx, ch - ly);
+  lg.addColorStop(0, `rgba(${GRADE.warm},${GRADE.amt})`); lg.addColorStop(.5, `rgba(${GRADE.warm},0)`); lg.addColorStop(1, `rgba(${GRADE.cool},${GRADE.amt})`);
+  ctx.fillStyle = lg; ctx.fillRect(0, 0, cw, ch); ctx.restore();
+  const vg = ctx.createRadialGradient(cw * .5, ch * .45, D * .25, cw / 2, ch / 2, D * .6);
+  vg.addColorStop(0, `rgba(${GRADE.vig},0)`); vg.addColorStop(1, `rgba(${GRADE.vig},${GRADE.vigA})`);
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, cw, ch);
+}
+function speedLines(t, k) {                             // dry-brush streaks: the world rushing up past a falling camera
+  if (k <= 0) return;
+  const cw = cv.width, ch = cv.height, sc = cw / W;
+  ctx.save(); ctx.lineCap = 'round';
+  for (let i = 0; i < 12; i++) {
+    const x = (30 + hash(i) * 660) * sc, h = (180 + hash(i + 9) * 300) * sc, sp = (1700 + hash(i + 3) * 1300) * sc;
+    const y = ch - ((t * sp + hash(i + 5) * 2000 * sc) % (ch + h)) + h;
+    const g = ctx.createLinearGradient(0, y - h, 0, y);
+    g.addColorStop(0, `rgba(${PAPER_RGB},0)`); g.addColorStop(.5, `rgba(${PAPER_RGB},${.5 * k})`); g.addColorStop(1, `rgba(${PAPER_RGB},0)`);
+    ctx.strokeStyle = g; ctx.lineWidth = (1.5 + hash(i + 7) * 3) * sc; ctx.beginPath(); ctx.moveTo(x, y - h); ctx.lineTo(x, y); ctx.stroke();
+  }
+  ctx.restore();
+}
+function frame(t) {
+  BF = Math.floor(t * 8);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(paperTex, 0, 0, cv.width, cv.height);
+  const cam = camAt(t), s = K * cam.s, y = cabY(t);
+  ctx.setTransform(s, 0, 0, s, K * W / 2 - cam.x * s, K * H / 2 - cam.y * s);
+  if (cam.r) { ctx.translate(cam.x, cam.y); ctx.rotate(cam.r); ctx.translate(-cam.x, -cam.y); }
+  ctx.drawImage(WORLD, 0, 0, WW, WH);
+  drawSheave(t);
+  drawRopes(t, y);
+  drawCabin(t, y);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  speedLines(t, t < SNAP + .4 ? 0 : t < 2.15 ? .7 : t < 3.45 ? .3 : t < FREEZE ? .55 : 0);
+  // the freeze: colour drains out of everything except the sparks hanging in the air
+  const fz = smooth(FREEZE, FREEZE + .25, t);
+  if (fz > 0) { ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(128,128,128,${.88 * fz})`; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); }
+  ctx.setTransform(s, 0, 0, s, K * W / 2 - cam.x * s, K * H / 2 - cam.y * s);
+  if (cam.r) { ctx.translate(cam.x, cam.y); ctx.rotate(cam.r); ctx.translate(-cam.x, -cam.y); }
+  drawSparks(t);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const flash = Math.max(t >= SNAP ? .85 * (1 - smooth(SNAP, SNAP + .18, t)) : 0, t >= FREEZE ? .9 * (1 - smooth(FREEZE, FREEZE + .14, t)) : 0);
+  if (flash > 0) { ctx.fillStyle = `rgba(255,252,244,${flash})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+  finish();
+  ctx.save(); ctx.globalAlpha = .065; ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = grainPat; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
+  subtitle(t);
+  const e = smooth(DUR - .6, DUR, t);
+  if (e > 0) { ctx.globalAlpha = e; ctx.drawImage(paperTex, 0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }
+}
+
+// ---------- ⑫ sound: the same cold-open effects and narration as the 3D film ----------
+const RAW = {};
+const loaded = Promise.all(['open-sfx', 'vo-head'].map(n => fetch(`lift/${n}.wav`).then(r => r.arrayBuffer()).then(b => { RAW[n] = b; })));
+const DEC = new WeakMap();
+async function buffers(ac) {
+  if (!DEC.has(ac)) DEC.set(ac, (async () => { await loaded; const o = {}; for (const n in RAW) o[n] = await ac.decodeAudioData(RAW[n].slice(0)); return o; })());
+  return DEC.get(ac);
+}
+function play(ac, buf, when, gain = 1) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; g.gain.value = gain; s.connect(g).connect(ac.destination); s.start(when); return s; }
+const EVENTS = [
+  { t: .001, f: async (ac, w) => play(ac, (await buffers(ac))['open-sfx'], w) },
+  { t: OPEN, f: async (ac, w) => play(ac, (await buffers(ac))['vo-head'], w) },
+];
+
+// ---------- ⑬ playback + render contract ----------
+let AC = null, soundOn = false, start = performance.now(), paused = false, held = 0, prevT = 0;
+const now = () => paused ? held : ((performance.now() - start) / 1000) % DUR;
+function setTime(t) { t = ((t % DUR) + DUR) % DUR; prevT = t; if (paused) held = t; else start = performance.now() - t * 1000; }
+function toggle() { if (paused) { paused = false; setTime(held); } else { held = now(); paused = true; } }
+cv.addEventListener('click', toggle);
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+  else if (e.key === 'ArrowRight') setTime(now() + .25);
+  else if (e.key === 'ArrowLeft') setTime(now() - .25);
+  else if (e.key === 'r' || e.key === 'R') setTime(0);
+});
+document.getElementById('snd').addEventListener('click', async e => {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  await AC.resume(); await buffers(AC); soundOn = !soundOn; e.target.textContent = 'sound: ' + (soundOn ? 'on' : 'off'); e.target.blur();
+  if (soundOn) { paused = false; setTime(0); prevT = -1; }   // sound on restarts from the top, so the hook plays in full
+});
+function fireSounds(a, b) {
+  if (!soundOn || paused || !AC) return;
+  const hit = t => b >= a ? (t > a && t <= b) : (t > a || t <= b);
+  for (const e of EVENTS) if (hit(e.t)) e.f(AC, AC.currentTime);
+}
+function wavBase64(buf) {
+  const ch = buf.numberOfChannels, n = buf.length, sr = buf.sampleRate, bytes = 44 + n * ch * 2, v = new DataView(new ArrayBuffer(bytes));
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, bytes - 8, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, ch, true); v.setUint32(24, sr, true); v.setUint32(28, sr * ch * 2, true); v.setUint16(32, ch * 2, true);
+  v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * ch * 2, true);
+  const data = [...Array(ch)].map((_, c) => buf.getChannelData(c));
+  for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < ch; c++, o += 2) v.setInt16(o, clamp(data[c][i], -1, 1) * 32767, true);
+  const u8 = new Uint8Array(v.buffer); let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+window.__comp = {
+  dur: DUR, w: W, h: H,
+  capture(t, pxW) { paused = true; held = t; setPixelWidth(pxW); frame(t); return cv.toDataURL('image/png'); },
+  async audio(sr = 48000) {
+    const ac = new OfflineAudioContext(2, Math.ceil(DUR * sr), sr), b = await buffers(ac);
+    play(ac, b['open-sfx'], 0); play(ac, b['vo-head'], OPEN);
+    return wavBase64(await ac.startRendering());
+  },
+};
+window.seek = t => { paused = true; held = t; prevT = t; frame(t); };
+const qt = new URLSearchParams(location.search).get('t');
+if (qt !== null) { paused = true; held = +qt; }
+document.fonts.ready.then(() => (function loop() { const t = now(); fireSounds(prevT, t); prevT = t; frame(t); requestAnimationFrame(loop); })());
+</script>
+</body>
+</html>

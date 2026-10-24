@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mustang Watercolour</title>
+<style>
+  html,body{margin:0;height:100%;background:#d8d0c0}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+       font:12px/1.4 ui-monospace,Consolas,monospace;color:#5a5048}
+  canvas{display:block;border-radius:6px;box-shadow:0 12px 40px rgba(40,30,20,.22);background:#efe7d6}
+  .bar{display:flex;gap:14px;align-items:center}
+  button{font:inherit;padding:4px 10px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+  body.still{display:block;background:#efe7d6} body.still canvas{border-radius:0;box-shadow:none} body.still .bar{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bar"><button id="snd">sound + music: off</button><span>click / space: pause · ← →: scrub · R: restart</span></div>
+<script>
+// Every value is a pure function of time t (seconds), so any frame can be drawn on its own.
+// Beats (96 BPM, 2 bars of 2.5 s): 0.1 a blue drop lands on paper · 0.35 it blooms into a sunset sky · 0.5–1.1 mountains,
+// hills, fields bleed in, the road is brushed on · 1.34 a red Mustang GT races in, the camera picks it up, it brakes into
+// frame on beat 3 (1.875) · cruise with parallax · 2.5 a sun glint runs along the body · 3.125 it pulls away ·
+// 3.75 the seal stamps · 4.45 the painting fades back to paper (loop).
+
+// ---------- ① canvas ----------
+const W = 1280, H = 720, DUR = 5;
+const LIGHT = { x: -.72, y: -.62 };                    // low sun, upper left: highlights toward it, shadows away
+const SUN = { x: 300, y: 205 };
+const GRADE = { warm: '255,226,170', cool: '34,40,84', vig: '38,34,62', amt: .26, vigA: .24 };
+const PAPER = '#efe7d6', PAPER_RGB = '239,231,214', INK = '29,27,32';
+const STILL = new URLSearchParams(location.search).has('still');
+if (STILL) document.body.classList.add('still');
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let K = 1, BF = 0, DS = 1;                              // K: device px per world unit · BF: line-boil frame · DS: device px per world unit incl. camera
+function setPixelWidth(px) { cv.width = Math.round(px); cv.height = Math.round(px * H / W); K = cv.width / W; }
+function fit() {
+  const dpr = STILL ? 1 : Math.min(devicePixelRatio || 1, 2);
+  const h = STILL ? innerHeight : Math.min(innerHeight - 52, (innerWidth - 32) * H / W), w = h * W / H;
+  cv.style.width = w + 'px'; cv.style.height = h + 'px'; setPixelWidth(w * dpr);
+}
+addEventListener('resize', fit); fit();
+
+// ---------- ② math ----------
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const dsmooth = (a, b, x) => { const u = (x - a) / (b - a); return u <= 0 || u >= 1 ? 0 : 6 * u * (1 - u) / (b - a); };
+const S = u => u <= 0 ? 0 : u < 1 ? u * u * u - u * u * u * u / 2 : u - .5;
+const ismooth = (a, b, x) => (b - a) * S((x - a) / (b - a));   // ∫ smooth(a, b, ·), so camera distance stays a pure function of t
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3);
+const spring = (x, k = 7, w = 13) => x <= 0 ? 0 : 1 - Math.exp(-k * x) * Math.cos(w * x);
+const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+function rng(seed) {
+  return () => {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- ③ motion: camera speed, car position (screen, relative to the camera) ----------
+const V = 1100;                                         // cruising speed, world units / s
+const camV = t => V * (smooth(1.25, 2.0, t) - .8 * smooth(3.3, 4.7, t));
+const camX = t => V * (ismooth(1.25, 2.0, t) - .8 * ismooth(3.3, 4.7, t));
+const camA = t => V * (dsmooth(1.25, 2.0, t) - .8 * dsmooth(3.3, 4.7, t));
+const TIN = 1.34, TEX = 3.125, KS = 4.4, GY = 641;      // overshoot peak of the entry spring lands on beat 3 (1.875)
+const carSX = t => t < TIN ? -400 : -300 + 900 * spring(t - TIN, KS, KS) + (t > TEX ? 1500 * Math.pow((t - TEX) / .65, 2.2) : 0);
+function carVX(t) {
+  if (t < TIN) return 0;
+  const x = t - TIN, e = Math.exp(-KS * x);
+  return 900 * e * KS * (Math.cos(KS * x) + Math.sin(KS * x)) + (t > TEX ? 1500 * 2.2 * Math.pow((t - TEX) / .65, 1.2) / .65 : 0);
+}
+function carAX(t) {
+  if (t < TIN) return 0;
+  const x = t - TIN;
+  return -900 * 2 * KS * KS * Math.exp(-KS * x) * Math.sin(KS * x) + (t > TEX ? 1500 * 2.2 * 1.2 * Math.pow((t - TEX) / .65, .2) / (.65 * .65) : 0);
+}
+const pitchAt = t => clamp(-(camA(t - .05) + carAX(t - .05)) * 2.6e-6, -.034, .034);   // braking dips the nose, throttle lifts it
+
+// ---------- ④ textures (built once) ----------
+function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function blot(g, x, y, r, rgb, a) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+}
+const paperTex = (() => {
+  const c = makeCanvas(W * 2, H * 2), g = c.getContext('2d'), r = rng(11);
+  g.fillStyle = PAPER; g.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < 300; i++) blot(g, r() * c.width, r() * c.height, 40 + r() * 220, r() < .5 ? '214,200,172' : '255,252,242', .05 + r() * .08);
+  for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${r() < .5 ? '160,145,120' : '255,255,250'},${r() * .1})`; g.fillRect(r() * c.width, r() * c.height, 1 + r() * 2, 1 + r() * 2); }
+  return c;
+})();
+const grainPat = (() => {
+  const c = makeCanvas(256, 256), g = c.getContext('2d'), d = g.createImageData(256, 256), r = rng(3);
+  for (let i = 0; i < d.data.length; i += 4) { const v = r() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0); return ctx.createPattern(c, 'repeat');
+})();
+function specks(g, n, x0, y0, w, h, cols, r) {          // pigment granulation
+  for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${cols[i % cols.length]},${r() * .13})`; g.fillRect(x0 + r() * w, y0 + r() * h, .8 + r() * 1.8, .8 + r() * 1.8); }
+}
+
+// Sky: wet-in-wet gradient, soft lavender clouds lit toward the sun, the sun left as bare paper inside a warm halo.
+const SKY = (() => {
+  const TS = 1.5, c = makeCanvas(W * TS, H * TS), g = c.getContext('2d'), r = rng(17); g.scale(TS, TS);
+  const lg = g.createLinearGradient(0, 0, 0, H * .64);
+  lg.addColorStop(0, '#7b98bd'); lg.addColorStop(.42, '#c2c8ce'); lg.addColorStop(.72, '#ebcdab'); lg.addColorStop(1, '#f0ba8c');
+  g.fillStyle = lg; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 180; i++) {
+    const y = r() * H * .72, up = y < H * .3;
+    blot(g, r() * W, y, 50 + r() * 190, up ? (r() < .6 ? '92,124,174' : '204,216,230') : (r() < .5 ? '234,168,120' : '250,226,196'), .04 + r() * .09);
+  }
+  for (let k = 0; k < 6; k++) {
+    const cx = 520 + r() * 820 - (k % 2) * 420, cy = 70 + r() * 160, n = 6 + Math.floor(r() * 5);
+    g.save(); g.translate(cx, cy); g.scale(3.2, 1);
+    for (let j = 0; j < n; j++) {
+      const x = (r() - .5) * 70, y = (r() - .5) * 14, rr = 12 + r() * 22;
+      blot(g, x, y + 4, rr, '146,136,180', .12 + r() * .1);
+      blot(g, x + LIGHT.x * 6, y - 5, rr * .8, '255,240,226', .1 + r() * .08);
+    }
+    g.restore();
+  }
+  blot(g, SUN.x, SUN.y, 200, '255,212,150', .45); blot(g, SUN.x, SUN.y, 84, '255,236,192', .65);
+  const sp = new Path2D();
+  for (let i = 0; i <= 72; i++) { const a = i / 72 * TAU, rr = 33 * (1 + .02 * Math.sin(5 * a) + .012 * Math.sin(11 * a + 1)); i ? sp.lineTo(SUN.x + Math.cos(a) * rr, SUN.y + Math.sin(a) * rr) : sp.moveTo(SUN.x + rr, SUN.y); }
+  g.fillStyle = 'rgba(250,245,232,.96)'; g.fill(sp);
+  specks(g, 5000, 0, 0, W, H, ['90,110,150', '255,250,240'], r);
+  return c;
+})();
+
+// Landscape strips: each one tiles horizontally over TW, so the world can scroll forever. Silhouettes use whole cycles over TW.
+const TW = 2560;
+const per = (x, terms) => terms.reduce((s, [a, n, p]) => s + a * Math.sin(TAU * n * x / TW + p), 0);
+const wrap3 = fn => { fn(0); fn(-TW); fn(TW); };
+// A watercolour "bloom" (backrun): water crept back into a drying wash, leaving a pale patch with a hard, darker rim.
+function bloom(g, x, y, rr, light, dark, r) {
+  const p = new Path2D(), ph = r() * TAU;
+  for (let i = 0; i <= 48; i++) {
+    const a = i / 48 * TAU, q = rr * (1 + .14 * Math.sin(5 * a + ph) + .07 * Math.sin(11 * a + ph * 2) + .04 * Math.sin(23 * a));
+    i ? p.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * .7) : p.moveTo(x + q, y);
+  }
+  p.closePath();
+  g.fillStyle = `rgba(${light},.13)`; g.fill(p);
+  g.strokeStyle = `rgba(${dark},.2)`; g.lineWidth = 1.3; g.stroke(p);
+}
+function strip(TS, top, stops, blots, ridge, inside, outside, seed) {
+  const c = makeCanvas(TW * TS, H * TS), g = c.getContext('2d'), r = rng(seed); g.scale(TS, TS);
+  const path = new Path2D(), line = new Path2D();
+  path.moveTo(0, H); for (let x = 0; x <= TW; x += 4) { path.lineTo(x, top(x)); x ? line.lineTo(x, top(x)) : line.moveTo(0, top(0)); }
+  path.lineTo(TW, H); path.closePath();
+  const y0 = stops[0][0], y1 = stops[stops.length - 1][0], lg = g.createLinearGradient(0, y0, 0, y1);
+  for (const [y, col] of stops) lg.addColorStop((y - y0) / (y1 - y0), col);
+  g.save(); g.clip(path); g.fillStyle = lg; g.fillRect(0, 0, TW, H);
+  for (let i = 0; i < 26; i++) {                         // wet-in-wet: big, slow shifts of hue across the wash
+    const x = r() * TW, y = blots.y0 + r() * (blots.y1 - blots.y0), rr = 140 + r() * 260, col = r() < .5 ? blots.hue : blots.light, a = .1 + r() * .1;
+    wrap3(dx => blot(g, x + dx, y, rr, col, a));
+  }
+  for (let i = 0; i < blots.n; i++) {
+    const x = r() * TW, y = blots.y0 + r() * (blots.y1 - blots.y0), rr = blots.r0 + (blots.r1 - blots.r0) * r() ** 1.5, dark = r() < .55, a = .07 + r() * .13;
+    wrap3(dx => blot(g, x + dx, y, rr, dark ? blots.dark : blots.light, a));
+  }
+  for (let i = 0; i < 9; i++) {
+    const x = 80 + r() * (TW - 160), y = blots.y0 + 20 + r() * (blots.y1 - blots.y0 - 20), rr = 22 + r() * 46;
+    bloom(g, x, y, rr, blots.light, blots.dark, r);
+  }
+  specks(g, 14000, 0, blots.y0, TW, H - blots.y0, [blots.dark, blots.dark, PAPER_RGB], r);
+  if (inside) inside(g, r);
+  g.filter = `blur(${1.4 * TS}px)`; g.strokeStyle = `rgba(${ridge},.34)`; g.lineWidth = 6; g.stroke(line);   // pigment pooled at the wet edge
+  g.filter = 'none'; g.strokeStyle = `rgba(${ridge},.22)`; g.lineWidth = 1.2; g.stroke(line);
+  g.restore();
+  if (outside) outside(g, r, top);
+  return c;
+}
+const farTop = x => 318 + per(x, [[34, 3, 1], [22, 5, 2.2], [12, 11, .4], [6, 23, 1.7]]);
+const FAR = strip(1.5, farTop, [[250, 'rgba(138,150,190,.96)'], [420, 'rgba(198,190,200,.92)']],
+  { n: 170, y0: 240, y1: 470, r0: 20, r1: 110, dark: '104,114,166', light: '222,216,228', hue: '160,130,176' }, '84,94,140', null, null, 21);
+const midTop = x => 402 + per(x, [[18, 4, .3], [11, 9, 1.1], [5, 19, 2.5], [2.5, 41, .8]]);
+const MID = strip(1.5, midTop, [[384, 'rgba(104,146,138,.96)'], [520, 'rgba(82,122,104,.97)']],
+  { n: 200, y0: 380, y1: 540, r0: 16, r1: 80, dark: '48,90,84', light: '152,188,172', hue: '96,126,150' }, '38,78,70', null, (g, r, top) => {
+    for (let i = 0; i < 120; i++) {                     // small trees sitting on the ridge: many small, a few clumps
+      const x = r() * TW, rx = 3.5 + r() * 4.5, ry = 6 + r() * 9, y = top(x) + 5 - ry * .8, a = .55 + r() * .3;
+      wrap3(dx => {
+        g.fillStyle = `rgba(44,86,78,${a})`; g.beginPath(); g.ellipse(x + dx, y, rx, ry, 0, 0, TAU); g.fill();
+        g.strokeStyle = `rgba(30,64,58,${a * .5})`; g.lineWidth = .8; g.stroke();
+        blot(g, x + dx + LIGHT.x * rx * .45, y + LIGHT.y * ry * .45, rx * .9, '170,204,182', .28);
+      });
+    }
+  }, 22);
+const nearTop = x => 474 + per(x, [[5, 5, .8], [3, 13, 2], [1.5, 29, .2]]);
+const POLE = i => 60 + i * 320;
+const NEAR = strip(2, nearTop, [[468, 'rgba(188,174,104,.97)'], [560, 'rgba(136,140,76,.98)']],
+  { n: 220, y0: 466, y1: 600, r0: 14, r1: 70, dark: '118,116,58', light: '222,206,140', hue: '206,160,90' }, '104,98,46', (g, r) => {
+    for (let i = 0; i < 140; i++) {                     // furrows: dry horizontal strokes
+      const x = r() * TW, y = 482 + r() * 74, L = 40 + r() * 150, a = .1 + r() * .16, lw = 1 + r() * 2;
+      wrap3(dx => { g.strokeStyle = `rgba(112,110,56,${a})`; g.lineWidth = lw; g.beginPath(); g.moveTo(x + dx, y); g.quadraticCurveTo(x + dx + L / 2, y - 2, x + dx + L, y + 1); g.stroke(); });
+    }
+  }, (g, r, top) => {
+    for (const tx of [520, 1390, 2150]) {               // a few big trees: scale variety, and they sell the parallax
+      const by = top(tx) + 22, h = 54 + r() * 26;
+      g.save(); g.filter = 'blur(2px)'; g.fillStyle = 'rgba(60,70,40,.3)'; g.beginPath(); g.ellipse(tx - LIGHT.x * 26, by + 2, 38, 6, 0, 0, TAU); g.fill(); g.restore();
+      g.strokeStyle = `rgba(${INK},.75)`; g.lineWidth = 2.4; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(tx, by); g.quadraticCurveTo(tx + 3, by - h * .5, tx - 2, by - h); g.stroke();
+      for (let j = 0; j < 9; j++) {                     // canopy: overlapping hard-edged dabs, darker away from the sun
+        const a = r() * TAU, d = r() * 20, x = tx + Math.cos(a) * d * 1.3, y = by - h - 6 + Math.sin(a) * d * .8, rr = 11 + r() * 9;
+        g.fillStyle = `rgba(${x > tx ? '52,86,52' : '86,124,64'},${.45 + r() * .25})`; g.beginPath(); g.ellipse(x, y, rr, rr * .85, 0, 0, TAU); g.fill();
+      }
+      blot(g, tx + LIGHT.x * 14, by - h - 16 + LIGHT.y * 8, 14, '200,212,128', .4);
+      g.strokeStyle = `rgba(${INK},.35)`; g.lineWidth = .9;
+      for (let j = 0; j < 4; j++) { const a = -2.6 + j * .5; g.beginPath(); g.arc(tx, by - h - 6, 22 + r() * 6, a, a + .35); g.stroke(); }
+    }
+    g.lineCap = 'round';
+    for (let i = -1; i <= 8; i++) {                     // telegraph poles and sagging wires
+      const x = POLE(i), base = nearTop(((x % TW) + TW) % TW) + 16, top = base - 92, nx = POLE(i + 1);
+      g.strokeStyle = `rgba(${INK},.78)`; g.lineWidth = 2.2;
+      g.beginPath(); g.moveTo(x, base); g.lineTo(x + .6, top); g.stroke();
+      g.lineWidth = 1.6; g.beginPath(); g.moveTo(x - 13, top + 7); g.lineTo(x + 13, top + 6); g.stroke();
+      g.strokeStyle = `rgba(${INK},.32)`; g.lineWidth = 1;
+      for (const [ox, oy] of [[-11, 7], [11, 6]]) { g.beginPath(); g.moveTo(x + ox, top + oy); g.quadraticCurveTo((x + nx) / 2 + ox, top + oy + 26, nx + ox, top + oy); g.stroke(); }
+    }
+  }, 23);
+const roadTop = x => 560 + per(x, [[1.6, 7, .3], [.8, 19, 1]]);
+const ROAD = strip(2, roadTop, [[558, 'rgba(142,144,152,.97)'], [664, 'rgba(90,96,110,.98)']],
+  { n: 260, y0: 556, y1: 670, r0: 12, r1: 66, dark: '68,74,90', light: '176,174,178', hue: '120,110,140' }, '58,62,78', (g, r) => {
+    g.strokeStyle = 'rgba(196,184,150,.5)'; g.lineWidth = 5; g.beginPath();
+    for (let x = 0; x <= TW; x += 8) x ? g.lineTo(x, roadTop(x) + 5) : g.moveTo(0, roadTop(0) + 5); g.stroke();
+    g.strokeStyle = 'rgba(64,68,82,.09)'; g.lineWidth = 16;                   // worn tyre tracks
+    for (const y of [622, 640]) { g.beginPath(); g.moveTo(0, y); g.lineTo(TW, y); g.stroke(); }
+    g.lineCap = 'round';
+    for (let x = 0; x < TW; x += 160) {                  // centre dashes left as bare paper
+      const j = r();
+      g.strokeStyle = `rgba(${PAPER_RGB},.8)`; g.lineWidth = 4.4;
+      g.beginPath(); g.moveTo(x + 4, 598 + j); g.quadraticCurveTo(x + 46, 597, x + 88, 598.5 - j); g.stroke();
+      g.strokeStyle = `rgba(${PAPER_RGB},.3)`; g.lineWidth = 7; g.beginPath(); g.moveTo(x + 10, 598); g.lineTo(x + 80, 598.5); g.stroke();
+    }
+    g.strokeStyle = `rgba(${PAPER_RGB},.42)`; g.lineWidth = 2.4; g.setLineDash([60, 4, 120, 6, 90, 3]);
+    g.beginPath(); g.moveTo(0, 653); g.lineTo(TW, 653); g.stroke(); g.setLineDash([]);
+  }, null, 24);
+const vergeTop = x => 656 + per(x, [[3, 6, .5], [2, 17, 1.2]]);
+const VERGE = strip(2, vergeTop, [[652, 'rgba(132,150,80,.98)'], [720, 'rgba(92,114,60,.99)']],
+  { n: 200, y0: 650, y1: 720, r0: 10, r1: 50, dark: '70,96,48', light: '186,196,120', hue: '150,140,70' }, '62,84,40', null, (g, r) => {
+    g.lineCap = 'round';
+    for (let i = 0; i < 90; i++) {                      // ink grass tufts
+      const x = r() * TW, by = 664 + r() * 52, n = 3 + Math.floor(r() * 3), a = .45 + r() * .35;
+      const blades = [...Array(n)].map(() => [(r() - .5) * 10, 10 + r() * 18, (r() - .5) * 12, 1 + r() * .7]);
+      wrap3(dx => {
+        g.strokeStyle = `rgba(36,52,28,${a})`;
+        for (const [ox, h, lean, lw] of blades) { g.lineWidth = lw; g.beginPath(); g.moveTo(x + dx + ox, by); g.quadraticCurveTo(x + dx + ox + lean * .3, by - h * .6, x + dx + ox + lean, by - h); g.stroke(); }
+      });
+    }
+  }, 25);
+
+// ---------- ⑤ the car: a Mustang GT fastback in profile, facing right. Local origin on the ground between the wheels ----------
+// Mustang cues: shark nose (the front face leans forward), long hood, wheels pushed out with a long rear overhang,
+// fastback roof into a ducktail, high beltline with a kicked-up quarter window, a side sculpt rising into the rear haunch.
+const FWX = 156, RWX = -118, TR = 35, AR = 45, A0 = .247;
+const NOJ = () => [0, 0];
+function bodyPath(J = NOJ) {
+  let i = 0; const P = (x, y) => { const d = J(i++); return [x + d[0], y + d[1]]; };
+  const p = new Path2D();
+  p.moveTo(...P(-228, -25));
+  p.quadraticCurveTo(...P(-240, -28), ...P(-239, -46));        // rear bumper
+  p.lineTo(...P(-236, -84));                                    // tail panel
+  p.quadraticCurveTo(...P(-236, -97), ...P(-225, -103));       // ducktail lip
+  p.lineTo(...P(-204, -100));                                   // short deck
+  p.bezierCurveTo(...P(-170, -110), ...P(-115, -134), ...P(-55, -139));  // short, steep fastback
+  p.quadraticCurveTo(...P(-25, -141), ...P(-12, -136));         // roof
+  p.quadraticCurveTo(...P(34, -118), ...P(66, -101));           // raked windscreen, set well back
+  p.quadraticCurveTo(...P(120, -100), ...P(178, -93));          // long hood with a power dome
+  p.quadraticCurveTo(...P(216, -87), ...P(236, -82));
+  p.lineTo(...P(248, -74));                                     // shark nose: the top leads
+  p.lineTo(...P(243, -46));                                     // front face leans back to the bumper
+  p.quadraticCurveTo(...P(241, -32), ...P(247, -27));           // splitter
+  p.lineTo(...P(234, -23));
+  p.arc(FWX, -TR, AR, A0, Math.PI - A0, true);
+  p.arc(RWX, -TR, AR, A0, Math.PI - A0, true);
+  p.closePath();
+  return p;
+}
+function glassPath(J = NOJ) {
+  let i = 40; const P = (x, y) => { const d = J(i++); return [x + d[0], y + d[1]]; };
+  const p = new Path2D();
+  p.moveTo(...P(50, -104));
+  p.quadraticCurveTo(...P(22, -116), ...P(-12, -130));          // along the A-pillar
+  p.quadraticCurveTo(...P(-34, -134), ...P(-55, -133));
+  p.bezierCurveTo(...P(-95, -130), ...P(-132, -120), ...P(-156, -110));   // down the fastback to the kick
+  p.lineTo(...P(-132, -109));
+  p.quadraticCurveTo(...P(-40, -106), ...P(50, -104));          // beltline
+  p.closePath();
+  return p;
+}
+const SCULPT = [[112, -52], [-20, -58], [-170, -80], [-205, -86], [-234, -86]];   // rises from behind the front wheel into the haunch
+const CAR = (() => {
+  const TS = 3, OX = 255, OY = 155, CW = 510, CH = 172;
+  const base = makeCanvas(CW * TS, CH * TS), g = base.getContext('2d'), R = rng(41);
+  g.scale(TS, TS); g.translate(OX, OY); g.lineJoin = g.lineCap = 'round';
+  const body = bodyPath(), glass = glassPath();
+  const sculpt = new Path2D(); sculpt.moveTo(...SCULPT[0]); sculpt.quadraticCurveTo(...SCULPT[1], ...SCULPT[2]); sculpt.quadraticCurveTo(...SCULPT[3], ...SCULPT[4]);
+  g.save(); g.beginPath(); g.rect(-260, -160, 520, 136); g.clip();             // dark wheel wells, only above the rocker
+  for (const x of [FWX, RWX]) { g.fillStyle = '#2a2329'; g.beginPath(); g.arc(x, -TR, AR - .5, 0, TAU); g.fill(); }
+  g.restore();
+  g.save(); g.translate(3, 2.2); g.fillStyle = 'rgba(207,58,44,.24)'; g.fill(body); g.restore();   // the wash slips off the line a little
+  g.fillStyle = PAPER; g.fill(body);
+  g.save(); g.clip(body);
+  g.fillStyle = 'rgba(204,54,42,.9)'; g.fillRect(-260, -160, 520, 180);
+  for (let i = 0; i < 26; i++) blot(g, -240 + R() * 480, -130 + R() * 110, 50 + R() * 70, R() < .5 ? '232,92,58' : '170,30,40', .12 + R() * .1);   // wet-in-wet
+  for (let i = 0; i < 170; i++) {
+    const x = -245 + R() * 490, y = -140 + R() * 125, low = (y + 140) / 125, dark = R() < .3 + .5 * low;
+    blot(g, x, y, 6 + R() * 40, dark ? '120,18,24' : '248,136,104', .07 + R() * .16);
+  }
+  for (let i = 0; i < 4; i++) bloom(g, -180 + R() * 380, -110 + R() * 60, 12 + R() * 18, '252,170,140', '120,18,24', R);
+  let lg = g.createLinearGradient(0, -140, 0, -20);                             // form shadow: lit from above, darker low
+  lg.addColorStop(0, 'rgba(120,16,22,0)'); lg.addColorStop(.55, 'rgba(120,16,22,.1)'); lg.addColorStop(1, 'rgba(88,12,20,.46)');
+  g.fillStyle = lg; g.fillRect(-260, -160, 520, 180);
+  lg = g.createLinearGradient(-250, 0, 250, 0);                                 // the nose sits away from the sun
+  lg.addColorStop(0, 'rgba(255,170,130,.1)'); lg.addColorStop(.5, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(96,12,22,.18)');
+  g.fillStyle = lg; g.fillRect(-260, -160, 520, 180);
+  const below = new Path2D(sculpt); below.lineTo(-245, 0); below.lineTo(112, 0); below.closePath();
+  g.filter = `blur(${3 * TS}px)`; g.fillStyle = 'rgba(104,12,22,.2)'; g.fill(below);   // the haunch turns away from the light
+  g.strokeStyle = `rgba(${PAPER_RGB},.32)`; g.lineWidth = 4; g.save(); g.translate(0, -3); g.stroke(sculpt); g.restore();
+  g.filter = `blur(${2.4 * TS}px)`;                                             // highlights left as paper
+  g.strokeStyle = `rgba(${PAPER_RGB},.5)`; g.lineWidth = 6;
+  g.beginPath(); g.moveTo(-200, -99); g.quadraticCurveTo(20, -101, 232, -80); g.stroke();
+  g.lineWidth = 3; g.strokeStyle = `rgba(${PAPER_RGB},.5)`;
+  g.beginPath(); g.moveTo(-160, -120); g.quadraticCurveTo(-70, -143, -15, -134); g.stroke();
+  g.strokeStyle = 'rgba(70,10,16,.26)'; g.lineWidth = 10;
+  g.beginPath(); g.moveTo(-228, -36); g.lineTo(244, -36); g.stroke();
+  g.filter = 'none';
+  for (let i = 0; i < 90; i++) {                                                 // dry-brush flecks along the shoulder
+    const s = R(), x = lerp(-200, 232, s), y = lerp(-99, -80, s * s) - 1 + (R() - .5) * 6, L = 3 + R() * 10;
+    g.strokeStyle = `rgba(${PAPER_RGB},${.3 + R() * .35})`; g.lineWidth = .8 + R() * 1.4;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + L, y + L * .04); g.stroke();
+  }
+  blot(g, 176, -94, 26, PAPER_RGB, .3);
+  g.filter = `blur(${1.2 * TS}px)`; g.strokeStyle = 'rgba(110,14,20,.4)'; g.lineWidth = 6; g.stroke(body); g.filter = 'none';
+  specks(g, 1400, -245, -140, 490, 125, ['90,10,14', '90,10,14', '255,220,200'], R);
+  g.strokeStyle = 'rgba(36,10,14,.6)'; g.lineWidth = 5;                         // rocker
+  g.beginPath(); g.moveTo(-158, -28); g.lineTo(108, -28); g.stroke();
+  g.restore();
+  g.save(); g.clip(glass);                                                      // glass reflects the dusk sky
+  lg = g.createLinearGradient(0, -134, 0, -104); lg.addColorStop(0, '#2f3b52'); lg.addColorStop(1, '#5d7086');
+  g.fillStyle = lg; g.fillRect(-160, -140, 260, 50);
+  blot(g, -60, -114, 40, '120,150,190', .3);
+  g.filter = `blur(${1.5 * TS}px)`; g.strokeStyle = `rgba(${PAPER_RGB},.32)`;
+  for (const [x, lw] of [[-124, 10], [-100, 4], [-6, 9]]) { g.lineWidth = lw; g.beginPath(); g.moveTo(x, -136); g.lineTo(x + 30, -100); g.stroke(); }
+  g.filter = 'none'; g.strokeStyle = 'rgba(20,26,40,.4)'; g.lineWidth = 4; g.stroke(glass);
+  g.restore();
+  const poly = (pts, fill) => { const p = new Path2D(); pts.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); g.fillStyle = fill; g.fill(p); return p; };
+  poly([[248, -74], [243, -46], [239, -47], [243, -72]], 'rgba(30,26,32,.92)');                 // grille on the leaning face
+  poly([[242, -41], [245, -31], [238, -32], [236, -40]], 'rgba(30,26,32,.85)');                 // lower intake
+  const head = poly([[222, -86], [246, -77], [245, -71], [224, -79]], 'rgba(28,28,36,.92)');    // headlight
+  blot(g, 238, -77, 3, '255,250,236', .95);
+  g.fillStyle = '#7a1216'; g.fillRect(-239.5, -95, 5, 14);                                       // tri-bar tail light
+  for (let k = 0; k < 3; k++) { g.fillStyle = 'rgba(255,96,64,.88)'; g.fillRect(-239, -94 + k * 4.4, 3.4, 2.8); }
+  g.fillStyle = 'rgba(30,26,32,.85)';
+  for (const x of [-222, -208]) { g.beginPath(); g.ellipse(x, -24, 5.5, 2.6, 0, 0, TAU); g.fill(); }   // exhaust tips
+  const mirror = new Path2D(); mirror.moveTo(46, -106); mirror.quadraticCurveTo(48, -116, 61, -116); mirror.quadraticCurveTo(68, -112, 63, -107); mirror.closePath();
+  g.fillStyle = 'rgba(38,32,38,.9)'; g.fill(mirror);
+  // three ink variants: the line boils 8 times a second
+  const variants = [0, 1, 2].map(v => {
+    const c = makeCanvas(base.width, base.height), q = c.getContext('2d'); q.drawImage(base, 0, 0);
+    q.scale(TS, TS); q.translate(OX, OY); q.lineJoin = q.lineCap = 'round';
+    const J = (s => i => [(hash(s * 91 + i * 1.37) - .5) * 1.5, (hash(s * 53 + i * 2.11 + 7) - .5) * 1.5]);
+    const j = k => (hash(v * 17 + k) - .5) * 1.2;
+    const ln = (pts, lw, a) => {
+      q.lineWidth = lw; q.strokeStyle = `rgba(${INK},${a})`; q.beginPath(); q.moveTo(...pts[0]);
+      for (let k = 1; k < pts.length; k += 2) pts[k + 1] ? q.quadraticCurveTo(pts[k][0], pts[k][1] + j(k), ...pts[k + 1]) : q.lineTo(...pts[k]);
+      q.stroke();
+    };
+    q.strokeStyle = `rgba(${INK},.9)`; q.lineWidth = 2.1; q.stroke(bodyPath(J(v)));
+    q.save(); q.translate(.9, -.6); q.strokeStyle = `rgba(${INK},.2)`; q.lineWidth = 1; q.stroke(bodyPath(J(v + 5))); q.restore();
+    q.strokeStyle = `rgba(${INK},.85)`; q.lineWidth = 1.7; q.stroke(glassPath(J(v)));
+    ln([[-68 + j(1), -108], [-72 + j(2), -133]], 5, .82);                         // B-pillar
+    ln([[64, -102], [74, -64], [78, -28]], 1.2, .6);                              // long door
+    ln([[-68, -108], [-76, -66], [-80, -28]], 1.2, .6);
+    ln(SCULPT, 1.2, .55);                                                          // side sculpt
+    ln([[240, -77], [100, -91], [-90, -97]], 1, .38);                              // shoulder
+    ln([[-158, -27], [108, -27]], 2.6, .55);                                       // rocker edge
+    q.lineWidth = 2.6; q.strokeStyle = `rgba(${INK},.9)`;
+    for (const x of [FWX, RWX]) { q.beginPath(); q.arc(x + j(7), -TR, AR + 1.5, Math.PI - A0, TAU + A0); q.stroke(); }
+    q.lineWidth = 1.3; q.strokeStyle = `rgba(${INK},.8)`; q.stroke(mirror); q.stroke(head);
+    return c;
+  });
+  return { v: variants, ox: OX, oy: OY, w: CW, h: CH, body: bodyPath() };
+})();
+const SEAL = (() => {
+  const TS = 4, c = makeCanvas(48 * TS, 48 * TS), g = c.getContext('2d'), r = rng(31);
+  g.scale(TS, TS); g.translate(24, 24);
+  const p = new Path2D(), pts = [];
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 8; i++) {
+    const u = -20 + i * 5, e = (r() - .5) * 1.4;
+    pts.push(k === 0 ? [u, -20 + e] : k === 1 ? [20 + e, u] : k === 2 ? [-u, 20 + e] : [-20 + e, -u]);
+  }
+  pts.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath();
+  g.fillStyle = 'rgba(196,48,40,.92)'; g.fill(p);
+  g.globalCompositeOperation = 'destination-out';
+  g.font = '700 27px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('B', 0, 1.5);
+  g.lineWidth = 1.4; g.strokeRect(-16, -16, 32, 32);
+  for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(0,0,0,${r() * .5})`; g.fillRect(-20 + r() * 40, -20 + r() * 40, r() * 1.6, r() * 1.6); }
+  return c;
+})();
+
+// ---------- ⑥ camera: [t, scale, centreX, centreY], first key = last key ----------
+const CAM = [[0, 1.06, 640, 360], [1.25, 1, 640, 360], [2.0, 1, 640, 360], [2.8, 1.035, 640, 400], [3.4, 1, 640, 360], [DUR, 1.06, 640, 360]];
+function camAt(t) {
+  let c = { s: CAM[0][1], x: CAM[0][2], y: CAM[0][3] };
+  for (let i = 0; i < CAM.length - 1; i++) {
+    const a = CAM[i], b = CAM[i + 1];
+    if (t <= b[0]) { const k = smooth(a[0], b[0], t); c = { s: lerp(a[1], b[1], k), x: lerp(a[2], b[2], k), y: lerp(a[3], b[3], k) }; break; }
+  }
+  const hw = W / 2 / c.s, hh = H / 2 / c.s;
+  return { s: c.s, x: clamp(c.x, hw, W - hw), y: clamp(c.y, hh, H - hh) };
+}
+
+// ---------- ⑦ drawing ----------
+// The painting is a wet blob that grows from a dot into a deckled sheet (circle → rounded rectangle).
+const sheetG = t => t < .1 ? 0 : t < .35 ? .035 * spring(t - .1, 9, 14) : .035 + .965 * spring(t - .35, 5.5, 7);
+function sheetPath(g, wob) {
+  const p = new Path2D(), k = smooth(.15, 1, g), A = lerp(330, 614, k) * g, B = 332 * g, n = lerp(2, 18, k);
+  for (let i = 0; i <= 360; i++) {                      // a deckled, brushed edge, not a rounded screen
+    const a = i / 360 * TAU, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    let r = Math.pow(Math.pow(c / A, n) + Math.pow(s / B, n), -1 / n);
+    r *= 1 + .007 * Math.sin(3 * a + .5) + .006 * Math.sin(7 * a + 1) + .005 * Math.sin(13 * a + 2) + .004 * Math.sin(29 * a)
+      + .003 * Math.sin(53 * a + 3) + .002 * Math.sin(97 * a + 1) + .0015 * Math.sin(151 * a + 2) + wob * .05 * Math.sin(7 * a + 2);
+    const x = 640 + Math.cos(a) * r, y = 360 + Math.sin(a) * r;
+    i ? p.lineTo(x, y) : p.moveTo(x, y);
+  }
+  p.closePath(); return p;
+}
+// Draw a tiling strip at parallax factor f; fast layers get a few averaged copies along the motion (motion blur).
+function stripAt(tex, f, cx, v, a = 1, rise = 0) {
+  const span = v * f / 30 * .8, n = f >= 1 && span > 2 ? 6 : 1;   // only the road and verge smear; poles and trees stay crisp
+  for (let k = 0; k < n; k++) {
+    const x = cx * f + (n > 1 ? (k / (n - 1) - .5) * span : 0), off = -(((x % TW) + TW) % TW);
+    ctx.globalAlpha = a / (k + 1);
+    ctx.drawImage(tex, off, rise, TW, H); ctx.drawImage(tex, off + TW, rise, TW, H);
+  }
+  ctx.globalAlpha = 1;
+}
+function bleedIn(tex, f, t0, t, cx, v) {                 // a layer bleeds in: fades, sharpens and settles a few px
+  const a = smooth(t0, t0 + .42, t); if (a <= 0) return;
+  ctx.save(); if (a < 1) ctx.filter = `blur(${(1 - a) * 5 * DS}px)`;
+  stripAt(tex, f, cx, v, a, 10 * (1 - easeOut((t - t0) / .7)));
+  ctx.restore();
+}
+function drawWheel(x, ang, spin) {
+  ctx.save(); ctx.translate(x, -TR);
+  ctx.fillStyle = '#262229'; ctx.beginPath(); ctx.arc(0, 0, TR, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(96,90,102,.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, TR - 5.5, 0, TAU); ctx.stroke();
+  const RIM = 24, rg = ctx.createRadialGradient(LIGHT.x * 9, LIGHT.y * 9, 2, 0, 0, RIM);   // dark 19" wheels
+  rg.addColorStop(0, '#7a7f88'); rg.addColorStop(.55, '#454950'); rg.addColorStop(1, '#25272d');
+  ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(0, 0, RIM, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(200,52,40,.9)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, 15, -2.3, -1.1); ctx.stroke();   // brake caliper
+  if (spin < 1) {
+    ctx.save(); ctx.globalAlpha = 1 - spin; ctx.rotate(ang); ctx.lineCap = 'round';
+    for (let k = 0; k < 5; k++) {
+      ctx.rotate(TAU / 5);
+      for (const o of [-.15, .15]) {
+        ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(Math.cos(o) * 5, Math.sin(o) * 5); ctx.lineTo(Math.cos(o * .45) * 22, Math.sin(o * .45) * 22); ctx.stroke();
+        ctx.strokeStyle = 'rgba(210,214,220,.5)'; ctx.lineWidth = 1; ctx.stroke();   // machined face
+      }
+    }
+    ctx.restore();
+  }
+  if (spin > 0) {                                        // spokes smear into rings at speed
+    ctx.save(); ctx.globalAlpha = spin;
+    ctx.strokeStyle = 'rgba(30,32,38,.5)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(0, 0, 13, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(220,224,230,.22)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(-1, -1, 20, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.strokeStyle = `rgba(${INK},.8)`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, RIM, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(0, 0, TR, 0, TAU); ctx.stroke();
+  ctx.fillStyle = '#3a3d44'; ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+function drawDust(t, cx) {
+  for (let i = 0; ; i++) {
+    const te = TIN + .12 + i * .07; if (te > TEX + .55) break;
+    const age = t - te; if (age < 0 || age > .8) continue;
+    const wx = camX(te) + carSX(te) + RWX - 34, x = wx - cx - age * 40, y = GY - 8 - 18 * age;
+    const k = clamp((camV(te) + carVX(te)) / 1500);
+    blot(ctx, x, y, 8 + 50 * age, '168,152,126', .14 * (1 - age / .8) * k);
+  }
+}
+function drawCar(t, cx) {
+  drawDust(t, cx);
+  const sx = carSX(t); if (sx < -300 || sx > W + 300) return;
+  const rel = carVX(t), ws = camV(t) + rel, bob = .45 * Math.sin(TAU * 9 * t) * clamp(ws / 1500);
+  ctx.save(); ctx.translate(sx, GY + bob);
+  ctx.save(); ctx.filter = `blur(${5 * DS}px)`; ctx.fillStyle = 'rgba(34,38,60,.36)';   // long soft shadow, away from the sun
+  ctx.beginPath(); ctx.ellipse(-LIGHT.x * 26, 3, 252, 9, 0, 0, TAU); ctx.fill(); ctx.restore();
+  ctx.save(); ctx.filter = `blur(${1.5 * DS}px)`; ctx.fillStyle = 'rgba(26,26,40,.5)';
+  for (const x of [FWX, RWX]) { ctx.beginPath(); ctx.ellipse(x + 4, 1, 30, 4.5, 0, 0, TAU); ctx.fill(); }
+  ctx.restore();
+  const L = Math.max(0, rel - 400) * .12;                // dry-brush speed streaks, only while it surges in or pulls away
+  if (L > 20) {
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 5; i++) {
+      const y = -30 - hash(i * 7.3) * 92, len = L * (.5 + .5 * hash(i * 3.1 + Math.floor(t * 10))), x0 = -250 - hash(i * 1.7) * 30;
+      ctx.strokeStyle = `rgba(250,244,232,${.26 * (.6 + .4 * hash(i + 4))})`; ctx.lineWidth = 2 + hash(i * 5.5) * 2.5;
+      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 - len, y + 1); ctx.stroke();
+    }
+  }
+  ctx.save(); ctx.translate(0, -45); ctx.rotate(pitchAt(t)); ctx.translate(0, 45);
+  ctx.drawImage(CAR.v[BF % 3], -CAR.ox, -CAR.oy, CAR.w, CAR.h);
+  const gk = smooth(2.45, 3.0, t);                       // a glint of the low sun travels along the body
+  if (gk > 0 && gk < 1) {
+    ctx.save(); ctx.clip(CAR.body);
+    const gx = lerp(270, -290, gk), a = Math.sin(Math.PI * gk) * .5, lg = ctx.createLinearGradient(gx - 40, -140, gx + 40, -20);
+    lg.addColorStop(0, 'rgba(255,248,236,0)'); lg.addColorStop(.5, `rgba(255,248,236,${a})`); lg.addColorStop(1, 'rgba(255,248,236,0)');
+    ctx.fillStyle = lg; ctx.fillRect(-260, -160, 520, 180); ctx.restore();
+  }
+  ctx.restore();
+  const ang = (cx + sx) / TR, spin = clamp((ws / TR - 6) / 14);
+  for (const x of [FWX, RWX]) drawWheel(x, ang, spin);
+  ctx.restore();
+}
+function drawSeal(t) {
+  if (t < 3.75) return;
+  const k = spring(t - 3.75, 7, 13), sc = 1.35 - .35 * k;
+  ctx.save(); ctx.globalAlpha = smooth(3.75, 3.8, t); ctx.translate(1192, 646); ctx.rotate(-.05); ctx.scale(sc, sc);
+  ctx.drawImage(SEAL, -24, -24, 48, 48); ctx.restore();
+}
+function finish() {
+  const cw = cv.width, ch = cv.height, D = Math.hypot(cw, ch);
+  const lx = cw / 2 + LIGHT.x * cw / 2, ly = ch / 2 + LIGHT.y * ch / 2;
+  ctx.save(); ctx.globalCompositeOperation = 'soft-light';
+  const lg = ctx.createLinearGradient(lx, ly, cw - lx, ch - ly);
+  lg.addColorStop(0, `rgba(${GRADE.warm},${GRADE.amt})`); lg.addColorStop(.5, `rgba(${GRADE.warm},0)`); lg.addColorStop(1, `rgba(${GRADE.cool},${GRADE.amt})`);
+  ctx.fillStyle = lg; ctx.fillRect(0, 0, cw, ch); ctx.restore();
+  const vg = ctx.createRadialGradient(cw * .47, ch * .44, D * .28, cw / 2, ch / 2, D * .62);
+  vg.addColorStop(0, `rgba(${GRADE.vig},0)`); vg.addColorStop(1, `rgba(${GRADE.vig},${GRADE.vigA})`);
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, cw, ch);
+}
+
+// ---------- ⑧ frame ----------
+function frame(t) {
+  BF = Math.floor(t * 8);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  const cam = camAt(t), s = K * cam.s; DS = s;
+  ctx.setTransform(s, 0, 0, s, K * W / 2 - cam.x * s, K * H / 2 - cam.y * s);
+  ctx.drawImage(paperTex, 0, 0, W, H);
+  const g = sheetG(t);
+  if (g > 0) {
+    const sp = sheetPath(g, 1 - smooth(.35, 1.3, t)), cx = camX(t), v = camV(t);
+    ctx.save(); ctx.clip(sp);
+    ctx.drawImage(SKY, 0, 0, W, H);
+    const drop = 1 - smooth(.32, .85, t);
+    if (drop > 0) { ctx.fillStyle = `rgba(80,118,174,${.88 * drop})`; ctx.fillRect(0, 0, W, H); }
+    bleedIn(FAR, .04, .5, t, cx, v);
+    bleedIn(MID, .16, .66, t, cx, v);
+    const hz = smooth(.7, 1.2, t);                       // warm haze between the hills and the fields: depth
+    if (hz > 0) {
+      const hg = ctx.createLinearGradient(0, 400, 0, 520);
+      hg.addColorStop(0, 'rgba(250,228,200,0)'); hg.addColorStop(.6, `rgba(250,228,200,${.24 * hz})`); hg.addColorStop(1, 'rgba(250,228,200,0)');
+      ctx.fillStyle = hg; ctx.fillRect(0, 400, W, 120);
+    }
+    bleedIn(NEAR, .45, .82, t, cx, v);
+    if (t > .98) {                                       // the road is brushed on, left to right
+      const p = easeOut((t - .98) / .45);
+      ctx.save();
+      if (p < 1) {
+        const e = new Path2D(), xe = -80 + 1480 * p; e.moveTo(-10, 520);
+        for (let y = 520; y <= 720; y += 8) e.lineTo(xe + 22 * Math.sin(y * .09 + 1) + 10 * Math.sin(y * .23), y);
+        e.lineTo(-10, 720); e.closePath(); ctx.clip(e);
+      }
+      stripAt(ROAD, 1, cx, v);
+      ctx.restore();
+    }
+    drawCar(t, cx);
+    bleedIn(VERGE, 1.3, 1.1, t, cx, v);
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    const sb = ctx.createRadialGradient(SUN.x, SUN.y, 0, SUN.x, SUN.y, 560);
+    sb.addColorStop(0, 'rgba(255,212,160,.2)'); sb.addColorStop(1, 'rgba(255,212,160,0)');
+    ctx.fillStyle = sb; ctx.fillRect(0, 0, W, H); ctx.restore();
+    ctx.strokeStyle = 'rgba(70,58,82,.1)'; ctx.lineWidth = 16; ctx.stroke(sp);
+    ctx.strokeStyle = 'rgba(70,58,82,.14)'; ctx.lineWidth = 4; ctx.stroke(sp);
+    ctx.restore();
+  }
+  drawSeal(t);
+  const e = smooth(4.45, 4.95, t);
+  if (e > 0) { ctx.globalAlpha = e; ctx.drawImage(paperTex, 0, 0, W, H); ctx.globalAlpha = 1; }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  finish();
+  ctx.save(); ctx.globalAlpha = .065; ctx.globalCompositeOperation = 'overlay';
+  ctx.fillStyle = grainPat; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
+}
+
+// ---------- ⑨ sound (references/sound-design.md) ----------
+const pan = x => clamp((x - W / 2) / (W / 2), -1, 1) * .55;
+const MASTERS = new WeakMap(), SFXB = new WeakMap(), ROOMS = new WeakMap();
+function master(ac) {
+  if (MASTERS.has(ac)) return MASTERS.get(ac);
+  const c = ac.createDynamicsCompressor(), lp = ac.createBiquadFilter();
+  c.threshold.value = -20; c.knee.value = 14; c.ratio.value = 2.5; c.attack.value = .012; c.release.value = .3;
+  lp.type = 'lowpass'; lp.frequency.value = 9000; lp.Q.value = .5;
+  const out = ac.createGain(); out.gain.value = 2.4;     // ~+8 dB so live preview is audible; render.py normalises the MP4 anyway
+  c.connect(lp).connect(out).connect(ac.destination); MASTERS.set(ac, c); return c;
+}
+function room(ac) {
+  if (ROOMS.has(ac)) return ROOMS.get(ac);
+  const rv = ac.createConvolver(), lp = ac.createBiquadFilter(), wet = ac.createGain();
+  const len = Math.floor(ac.sampleRate * 2.6), ir = ac.createBuffer(2, len, ac.sampleRate), r = rng(77);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (r() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+  rv.buffer = ir; lp.type = 'lowpass'; lp.frequency.value = 4500; wet.gain.value = .28;
+  rv.connect(lp).connect(wet).connect(master(ac)); ROOMS.set(ac, rv); return rv;
+}
+function sfxBus(ac) {
+  if (SFXB.has(ac)) return SFXB.get(ac);
+  const inp = ac.createGain(), lp = ac.createBiquadFilter(), send = ac.createGain();
+  lp.type = 'lowpass'; lp.frequency.value = 3400; lp.Q.value = .4; send.gain.value = .4;
+  inp.connect(lp); lp.connect(master(ac)); lp.connect(send).connect(room(ac));
+  SFXB.set(ac, inp); return inp;
+}
+function tone(ac, when, f0, f1, dur, { type = 'sine', vol = .1, a = .015, p = 0, cut = 2400 } = {}) {
+  const o = ac.createOscillator(), fl = ac.createBiquadFilter(), g = ac.createGain(), pn = ac.createStereoPanner();
+  o.type = type; o.frequency.setValueAtTime(f0, when); o.frequency.exponentialRampToValueAtTime(f1, when + dur * .6);
+  fl.type = 'lowpass'; fl.frequency.value = cut; pn.pan.value = p;
+  g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(vol, when + a); g.gain.setTargetAtTime(0, when + a, dur / 4);
+  o.connect(fl).connect(g).connect(pn).connect(sfxBus(ac)); o.start(when); o.stop(when + a + dur * 1.6);
+}
+function noise(ac, when, dur, ftype, f0, f1, q, env, p = 0) {
+  const n = Math.ceil(dur * ac.sampleRate), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0), r = rng(9);
+  let last = 0; for (let i = 0; i < n; i++) { last = (last + .02 * (r() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+  const src = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(), pn = ac.createStereoPanner();
+  src.buffer = b; fl.type = ftype; fl.Q.value = q; pn.pan.value = p;
+  fl.frequency.setValueAtTime(f0, when); fl.frequency.exponentialRampToValueAtTime(f1, when + dur);
+  g.gain.setValueAtTime(0, when); for (const [tt, v] of env) g.gain.linearRampToValueAtTime(v, when + tt);
+  src.connect(fl).connect(g).connect(pn).connect(sfxBus(ac)); src.start(when); src.stop(when + dur);
+}
+// Engine: two detuned saws through a lowpass that opens with the revs, a slow lope on the level, panned with the car.
+// Pitch, level, cutoff and pan are sampled from the same motion functions that draw the car.
+function engine(ac, when, t0, dur) {
+  const N = 90, f = [], gn = [], pn = [], cut = [];
+  for (let i = 0; i <= N; i++) {
+    const t = t0 + dur * i / N, sx = carSX(t), rel = clamp(carVX(t), 0, 6000), on = clamp(1 - Math.abs(sx - 640) / 1000);
+    f.push(44 + rel * .009 + 26 * smooth(TEX, TEX + .4, t));
+    gn.push(.12 * on * (.55 + .45 * clamp(rel / 3000)) * smooth(t0, t0 + .15, t) * (1 - smooth(t0 + dur - .3, t0 + dur, t)));
+    pn.push(pan(clamp(sx, -200, W + 200))); cut.push(240 + rel * .06 + 160 * smooth(TEX, TEX + .3, t));
+  }
+  const F = a => Float32Array.from(a);
+  const fl = ac.createBiquadFilter(), am = ac.createGain(), out = ac.createGain(), p = ac.createStereoPanner();
+  fl.type = 'lowpass'; fl.Q.value = .8; fl.frequency.setValueCurveAtTime(F(cut), when, dur);
+  out.gain.setValueCurveAtTime(F(gn), when, dur); p.pan.setValueCurveAtTime(F(pn), when, dur);
+  for (const [type, mul, det, v] of [['sawtooth', 1, -9, .45], ['sawtooth', 1, 9, .45], ['triangle', .5, 0, .7]]) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.detune.value = det;
+    o.frequency.setValueCurveAtTime(F(f.map(x => x * mul)), when, dur);
+    g.gain.value = v; o.connect(g).connect(fl); o.start(when); o.stop(when + dur + .05);
+  }
+  const lfo = ac.createOscillator(), lg = ac.createGain();
+  lfo.frequency.value = 7.5; lg.gain.value = .25; am.gain.value = .75; lfo.connect(lg).connect(am.gain);
+  fl.connect(am).connect(out).connect(p).connect(sfxBus(ac)); lfo.start(when); lfo.stop(when + dur + .05);
+}
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const EVENTS = [
+  { t: .1, f: (ac, w) => { tone(ac, w, 330, 210, .35, { vol: .1, a: .006, cut: 1400 }); tone(ac, w + .02, 660, 880, .12, { vol: .022, a: .01, cut: 1600 }); } },   // drop on paper
+  { t: .35, f: (ac, w) => noise(ac, w, 1.2, 'lowpass', 180, 900, .7, [[.55, .08], [1.2, 0]]) },                                                                     // bloom
+  ...[[.5, 57, -.3], [.66, 60, .25], [.82, 64, -.1]].map(([t, m, p]) => ({ t, f: (ac, w) => tone(ac, w, mtof(m) * 1.04, mtof(m), .32, { type: 'triangle', vol: .045, a: .02, p, cut: 1300 }) })),
+  { t: .98, f: (ac, w) => noise(ac, w, .45, 'bandpass', 1200, 480, .8, [[.07, .07], [.45, 0]], -.2) },                                                             // road brush stroke
+  { t: 1.2, f: (ac, w) => noise(ac, w, 3.4, 'lowpass', 340, 300, .5, [[.5, .05], [2.9, .05], [3.4, 0]]) },                                                          // road bed
+  { t: 1.2, f: (ac, w) => engine(ac, w, 1.2, 3.2) },
+  { t: 1.3, f: (ac, w) => noise(ac, w, .7, 'bandpass', 900, 300, .6, [[.08, .12], [.7, 0]], -.45) },                                                                // whoosh in
+  { t: 1.78, f: (ac, w) => noise(ac, w, .35, 'lowpass', 900, 400, .6, [[.04, .05], [.35, 0]], pan(600)) },                                                          // tyre hiss on the brake
+  { t: 3.13, f: (ac, w) => noise(ac, w, .8, 'bandpass', 1000, 340, .6, [[.1, .13], [.8, 0]], .45) },                                                                // whoosh out
+  { t: 3.75, f: (ac, w) => { tone(ac, w, 120, 75, .3, { vol: .14, a: .008, p: pan(1192), cut: 500 }); noise(ac, w, .12, 'lowpass', 1200, 500, .5, [[.02, .05], [.12, 0]], pan(1192)); } },   // seal
+];
+
+// ---------- ⑨b music (references/music.md): 96 BPM, 2 bars, F add9 → G6sus2 (IV → V floats back to IV) ----------
+const MIX = { music: .55 };
+const BPM = 96, BEAT = 60 / BPM, BAR = 4 * BEAT;
+const BUSES = new WeakMap();
+function musicBus(ac) {
+  if (BUSES.has(ac)) return BUSES.get(ac);
+  const inp = ac.createGain(), dry = ac.createGain(), lp = ac.createBiquadFilter();
+  inp.gain.value = MIX.music; dry.gain.value = .8; lp.type = 'lowpass'; lp.frequency.value = 5200;
+  inp.connect(dry).connect(lp).connect(master(ac)); inp.connect(room(ac));
+  BUSES.set(ac, inp); return inp;
+}
+function voice(ac, w, f, dur, { type = 'triangle', vol = .05, a = .01, pan = 0, cut = 3000 } = {}) {
+  const o = ac.createOscillator(), g = ac.createGain(), fl = ac.createBiquadFilter(), p = ac.createStereoPanner();
+  o.type = type; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.value = cut; p.pan.value = pan;
+  g.gain.setValueAtTime(0, w); g.gain.linearRampToValueAtTime(vol, w + a); g.gain.exponentialRampToValueAtTime(.0005, w + dur);
+  o.connect(fl).connect(g).connect(p).connect(musicBus(ac)); o.start(w); o.stop(w + dur + .05);
+}
+const INST = {
+  pluck: (ac, w, m, vol = .07, pan = 0) => {
+    voice(ac, w, mtof(m), 1.4, { vol, a: .004, pan, cut: 2600 });
+    voice(ac, w, mtof(m) * 2, .45, { type: 'sine', vol: vol * .35, a: .003, pan });
+    voice(ac, w, mtof(m) * 3.01, .16, { type: 'sine', vol: vol * .15, a: .002, pan });
+  },
+  pad: (ac, w, notes, dur) => notes.forEach((m, i) => [-6, 6].forEach(det => {
+    const o = ac.createOscillator(), g = ac.createGain(), fl = ac.createBiquadFilter(), p = ac.createStereoPanner();
+    o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det; p.pan.value = (i / (notes.length - 1) - .5) * .7 * Math.sign(det);
+    fl.type = 'lowpass'; fl.frequency.setValueAtTime(450, w); fl.frequency.linearRampToValueAtTime(1050, w + dur * .5); fl.frequency.linearRampToValueAtTime(600, w + dur);
+    g.gain.setValueAtTime(0, w); g.gain.linearRampToValueAtTime(.011, w + 1.0); g.gain.setValueAtTime(.011, w + dur - .3); g.gain.linearRampToValueAtTime(0, w + dur + 1.0);
+    o.connect(fl).connect(g).connect(p).connect(musicBus(ac)); o.start(w); o.stop(w + dur + 1.1);
+  })),
+  bass: (ac, w, m) => voice(ac, w, mtof(m), BAR * .9, { type: 'sine', vol: .12, a: .06, cut: 400 }),
+  bell: (ac, w, m, vol = .045) => {
+    voice(ac, w, mtof(m), 2.4, { type: 'sine', vol, a: .003 });
+    voice(ac, w, mtof(m) * 2.76, 1.0, { type: 'sine', vol: vol * .4, a: .002 });
+    voice(ac, w, mtof(m) * 5.4, .4, { type: 'sine', vol: vol * .2, a: .002 });
+  },
+  kick: (ac, w, vol = .13) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(120, w); o.frequency.exponentialRampToValueAtTime(48, w + .14);
+    g.gain.setValueAtTime(0, w); g.gain.linearRampToValueAtTime(vol, w + .006); g.gain.setTargetAtTime(0, w + .006, .07);
+    o.connect(g).connect(musicBus(ac)); o.start(w); o.stop(w + .5);
+  },
+  tick: (ac, w, vol = .016) => {
+    const n = Math.ceil(.05 * ac.sampleRate), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0), r = rng(5);
+    for (let i = 0; i < n; i++) d[i] = r() * 2 - 1;
+    const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = b; fl.type = 'bandpass'; fl.frequency.value = 3800; fl.Q.value = 1.2;
+    g.gain.setValueAtTime(0, w); g.gain.linearRampToValueAtTime(vol, w + .004); g.gain.setTargetAtTime(0, w + .004, .012);
+    s.connect(fl).connect(g).connect(musicBus(ac)); s.start(w); s.stop(w + .05);
+  },
+};
+const CHORDS = [
+  { bass: 29, pad: [53, 57, 60, 67], arp: [60, 65, 67, 69] },   // F add9
+  { bass: 31, pad: [50, 55, 57, 64], arp: [62, 67, 69, 74] },   // G6sus2
+];
+const MELODY = [[.625, 76], [.9375, 79], [1.5625, 81], [2.1875, 79], [2.8125, 74], [3.4375, 72], [4.0625, 74]];   // rests on 1.875, 2.5, 3.125, 3.75 for the story hits
+function buildScore() {
+  const s = [];
+  CHORDS.forEach((c, b) => {
+    const t0 = b * BAR;
+    s.push({ t: t0 + (b ? 0 : .3), f: (ac, w) => INST.pad(ac, w, c.pad, BAR - (b ? 0 : .3)) });
+    s.push({ t: t0 + (b ? 0 : .3), f: (ac, w) => INST.bass(ac, w, c.bass) });
+    [0, 1, 2, 3, 2, 1, 2, 3].forEach((ix, k) => {
+      const t = t0 + k * BEAT / 2; if (t < .9) return;   // the arpeggio joins once the landscape is in
+      s.push({ t, f: (ac, w) => INST.pluck(ac, w, c.arp[ix], k % 2 ? .02 : .028, k % 2 ? .35 : -.35) });
+    });
+  });
+  for (const [t, m] of MELODY) s.push({ t, f: (ac, w) => INST.pluck(ac, w, m, .07, .12) });
+  for (const t of [1.875, 2.5, 3.125]) s.push({ t, f: (ac, w) => INST.kick(ac, w) });   // the seal is the fourth beat
+  for (const t of [1.5625, 2.1875, 2.8125, 3.4375, 4.0625]) s.push({ t, f: (ac, w) => INST.tick(ac, w) });
+  s.push({ t: 2.5, f: (ac, w) => INST.bell(ac, w, 86, .04) });   // the glint
+  return s;
+}
+const SCORE = buildScore();
+
+// ---------- ⑩ playback + render contract ----------
+let AC = null, soundOn = false, start = performance.now(), paused = false, held = 0, prevT = 0;
+const now = () => paused ? held : ((performance.now() - start) / 1000) % DUR;
+function setTime(t) { t = ((t % DUR) + DUR) % DUR; prevT = t; if (paused) held = t; else start = performance.now() - t * 1000; }
+function toggle() { if (paused) { paused = false; setTime(held); } else { held = now(); paused = true; } }
+cv.addEventListener('click', toggle);
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+  else if (e.key === 'ArrowRight') setTime(now() + .25);
+  else if (e.key === 'ArrowLeft') setTime(now() - .25);
+  else if (e.key === 'r' || e.key === 'R') setTime(0);
+});
+document.getElementById('snd').addEventListener('click', e => {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  AC.resume(); soundOn = !soundOn; e.target.textContent = 'sound + music: ' + (soundOn ? 'on' : 'off'); e.target.blur();
+});
+function fireSounds(a, b) {
+  if (!soundOn || paused || !AC) return;
+  const hit = t => b >= a ? (t > a && t <= b) : (t > a || t <= b);
+  for (const e of EVENTS) if (hit(e.t)) e.f(AC, AC.currentTime);
+  for (const e of SCORE) if (hit(e.t)) e.f(AC, AC.currentTime);
+}
+function wavBase64(buf) {
+  const ch = buf.numberOfChannels, n = buf.length, sr = buf.sampleRate, bytes = 44 + n * ch * 2, v = new DataView(new ArrayBuffer(bytes));
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, bytes - 8, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, ch, true); v.setUint32(24, sr, true); v.setUint32(28, sr * ch * 2, true); v.setUint16(32, ch * 2, true);
+  v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * ch * 2, true);
+  const data = [...Array(ch)].map((_, c) => buf.getChannelData(c));
+  for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < ch; c++, o += 2) v.setInt16(o, clamp(data[c][i], -1, 1) * 32767, true);
+  const u8 = new Uint8Array(v.buffer); let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+window.__comp = {
+  dur: DUR, w: W, h: H,
+  capture(t, pxW) { paused = true; held = t; setPixelWidth(pxW); frame(t); return cv.toDataURL('image/png'); },
+  async audio(sr = 48000, opts = {}) {
+    const score = opts.music === false ? [] : SCORE;
+    const TAIL = 4, n = Math.ceil(DUR * sr), ac = new OfflineAudioContext(2, n + TAIL * sr, sr);
+    for (const e of [...EVENTS, ...score]) e.f(ac, e.t);
+    const buf = await ac.startRendering(), out = new AudioBuffer({ numberOfChannels: 2, length: n, sampleRate: sr });
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c), o = out.getChannelData(c);
+      o.set(d.subarray(0, n)); for (let i = n; i < d.length; i++) o[i - n] += d[i];
+    }
+    return wavBase64(out);
+  },
+};
+window.seek = t => { paused = true; held = t; prevT = t; frame(t); };
+if (new URLSearchParams(location.search).has('audiotest')) __comp.audio(48000).then(b => {   // headless check: peak and RMS of the offline mix
+  const s = atob(b), n = (s.length - 44) / 2; let pk = 0, sq = 0;
+  for (let i = 0; i < n; i++) { let v = s.charCodeAt(44 + 2 * i) | s.charCodeAt(45 + 2 * i) << 8; if (v > 32767) v -= 65536; v /= 32768; pk = Math.max(pk, Math.abs(v)); sq += v * v; }
+  console.log(`AUDIO samples=${n} peak=${pk.toFixed(3)} rms=${Math.sqrt(sq / n).toFixed(4)}`);
+}).catch(e => console.log('AUDIO ERROR ' + e));
+const qt = new URLSearchParams(location.search).get('t');
+if (qt !== null) { paused = true; held = +qt; }
+(function loop() { const t = now(); fireSounds(prevT, t); prevT = t; frame(t); requestAnimationFrame(loop); })();
+</script>
+</body>
+</html>
