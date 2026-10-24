@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Film Contact Sheet</title>
+<style>
+  body{margin:0;background:#1b1a19;color:#ddd;font:13px/1.2 Arial,sans-serif}
+  canvas{display:block}
+  iframe{position:absolute;left:-9999px;width:360px;height:640px;border:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Stills of a canvas film in a grid, for checking shots: contact-sheet.html?src=lift-film-v2.html&t=1,2.5,8&cols=6&w=240
+// Uses the film's window.__comp.capture(t, width). Times are film seconds; a label under each still shows the time.
+const q = new URLSearchParams(location.search), SRC = q.get('src'), TS = (q.get('t') || '').split(',').filter(Boolean).map(Number);
+const COLS = +(q.get('cols') || 6), TW = +(q.get('w') || 240), TH = Math.round(TW * 16 / 9), LH = 20;
+const cv = document.getElementById('c'), g = cv.getContext('2d'), rows = Math.ceil(TS.length / COLS);
+cv.width = COLS * TW; cv.height = rows * (TH + LH);
+const fr = document.createElement('iframe'); fr.src = `${SRC}?still`; document.body.appendChild(fr);
+fr.onload = async () => {
+  const w = fr.contentWindow;
+  await w.document.fonts.ready;
+  const errs = [];
+  for (let i = 0; i < TS.length; i++) {
+    let url;
+    try { url = w.__comp.capture(TS[i], TW); } catch (e) { errs.push(`${TS[i]}: ${e.message}`); continue; }
+    const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; });
+    const x = (i % COLS) * TW, y = Math.floor(i / COLS) * (TH + LH);
+    g.drawImage(img, x, y, TW, TH);
+    g.fillStyle = '#ddd'; g.font = '13px Arial'; g.fillText(`${TS[i].toFixed(2)}  (s ${(TS[i] - 4.6).toFixed(2)})`, x + 6, y + TH + 15);
+  }
+  if (errs.length) { g.fillStyle = '#f66'; errs.forEach((e, i) => g.fillText(e, 8, 16 + i * 16)); }
+  document.title = 'done';
+};
+</script>
+</body>
+</html>
