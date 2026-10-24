@@ -670,6 +670,273 @@ function fallSparks(t) {
   }
 }
 
+// ---------- ⑧b mechanism close-ups: technical sketches in their own 720 × 1280 space, in the same ink and wash ----------
+// Each draws one moment from a state. frame() shows one instead of the building when a shot returns `macro`.
+const MW = 720, MH = 1280, MBG = {}, COOL = '150,170,200', WARM = '214,184,140';
+function macroBg(tint) {                                 // paper, a big soft wash and a faint drafting grid, baked once per tint
+  if (!MBG[tint]) {
+    const TS = 2, c = makeCanvas(MW * TS, MH * TS), g = c.getContext('2d'), r = rng(tint.length * 17 + 3);
+    g.TS = TS; g.scale(TS, TS);
+    g.fillStyle = PAPER; g.fillRect(0, 0, MW, MH);
+    for (let i = 0; i < 140; i++) blot(g, r() * MW, r() * MH, 60 + r() * 240, r() < .6 ? tint : '255,252,242', .05 + r() * .09);
+    g.strokeStyle = `rgba(${INK},.07)`; g.lineWidth = 1;
+    for (let x = 0; x <= MW; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, MH); g.stroke(); }
+    for (let y = 0; y <= MH; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(MW, y); g.stroke(); }
+    specks(g, 6000, 0, 0, MW, MH, ['120,100,80', PAPER_RGB], r);
+    MBG[tint] = c;
+  }
+  return MBG[tint];
+}
+const circ = (x, y, r) => { const p = new Path2D(); p.arc(x, y, r, 0, TAU); return p; };
+const rectP = (x, y, w, h) => { const p = new Path2D(); p.rect(x, y, w, h); return p; };
+const polyP = pts => { const p = new Path2D(); pts.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); return p; };
+const lerpPt = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
+// a solid part: a flat wash, lit from the top left and shaded away from it, then inked
+function part(path, fill, [x, y, w, h], lw = 2.4) {
+  const m = Math.max(w, h);
+  ctx.fillStyle = fill; ctx.fill(path);
+  ctx.save(); ctx.clip(path); blot(ctx, x + w * .25, y + h * .2, m * .75, '255,255,255', .32); blot(ctx, x + w * .9, y + h * .95, m * .8, '20,22,34', .26); ctx.restore();
+  ink(ctx, path, lw, .9);
+}
+function spring(x0, y0, x1, y1, n, amp, col = '#5a6270', lw = 5) {   // a coil spring, as a zigzag between two points
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, p = new Path2D();
+  p.moveTo(x0, y0);
+  for (let i = 1; i < n * 2; i++) { const k = i / (n * 2), s = i % 2 ? amp : -amp; p.lineTo(x0 + dx * k - uy * s, y0 + dy * k + ux * s); }
+  p.lineTo(x1, y1);
+  ctx.lineJoin = 'round'; ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = lw + 3; ctx.stroke(p); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(p);
+}
+function arrow(x0, y0, x1, y1, a = 1, col = ORANGE, w = 6) {
+  if (a <= 0) return;
+  const ang = Math.atan2(y1 - y0, x1 - x0), h = 22;
+  ctx.save(); ctx.globalAlpha *= a; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - Math.cos(ang) * h * .6, y1 - Math.sin(ang) * h * .6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - Math.cos(ang - .45) * h, y1 - Math.sin(ang - .45) * h); ctx.lineTo(x1 - Math.cos(ang + .45) * h, y1 - Math.sin(ang + .45) * h); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function ropeV(x, y0, y1, off, w = 16, glow = 0) {      // a steel rope running vertically; its lay (the twist marks) travels with it
+  if (glow > 0) { ctx.strokeStyle = `rgba(255,140,50,${.4 * glow})`; ctx.lineWidth = w + 16; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); }
+  ctx.fillStyle = '#4a505c'; ctx.fillRect(x - w / 2, y0, w, y1 - y0);
+  ctx.save(); ctx.beginPath(); ctx.rect(x - w / 2, y0, w, y1 - y0); ctx.clip();
+  ctx.strokeStyle = 'rgba(225,230,238,.5)'; ctx.lineWidth = 2.2;
+  for (let y = y0 - 20 + ((off % 14) + 14) % 14; y < y1 + 20; y += 14) { ctx.beginPath(); ctx.moveTo(x - w / 2, y); ctx.lineTo(x + w / 2, y - 9); ctx.stroke(); }
+  ctx.restore();
+  ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 2; ctx.strokeRect(x - w / 2, y0, w, y1 - y0);
+}
+const mText = (txt, x, y, size, col, w = 600) => { ctx.font = `${w} ${size}px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(txt, x, y); };
+
+// 1 · a steel rope: a length of it with its strands laid in a twist, and its cut end magnified: strands of steel wires around a core
+const RP_Y = 640;                                        // the cross-section's centre
+function ropePts(t) { const a = t * .12; return { strand: [360 + Math.cos(a) * 148, RP_Y + Math.sin(a) * 148], wire: [360 + Math.cos(a) * 148 + Math.cos(a * 1.6 + TAU / 6) * 52, RP_Y + Math.sin(a) * 148 + Math.sin(a * 1.6 + TAU / 6) * 52], core: [360, RP_Y] }; }
+function mRope(st, t) {
+  const y = 190, hw = 64, lay = t * 30;
+  const body = rectP(-10, y - hw, 570, hw * 2);
+  ctx.fillStyle = '#6d7684'; ctx.fill(body);
+  ctx.save(); ctx.clip(body);
+  for (let x = -120 + (lay % 44); x < 600; x += 44) {     // strands laid at an angle, each a band of wires
+    ctx.fillStyle = 'rgba(200,208,220,.55)'; ctx.beginPath(); ctx.moveTo(x, y - hw); ctx.lineTo(x + 22, y - hw); ctx.lineTo(x + 92, y + hw); ctx.lineTo(x + 70, y + hw); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(40,44,54,.55)'; ctx.lineWidth = 1.4;
+    for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x + 22 + k * 5.5, y - hw); ctx.lineTo(x + 92 + k * 5.5, y + hw); ctx.stroke(); }
+  }
+  blot(ctx, 200, y - hw * .6, 160, '255,255,255', .25); blot(ctx, 300, y + hw, 200, '20,22,34', .3);
+  ctx.restore(); ink(ctx, body, 2.6, .9);
+  const face = new Path2D(); face.ellipse(560, y, 22, hw, 0, 0, TAU); ctx.fillStyle = '#9aa3b0'; ctx.fill(face); ink(ctx, face, 2.2, .9);
+  ctx.setLineDash([8, 7]); ctx.strokeStyle = `rgba(${INK},.5)`; ctx.lineWidth = 2;   // the magnifier lines down to the cross-section
+  ctx.beginPath(); ctx.moveTo(560, y - hw); ctx.lineTo(130, RP_Y - 230); ctx.moveTo(560, y + hw); ctx.lineTo(590, RP_Y - 230); ctx.stroke(); ctx.setLineDash([]);
+  // the cross-section: six strands around a core, seven wires in each strand, turning slowly
+  const R = 250, a0 = t * .12, grow = E.out(clamp(st.open));
+  ctx.save(); ctx.translate(360, RP_Y); ctx.scale(grow, grow);
+  part(circ(0, 0, R), '#d9dde3', [-R, -R, 2 * R, 2 * R], 3);
+  part(circ(0, 0, 68), '#b98a5a', [-68, -68, 136, 136]);
+  ctx.strokeStyle = 'rgba(90,60,30,.5)'; ctx.lineWidth = 1.2;
+  for (let k = 0; k < 9; k++) { ctx.beginPath(); ctx.arc(0, 0, 10 + k * 6.5, k, k + 4); ctx.stroke(); }
+  for (let i = 0; i < 6; i++) {
+    const a = a0 + i * TAU / 6, sx = Math.cos(a) * 148, sy = Math.sin(a) * 148;
+    part(circ(sx, sy, 80), '#aeb6c2', [sx - 80, sy - 80, 160, 160], 2.4);
+    for (let j = 0; j < 7; j++) {
+      const wa = a0 * 1.6 + j * TAU / 6, wx = sx + (j ? Math.cos(wa) * 52 : 0), wy = sy + (j ? Math.sin(wa) * 52 : 0);
+      const gr = ctx.createRadialGradient(wx - 8, wy - 9, 2, wx, wy, 26); gr.addColorStop(0, '#f4f6f9'); gr.addColorStop(.6, '#9aa4b2'); gr.addColorStop(1, '#5c6572');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(wx, wy, 25, 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.7)`; ctx.lineWidth = 1.4; ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// 2 · the governor: a wheel driven by its own rope loop. Two flyweights on pins swing out against a spring as it spins faster;
+// past the limit a weight knocks the trip lever, and the jaws below grab the rope.  st: ang, k (speed ÷ trip speed), trip, clamp, rope
+const GV = { x: 360, y: 640, R: 200 };
+function govFly(st) {                                    // each flyweight: its pin, its tip and its angle
+  const sw = .12 + .62 * clamp(st.k, 0, 1.15);
+  return [0, 1].map(i => {
+    const a = st.ang + i * Math.PI, px = GV.x - Math.sin(a) * 64, py = GV.y + Math.cos(a) * 64, b = a + sw;
+    return { pin: [px, py], tip: [px + Math.cos(b) * 140, py + Math.sin(b) * 140], b };
+  });
+}
+const GOV_LEVER = [GV.x + 130, GV.y - GV.R - 40], GOV_JAW = [GV.x + GV.R + 4, GV.y + 230];
+function mGov(st, t) {
+  const { x: cx, y: cy, R } = GV;
+  ropeV(cx - R - 4, cy, MH + 10, st.rope, 18);
+  ropeV(cx + R + 4, cy, MH + 10, -st.rope, 18, st.clamp);
+  part(rectP(cx - 40, cy, 80, 330), '#7d8794', [cx - 40, cy, 80, 330]);                 // the stand
+  part(rectP(cx - 270, cy + 320, 540, 50), '#6f7884', [cx - 270, cy + 320, 540, 50]);
+  ctx.save(); ctx.translate(cx, cy);
+  part(circ(0, 0, R + 16), '#8a94a2', [-R, -R, 2 * R, 2 * R], 2.6);
+  ctx.strokeStyle = '#3f4652'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, R + 4, 0, TAU); ctx.stroke();   // the rope groove
+  ctx.rotate(st.ang);
+  part(circ(0, 0, R - 14), '#c3cad4', [-R, -R, 2 * R, 2 * R]);
+  for (let k = 0; k < 6; k++) { ctx.rotate(TAU / 6); ctx.fillStyle = 'rgba(90,98,112,.5)'; ctx.beginPath(); ctx.arc(R - 44, 0, 10, 0, TAU); ctx.fill(); }   // bolt holes, so the spin shows
+  ctx.restore();
+  const fl = govFly(st);
+  spring(...lerpPt(fl[0].pin, fl[0].tip, .5), ...lerpPt(fl[1].pin, fl[1].tip, .5), 9, 10);
+  for (const { pin, b } of fl) {
+    ctx.save(); ctx.translate(...pin); ctx.rotate(b);
+    part(polyP([[-10, -12], [100, -14], [124, -28], [150, 0], [124, 28], [100, 14], [-10, 12]]), '#d9452b', [-10, -28, 160, 56], 2.4);
+    ctx.restore();
+    part(circ(...pin, 9), '#3a3f48', [pin[0] - 9, pin[1] - 9, 18, 18], 1.6);
+  }
+  part(circ(cx, cy, 26), '#3a3f48', [cx - 26, cy - 26, 52, 52]);
+  // the trip lever over the top of the wheel: knocked up on the trip
+  const [lx, ly] = GOV_LEVER;
+  ctx.save(); ctx.translate(lx, ly); ctx.rotate(Math.PI - .2 + .7 * st.trip);
+  part(polyP([[0, -9], [200, -7], [215, 0], [200, 7], [0, 9]]), '#e8b40c', [0, -9, 215, 18], 2.2);
+  ctx.restore(); part(circ(lx, ly, 13), '#3a3f48', [lx - 13, ly - 13, 26, 26], 1.6);
+  // the link from the lever round to the jaws on the right-hand rope; the jaws close on the clamp
+  const [jx, jy] = GOV_JAW, gap = 48 - 30 * st.clamp;
+  ctx.strokeStyle = `rgba(${INK},.75)`; ctx.lineWidth = 4; ctx.setLineDash([12, 8]);
+  ctx.beginPath(); ctx.moveTo(lx + 14, ly); ctx.lineTo(jx + 110, ly); ctx.lineTo(jx + 110, jy); ctx.lineTo(jx + gap + 40, jy); ctx.stroke(); ctx.setLineDash([]);
+  for (const sd of [-1, 1]) { const x = sd < 0 ? jx - gap - 40 : jx + gap; part(rectP(x, jy - 55, 40, 110), '#3a3f48', [x, jy - 55, 40, 110], 2.2); }
+  if (st.clamp > .5) blot(ctx, jx, jy, 80, '255,140,40', .55 * st.clamp);
+}
+
+// 3 · the safety gear, in section: a wedge either side of the guide rail sits in a tapered pocket under the cabin.
+// The governor rope pulls the lift rod up; the wedges ride up the taper and pinch the rail.  st: wedge 0..1, rail (travel), heat, v
+const GR = { x: 360, w: 44 };
+const gearWedgeY = st => 800 - 240 * E.inOut(clamp(st.wedge));   // the bottom of the wedges
+function mGear(st, t) {
+  const { x: rx, w: rw } = GR, wy = gearWedgeY(st), gap = 16 * (1 - clamp(st.wedge)), face = rx + rw / 2;
+  const taper = y => face + 40 + clamp((y - 400) / 420) * 50;     // the pocket's sloping wall: closer to the rail higher up
+  // the lift rod and the crossbar under both wedges (behind the rail)
+  part(rectP(rx - 236, wy + 8, 472, 22), '#7d8794', [rx - 236, wy + 8, 472, 22], 2);
+  part(rectP(rx + 220, 140, 20, wy - 112), '#8f98a4', [rx + 220, 140, 20, wy - 112], 2);
+  arrow(rx + 285, wy - 60, rx + 285, wy - 200, clamp(st.wedge * 3) * (1 - clamp((st.wedge - .9) * 10)));
+  // the rail, sliding up past the gear while the cabin falls
+  const rail = rectP(rx - rw / 2, -10, rw, MH + 20);
+  part(rail, '#9aa3ae', [rx - rw / 2, 0, rw, MH]);
+  ctx.save(); ctx.clip(rail);
+  for (let y = ((st.rail % 160) + 160) % 160 - 160; y < MH; y += 160) { ctx.fillStyle = 'rgba(40,44,52,.5)'; ctx.fillRect(rx - rw / 2, y, rw, 3); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(rx - 6, y + 40, 3, 60); }
+  if (st.heat > 0) { const g = ctx.createLinearGradient(0, wy - 300, 0, wy + 300); g.addColorStop(0, 'rgba(255,110,30,0)'); g.addColorStop(.5, `rgba(255,110,30,${.75 * st.heat})`); g.addColorStop(1, 'rgba(255,110,30,0)'); ctx.fillStyle = g; ctx.fillRect(rx - rw / 2, wy - 300, rw, 600); }
+  ctx.restore();
+  // the cabin floor above; under it, a housing with its pocket and wedge each side (the left side is the right one mirrored)
+  part(rectP(-10, 40, MW + 20, 110), '#5c636e', [0, 40, MW, 110]);
+  for (const sd of [-1, 1]) {
+    ctx.save(); ctx.translate(rx, 0); ctx.scale(sd, 1); ctx.translate(-rx, 0);
+    part(polyP([[face + 40, 150], [rx + 190, 150], [rx + 190, 830], [face + 90, 830], [face + 40, 400]]), '#7d8794', [face + 40, 150, 150, 680], 2.6);
+    ctx.fillStyle = 'rgba(30,32,40,.35)'; ctx.beginPath(); ctx.moveTo(face + 40, 400); ctx.lineTo(face + 90, 830); ctx.lineTo(face + 60, 830); ctx.lineTo(face + 28, 400); ctx.closePath(); ctx.fill();   // the pocket's shadowed wall
+    part(polyP([[face + gap, wy - 190], [taper(wy - 190) + gap * .4, wy - 190], [taper(wy) + gap * .4, wy], [face + gap, wy]]), '#f2c230', [face, wy - 190, 70, 190], 2.4);
+    ctx.fillStyle = 'rgba(30,28,34,.55)'; for (let k = 0; k < 6; k++) ctx.fillRect(face + gap + 3, wy - 178 + k * 30, 7, 15);   // the wedge's gripping teeth
+    part(rectP(face + 10, wy, 26, 10), '#3a3f48', [face + 10, wy, 26, 10], 1.4);     // the pusher from the crossbar
+    ctx.restore();
+  }
+  arrow(640, 220, 640, 380, st.v > .05 ? 1 : 0, '#5a6fb0', 7);   // the cabin falling
+  if (st.wedge > .7 && st.v > .02) { burst(rx - rw / 2, wy - 80, t, 20, 2.2); burst(rx + rw / 2, wy - 80, t + .4, 20, 2.2); }
+}
+
+// 4 · an oil buffer, cut open: the cabin lands on the plunger; the oil under the piston squeezes up through small holes, so it stops softly
+const BF_TOP = 620, BF_W = 250;
+const bufPist = st => BF_TOP + 70 + 230 * st.sq;
+function mBuffer(st, t) {
+  const cx = 360, bot = 1200, travel = 230 * st.sq, padY = 440 + travel, pist = bufPist(st), cabB = Math.min(padY - 24, st.cab);
+  part(rectP(70, cabB - 170, 580, 170), '#5c636e', [70, cabB - 170, 580, 170]);                 // the cabin's underside
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(90, cabB - 40, 540, 6);
+  part(rectP(cx - BF_W / 2 - 18, BF_TOP, BF_W + 36, bot - BF_TOP + 18), '#8f98a4', [cx - BF_W / 2, BF_TOP, BF_W, bot - BF_TOP]);
+  const inner = rectP(cx - BF_W / 2, BF_TOP + 14, BF_W, bot - BF_TOP - 14);
+  ctx.fillStyle = '#e9e3d6'; ctx.fill(inner);
+  ctx.save(); ctx.clip(inner);
+  part(rectP(cx - BF_W / 2, pist + 30, BF_W, bot - pist), '#d79a2e', [cx - BF_W / 2, pist + 30, BF_W, bot - pist], 0);   // oil below the piston
+  const up = 150 * st.sq;                                                                                                  // oil pushed up above it
+  if (up > 1) { ctx.fillStyle = 'rgba(226,170,64,.9)'; ctx.fillRect(cx - BF_W / 2, pist - up, BF_W, up); }
+  for (let i = 0; i < 18 * st.flow; i++) {                // jets through the holes
+    const k = (t * 2.6 + hash(i)) % 1, hx = cx + [-80, 0, 80][i % 3] + (hash(i + 3) - .5) * 10;
+    ctx.fillStyle = `rgba(200,130,30,${.9 * (1 - k)})`; ctx.beginPath(); ctx.ellipse(hx, pist - k * 110, 5, 9, 0, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+  ink(ctx, inner, 2, .8);
+  ctx.fillStyle = '#3a3f48';                              // the piston: three gaps in it are the holes
+  for (const [a, b] of [[-BF_W / 2, -92], [-68, -12], [12, 68], [92, BF_W / 2]]) ctx.fillRect(cx + a, pist, b - a, 30);
+  ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 2; ctx.strokeRect(cx - BF_W / 2, pist, BF_W, 30);
+  part(rectP(cx - 22, padY, 44, pist - padY), '#b5bec9', [cx - 22, padY, 44, pist - padY], 2);   // the plunger rod
+  part(rectP(cx - 80, padY - 24, 160, 26), '#2b2729', [cx - 80, padY - 24, 160, 26], 2);           // the rubber pad
+  spring(cx, padY + 6, cx, BF_TOP - 2, 7, 52, '#6f7884', 6);                                       // the return spring
+}
+
+// 5 · the motor brake: two shoes on arms around a drum on the motor shaft. A spring always pulls them shut;
+// an electromagnet pushes them open only while there is power. Power off → the spring wins → the drum stops.  st: ang, open, power
+const BK = { x: 360, y: 700, R: 160, pivY: 1080, top: 200, arm: 230 };
+const bkTopX = (sd, open) => BK.x + sd * (BK.arm + open * 26 * (BK.pivY - BK.top) / 700);
+function mBrake(st, t) {
+  const { x: cx, y: cy, R } = BK, open = clamp(st.open), pw = clamp(st.power);
+  ctx.save(); ctx.translate(cx, cy);                       // the drum, turning with the motor
+  part(circ(0, 0, R), '#a7aeb6', [-R, -R, 2 * R, 2 * R], 3);
+  ctx.rotate(st.ang);
+  for (let k = 0; k < 6; k++) { ctx.rotate(TAU / 6); ctx.fillStyle = 'rgba(60,64,72,.7)'; ctx.beginPath(); ctx.arc(100, 0, 13, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(-R + 10, -4, 40, 8);
+  ctx.restore();
+  part(circ(cx, cy, 44), '#3a3f48', [cx - 44, cy - 44, 88, 88]);
+  for (const sd of [-1, 1]) {                              // an arm on a pivot at the bottom, its shoe against the drum
+    const px = cx + sd * BK.arm, tilt = sd * open * 26 / 700;
+    ctx.save(); ctx.translate(px, BK.pivY); ctx.rotate(tilt);
+    part(rectP(-14, BK.top - BK.pivY, 28, BK.pivY - BK.top), '#8f98a4', [-14, BK.top - BK.pivY, 28, BK.pivY - BK.top], 2.2);
+    const dx = cx - px, dy = cy - BK.pivY;                  // the drum's centre in the arm's frame
+    part(rectP(sd < 0 ? 0 : -48, dy - 18, 48, 36), '#7d8794', [-48, dy - 18, 96, 36], 1.6);
+    const shoe = new Path2D(), a0 = sd < 0 ? Math.PI - .7 : -.7;
+    shoe.arc(dx, dy, R + 30, a0, a0 + 1.4); shoe.arc(dx, dy, R + 4, a0 + 1.4, a0, true); shoe.closePath();
+    part(shoe, '#d9452b', [dx - R, dy - R, 2 * R, 2 * R], 2.2);
+    ctx.restore();
+    part(circ(px, BK.pivY, 14), '#3a3f48', [px - 14, BK.pivY - 14, 28, 28], 1.6);
+  }
+  const xl = bkTopX(-1, open), xr = bkTopX(1, open);
+  // the electromagnet between the arm tops: lit while powered, its plungers pushing the arms apart
+  if (pw > 0) blot(ctx, cx, 315, 150, '90,160,255', .5 * pw);
+  part(rectP(cx - 80, 260, 160, 110), pw > .5 ? '#5a7fd0' : '#7d8794', [cx - 80, 260, 160, 110], 2.4);
+  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 3; for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.moveTo(cx - 60 + k * 24, 268); ctx.lineTo(cx - 60 + k * 24, 362); ctx.stroke(); }
+  for (const [x0, x1] of [[cx - 80, xl + 14], [cx + 80, xr - 14]]) part(rectP(Math.min(x0, x1), 305, Math.abs(x1 - x0), 18), '#b5bec9', [Math.min(x0, x1), 305, Math.abs(x1 - x0), 18], 1.6);
+  ctx.strokeStyle = pw > .5 ? '#2e6fd0' : 'rgba(30,28,34,.5)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx, 260); ctx.lineTo(cx, 120); ctx.lineTo(cx + 150, 120); ctx.stroke();   // the power lead
+  if (pw > .5) { ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.moveTo(cx + 170, 92); ctx.lineTo(cx + 150, 126); ctx.lineTo(cx + 166, 126); ctx.lineTo(cx + 152, 156); ctx.lineTo(cx + 186, 116); ctx.lineTo(cx + 170, 116); ctx.closePath(); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 2; ctx.stroke(); }
+  spring(xl + 14, 225, xr - 14, 225, 12, 16, '#5a6270', 6);   // the spring across the top, always pulling the arms in
+}
+
+// 6 · the door interlock: a contact in the landing door's lock. Door shut → contact closed → the controller lets the lift move.
+// Door open → contact open → STOP. A bypass wire across the contact tells it "shut" while the door is open.  st: bypass 0..1
+function mLock(st, t) {
+  const on = st.bypass > .5;
+  // the doorway: the empty shaft behind, the door panel slid open to the right
+  const hole = rectP(110, 140, 300, 420);
+  const g = ctx.createLinearGradient(0, 140, 0, 560); g.addColorStop(0, '#4a5266'); g.addColorStop(1, '#232838');
+  ctx.fillStyle = g; ctx.fill(hole); ink(ctx, hole, 3, .9);
+  part(rectP(410, 150, 200, 410), '#b5bec9', [410, 150, 200, 410], 2.6);
+  part(rectP(90, 110, 540, 30), '#6f7884', [90, 110, 540, 30], 2.2);                     // the door track and header
+  // the lock's contact: two terminals on a switch block; the door's bridge piece is away with the door
+  part(rectP(130, 170, 170, 80), '#2f343c', [130, 170, 170, 80], 2);
+  for (const x of [170, 260]) part(circ(x, 210, 16), '#c9a046', [x - 16, 194, 32, 32], 1.6);
+  part(rectP(440, 196, 100, 26), '#c9a046', [440, 196, 100, 26], 1.6);                   // the bridge, on the open door
+  // wires from the terminals down to the controller
+  ctx.lineWidth = 6; ctx.lineCap = 'round';
+  for (const [x, col] of [[170, '#c4382a'], [260, '#2e6fd0']]) { ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(x, 226); ctx.lineTo(x, 680); ctx.stroke(); }
+  // the bypass wire, clipped across the two terminals
+  if (st.bypass > 0) {
+    const k = clamp(st.bypass), p = new Path2D(); p.moveTo(170, 196); p.bezierCurveTo(170, 120 - 30 * k, 260, 120 - 30 * k, 260, 196);
+    ctx.save(); ctx.setLineDash([400 * k, 400]); ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 10; ctx.stroke(p); ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 6; ctx.stroke(p); ctx.restore();
+    for (const x of [170, 260]) part(rectP(x - 10, 186, 20, 22), '#d9452b', [x - 10, 186, 20, 22], 1.4);
+  }
+  // the controller: STOP while the contact is open, GO once it reads "closed"
+  part(rectP(110, 680, 500, 190), '#3a3f48', [110, 680, 500, 190], 2.6);
+  if (!on || hash(Math.floor(t * 8)) > .2) blot(ctx, 470, 775, 80, on ? '90,230,120' : '255,70,50', .7);
+  part(circ(470, 775, 44), on ? '#2fbf6a' : '#e5432b', [426, 731, 88, 88], 2);
+  mText('LIFT CONTROLLER', 260, 720, 22, 'rgba(255,255,255,.8)', 600);
+  mText(on ? 'GO' : 'STOP', 260, 790, 54, on ? '#7dffb0' : '#ff8a70', 600);
+  if (on && st.spark) { burst(170, 196, t, 14, 1.2); burst(260, 196, t + .3, 14, 1.2); }
+}
+const MACROS = { rope: mRope, gov: mGov, gear: mGear, buffer: mBuffer, brake: mBrake, lock: mLock };
+
 // ---------- ⑨ overlays in film space (1080 × 1920, scaled to the canvas) ----------
 const SANS = 'Geist, Inter, sans-serif';
 const E = { out: x => 1 - Math.pow(1 - clamp(x), 3), inOut: x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; } };
@@ -812,7 +1079,16 @@ const WT = [
   'Lift@102.35 lo@102.60 stuck@102.85 aithe@103.10 alarm@103.87 nokki@104.20 wait@104.59 cheyyandi@104.81 bayataku@105.53 ekkakandi@105.90',
   'Correct@106.81 ga@107.20 maintain@107.38 chesina@107.79 lift@108.42 chaala@108.81 safe@109.33',
 ].map(l => l.split(' ').map(x => { const i = x.lastIndexOf('@'); return [x.slice(0, i), +x.slice(i + 1)]; }));
-const VO_END = 109.87, L = i => LINES[i][0];
+// pauses added to the narration [narration seconds, extra seconds]: before the turn "Kaani", around "Mari… accidents",
+// before "Mari meeru emi cheyyali?" and before the last line. Story time = narration time + the pauses before it;
+// every cut and action below runs on story time, so they move with the pauses.
+const INSERTS = [[7.62, .6], [61.04, .8], [61.85, .5], [88.13, .7], [106.61, .4]];
+const story = a => a + INSERTS.reduce((k, [at, d]) => k + (a >= at ? d : 0), 0);
+for (const l of LINES) { l[0] = story(l[0]); l[1] = story(l[1]); }
+for (const l of WT) for (const w of l) w[1] = story(w[1]);
+const VO_END = story(109.87), L = i => LINES[i][0];
+// the narration in pieces, each starting at its story time: [narration from, narration to, story at]
+const VO_CUTS = [0, ...INSERTS.map(x => x[0])], VO_PIECES = VO_CUTS.map((a, i) => [a, VO_CUTS[i + 1] ?? Infinity, story(a)]);
 // the moment a word starts; n picks a repeated word
 function wd(i, word, n = 0) { for (const [w, a] of WT[i]) if (w === word && n-- === 0) return a; throw new Error(`no "${word}" in line ${i}`); }
 const LEAD = .08;                                         // cut two or three frames before the word: on screen that reads as on the word
@@ -850,10 +1126,11 @@ const cue = (s, name, gain = .4, o = {}) => CUES.push({ s, name, gain, ...o }); 
 const WHIP = { 'whip-up': [0, -1], 'whip-down': [0, 1] };
 // a shot from narration time `at`, entered with a cut:
 // none · hard · smash (a white flash and a hit) · whip-up / whip-down (a fast pan with motion blur) · dip (through dark, for a change of tone)
+// · zoom (dives into a close-up: the shot before pushes in, the close-up settles out of a zoom blur)
 // o.stamp = [number, text, tone] puts a chapter stamp over the cut; o.sfx overrides the cut's own sound (null: silent)
 function shot(at, cut, f, o = {}) {
   SHOTS.push({ at, cut, f });
-  const snd = 'sfx' in o ? o.sfx : { smash: ['impact', .3], dip: ['whoosh2', .22] }[cut] ?? (WHIP[cut] ? ['whip', .45] : null);
+  const snd = 'sfx' in o ? o.sfx : { smash: ['impact', .3], dip: ['whoosh2', .22], zoom: ['zoomin', .35] }[cut] ?? (WHIP[cut] ? ['whip', .45] : null);
   if (snd) cue(at + LEAD, snd[0], snd[1]);
   if (cut === 'smash') punch(at, .05);
   if (o.stamp) { STAMPS.push([at, ...o.stamp]); cue(at + .05, o.stamp[2] === 'red' ? 'boommetal' : 'hit', .45); }
@@ -938,6 +1215,19 @@ function coldOpen(t) {
   return { cam, S, fx: { speed: t < SNAP + .4 ? 0 : t < 2.15 ? .7 : t < 3.45 ? .3 : t < FREEZE ? .55 : 0, desat: smooth(FREEZE, FREEZE + .25, t), flash } };
 }
 const frozenS = () => coldOpen(FREEZE + 1).S;
+// two bars under the rope card: what the lift and its riders weigh, and what all its ropes can hold together
+function strength(tA, grow) {
+  if (tA <= 0) return;
+  const s = SC, k = E.out(tA / .3), x0 = 250 * s, y0 = 540 * s, W0 = 580 * s;
+  ctx.save(); ctx.globalAlpha = k;
+  ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 30 * s; ctx.shadowOffsetY = 10 * s;
+  ctx.fillStyle = 'rgba(255,255,255,.94)'; rr(x0 - 34 * s, y0 - 34 * s, W0 + 68 * s, 160 * s, 26 * s); ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.font = `500 ${25 * s}px ${SANS}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#141312';
+  ctx.fillText('Lift + people', x0, y0 + 9 * s); ctx.fillText('All ropes can hold', x0, y0 + 69 * s);
+  ctx.fillStyle = '#9aa3ae'; rr(x0 + 240 * s, y0, 46 * s, 18 * s, 9 * s); ctx.fill();
+  ctx.fillStyle = ORANGE; rr(x0 + 240 * s, y0 + 60 * s, Math.max(18, 330 * grow) * s, 18 * s, 9 * s); ctx.fill();
+  ctx.restore();
+}
 const base = (s, extra = {}) => ({ y: MIDY, ropes: 4, people: duo(), tf: OPEN + s, ...extra });   // tf runs on, so people keep moving across cuts
 const HABIT_ZOOM = [[6.2, CX - 71, MIDY - 150], [5.0, CX - 64, MIDY - 168], [3.4, CX - 70, MIDY - 110], [2.6, 330, MIDY - 120], [6.4, CX + 65, MIDY - 112]];   // certificate, MAX 4 plate, door edge, the riders, the alarm bell
 // the overspeed run (lines 7–10): faster past the limit on "ekkuva", the governor grabs its rope, the brakes fire on "pani",
@@ -956,7 +1246,7 @@ shot(0, 'none', (u, len, s) => ({ cam: keys(s, [[0, 3.4, 357, YF - 168], [cutAt(
 shot(cutAt(0, 'cable'), 'smash', (u, len, s) => ({
   cam: keys(u, [[0, 5.4, CX, YF - CABH - 40], [len, 6.2, CX + 2, YF - CABH - 36]]), S: frozenS(), fx: { desat: 1 },
   ov: cam => label(s - wd(0, 'tegipothe'), 'Cable snapped', CX, YF - CABH - 38, 80, -120, cam, 'red'),
-}), { sfx: ['snap', .3] });
+}), { sfx: null });   // its sound is the ringing twang in the foley track
 // "emavuthundhi?": their faces, frozen mid-scream; hold through the pause
 shot(cutAt(0, 'emavuthundhi'), 'hard', (u, len) => ({ cam: keys(u, [[0, 4.8, 357, YF - 174], [len, 5.4, 357, YF - 176]]), S: frozenS(), fx: { desat: 1 } }), { sfx: ['suspense', .3] });
 // "Chaala mandi anukuntaru,": the whole shaft, still frozen
@@ -972,7 +1262,7 @@ shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len
       fx: { desat: live ? 1 - ramp(s, kd, kd + .25) : .85, red: live ? .8 * ramp(s, kd, kd + .25) : .45, speed: live && s > kd ? .5 : 0 },
     };
   }, { sfx: ['whoosh3', .3] });
-  cue(kd, 'boommetal', .35); shake(kd, 5, .7); cue(pd, 'whoosh1', .35); punch(an, .08); cue(an, 'glitch', .35);
+  cue(kd, 'boommetal', .35); shake(kd, 5, .7); cue(pd, 'whoosh1', .35); punch(an, .08);
   STAMPS.push([an, 'myth']); cue(an + .02, 'hit', .5);
 }
 // "Kaani nijaniki,": on "Kaani" the fall rewinds back up the shaft and the colour comes back
@@ -1016,15 +1306,26 @@ shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len
   }, { sfx: ['click', .5] });
   cue(e - LEAD, 'click', .5); punch(e - LEAD, .08);
 }
-// "anni kalisi lift baruvu kanna chaala retlu ekkuva mostayi.": all of them together, many times the weight
+// close-up on "steel ropes untayi": what one rope is made of
+{
+  const t0 = cutAt(4, 'steel');
+  shot(t0, 'zoom', (u, len, s) => {
+    const P = ropePts(OPEN + s);
+    return {
+      macro: { kind: 'rope', tint: COOL, st: { open: ramp(u, .05, .45) } }, cam: keys(u, [[0, 1.0, 360, 640], [len, 1.15, 360, 560]]),
+      ov: cam => { label(u - .35, 'Steel wires', ...P.wire, 150, -230, cam); label(u - .65, 'Strand', ...P.strand, -170, -240, cam); label(u - .9, 'Core', ...P.core, 170, 250, cam); },
+    };
+  });
+}
+// "anni kalisi lift baruvu kanna chaala retlu ekkuva mostayi.": all of them together; the strength bar grows on "chaala retlu"
 {
   const t0 = cutAt(4, 'anni'), bw = wd(4, 'baruvu'), ch = wd(4, 'chaala');
   shot(t0, 'hard', (u, len, s) => ({
     cam: keys(s, [[t0, 2.2, 360, 820], [wd(4, 'lift'), 1.45, 360, 870], [cutAt(5, 'Rendodhi'), 1.55, 360, 860]]),
     S: base(s, { ropes: 8, glow: ramp(s, ch, ch + .35) }),
-    ov: () => card(s - bw, [{ size: 44, runs: [['3–8 '], ['steel ropes', ORANGE]] }, { size: 28, weight: 500, op: .7, runs: [["together: many times the lift's weight"]] }], 330),
+    ov: () => { card(s - bw, [{ size: 44, runs: [['3–8 '], ['steel ropes', ORANGE]] }, { size: 28, weight: 500, op: .7, runs: [["together: many times the lift's weight"]] }], 330); strength(s - bw - .25, ramp(s, ch, ch + .6)); },
   }));
-  cue(bw, 'click', .4); cue(ch, 'metalwoosh', .3); punch(ch, .04);
+  cue(bw, 'click', .4); cue(ch, 'whoosh3', .25); punch(ch, .04);
 }
 // layer 2, "Rendodhi: paina machine room lo unna governor.": tilt up on "paina", punch in on "governor"
 {
@@ -1039,14 +1340,18 @@ shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len
   }, { stamp: [2, 'Governor'] });
   cue(pa, 'whoosh1', .35); punch(gv, .06); cue(gv, 'click', .4);
 }
-// "Idhi lift speed ni eppudu choosthune untundhi.": a speed dial comes up on "speed"; the governor "watches" from "choosthune"
+// close-up, "Idhi lift speed ni eppudu choosthune untundhi.": inside the governor; a speed dial comes up on "speed",
+// the flyweights are named on "eppudu", the spring that holds them in on "choosthune"
 {
-  const t0 = cutAt(6, 'Idhi'), sp = wd(6, 'speed'), ch = wd(6, 'choosthune'), t1 = cutAt(7, 'Lift');
-  shot(t0, 'hard', (u, len, s) => ({
-    cam: keys(s, [[t0, 3.0, 300, 255], [t1, 3.3, 298, 250]]),
-    S: base(s, { gov: { spin: s * 2.4, watch: s - ch }, sheave: s * 2 }), ov: () => gauge(s - sp, 1.0, -1),
-  }));
-  cue(sp, 'click', .45); cue(ch, 'power', .18);
+  const t0 = cutAt(6, 'Idhi'), sp = wd(6, 'speed'), ep = wd(6, 'eppudu'), ch = wd(6, 'choosthune');
+  shot(t0, 'zoom', (u, len, s) => {
+    const st = { ang: s * 2.4, k: .3 + .04 * Math.sin(s * 3), trip: 0, clamp: 0, rope: s * 2.4 * GV.R }, fl = govFly(st);
+    return {
+      macro: { kind: 'gov', tint: COOL, st }, cam: keys(u, [[0, 1.0, 360, 640], [len, 1.1, 360, 680]]),
+      ov: cam => { gauge(s - sp, 1.0, -1); label(s - ep, 'Flyweights', ...fl[0].tip, 120, 70, cam); label(s - ch, 'Spring holds them in', ...lerpPt(lerpPt(fl[0].pin, fl[0].tip, .5), lerpPt(fl[1].pin, fl[1].tip, .5), .5), -60, 230, cam); },
+    };
+  });
+  cue(sp, 'click', .45);
 }
 // "Lift speed limit kanna ekkuva aithe…": the cabin speeds up; the red limit appears on "limit", the needle crosses it on "ekkuva"; hold on the faces
 {
@@ -1060,18 +1365,29 @@ shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len
       ov: () => gauge(9, 1.0 + .6 * smooth(t0, OVER + .1, s), s - li),
     };
   });
-  cue(li, 'click', .4); cue(OVER, 'wrong', .35); punch(OVER, .05); cue(t1, 'riser', .5);
+  cue(li, 'click', .4); punch(OVER, .05); cue(cutAt(8, 'Governor'), 'riser', .5);
 }
-// "Governor thana rope ni pattukuntundhi.": smash to the governor; it clamps its rope on "pattukuntundhi"
+// close-up from "ekkuva aithe…" through "Governor thana rope ni pattukuntundhi.": the wheel spins faster, the flyweights swing out
+// past the limit; on "pattukuntundhi" one knocks the trip lever, the jaws grab the rope and the wheel stops dead
 {
-  const t0 = cutAt(8, 'Governor'), t1 = cutAt(9, 'Aa');
-  shot(t0, 'smash', (u, len, s) => ({
-    cam: keys(s, [[t0, 4.6, 272, 318], [PK - .1, 5.2, 268, 310], [PK + .05, 5.7, 266, 314], [t1, 5.9, 266, 316]]),
-    S: base(s, { y: runY(s), people: duo('idle', fearRun(s)), gov: { spin: Math.min(s, PK) * 7, trip: ramp(s, PK - .15, PK + .02), glow: ramp(s, PK - .05, PK + .2, 0, 1.4), clamp: ramp(s, PK - .06, PK + .06) } }),
-    fx: { flash: s >= PK - .03 ? .4 * (1 - ramp(s, PK - .03, PK + .12, 0, 1, x => x)) : 0 },
-    ov: cam => label(s - PK - .12, 'Grabs its rope', GOV.x - GOV.r, 345, -30, 110, cam),
-  }), { sfx: ['metalwoosh', .3] });
-  cue(PK, 'metalclick', .6); cue(PK, 'slam', .35); shake(PK, 7, .5); punch(PK, .08);
+  const t0 = cutAt(7, 'ekkuva'), gl = cutAt(8, 'Governor'), t1 = cutAt(9, 'Aa');
+  const ang = s => 2.4 * Math.min(s, PK) + 2.2 * clamp(Math.min(s, PK) - t0, 0, 9) ** 2;   // speeding up, then stopped by the clamp
+  shot(t0, 'smash', (u, len, s) => {
+    const st = { ang: ang(s), k: s < PK ? lerp(.85, 1.1, ramp(s, t0, PK - .1, 0, 1, x => x)) : 1.1, trip: ramp(s, PK - .14, PK), clamp: ramp(s, PK - .04, PK + .06) };
+    st.rope = st.ang * GV.R; const fl = govFly(st);
+    return {
+      macro: { kind: 'gov', tint: COOL, st },
+      cam: keys(s, [[t0, 1.0, 360, 640], [gl, 1.08, 380, 650], [PK - .12, 1.25, 450, 720], [PK + .1, 1.7, 520, 800], [t1, 1.8, 530, 805]]),
+      fx: { red: s < PK ? .14 + .1 * Math.sin((s - t0) * 10) : 0, flash: s >= PK - .03 ? .4 * (1 - ramp(s, PK - .03, PK + .12, 0, 1, x => x)) : 0 },
+      ov: cam => {
+        if (s < gl) gauge(9, 1.0 + .6 * smooth(RUN0, OVER + .1, s), 9);
+        label(s - t0 - .25, 'Weights fly out', ...fl[0].tip, 120, 80, cam);
+        label(s - PK + .1, 'Trip lever', ...lerpPt(GOV_LEVER, [GOV_LEVER[0] - 200, GOV_LEVER[1]], .6), -40, -110, cam);
+        label(s - PK - .05, 'Jaws grab the rope', ...GOV_JAW, -70, 150, cam, 'red');
+      },
+    };
+  }, { sfx: ['impact', .25] });
+  shake(PK, 7, .5); punch(PK, .08);
 }
 // "Aa jerk tho, cabin kinda unna safety brakes pani chesthayi.": the jerk; the camera rides the rope down to the cabin; the wedges fire on "pani"
 {
@@ -1084,19 +1400,41 @@ shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len
     if (brake > .5) S.bursts = [[CX - 100, y + 6, s], [CX + 100, y + 6, s + .3]];
     return { cam, S, fx: { speed: ride ? .6 : .3, blur: ride ? { dx: 0, dy: 1, amt: 60 * Math.sin(Math.PI * k) } : null }, ov: cam => label(s - sb, 'Safety brakes', CX - 88, y + 16, -40, 120, cam) };
   });
-  cue(jk, 'slam', .4); shake(jk, 9, .5); punch(jk, .06); cue(jk + .2, 'whoosh2', .4); cue(BRAKE, 'metalwoosh', .5); shake(BRAKE, 6, .6); punch(BRAKE, .05);
+  cue(jk, 'slam', .4); shake(jk, 9, .5); punch(jk, .06); cue(jk + .2, 'whoosh2', .4);
 }
-// "Ivi steel rails ni gattiga pattukuni, lift ni aapesthayi.": the wedges bite the rail, sparks fly, and it stops dead on "aapesthayi"
+// close-up from "safety brakes pani chesthayi" through "Ivi steel rails ni gattiga pattukuni": the safety gear in section.
+// The rail slides up past it as the cabin falls; on "pani" the lift rod pulls the wedges up the taper; on "gattiga pattukuni" they bite
 {
-  const t0 = cutAt(10, 'Ivi'), ra = wd(10, 'rails'), gt = wd(10, 'pattukuni'), t1 = cutAt(11, 'Current');
+  const t0 = cutAt(9, 'safety'), br = wd(9, 'brakes'), ra = wd(10, 'rails'), gt = wd(10, 'pattukuni'), t1 = cutAt(10, 'lift');
+  shot(t0, 'zoom', (u, len, s) => {
+    const v = runV(s) / 85, wedge = ramp(s, BRAKE - .04, BRAKE + .35), bite = smooth(gt - .1, gt + .2, s);
+    const st = { wedge, rail: -(runY(s) - runY(t0)) * 2.2, heat: wedge * (.35 + .65 * bite), v };
+    const wy = gearWedgeY(st), side = GR.x + GR.w / 2;
+    return {
+      macro: { kind: 'gear', tint: COOL, st },
+      cam: keys(s, [[t0, 1.0, 360, 640], [BRAKE, 1.05, 360, 640], [gt - .1, 1.1, 360, 620], [gt + .25, 1.7, 410, 600], [t1, 1.8, 410, 600]]),
+      ov: cam => {
+        if (s < BRAKE) label(s - t0 - .25, 'Cabin falling', 640, 380, -40, 130, cam);
+        label(s - br, 'Wedges', side + 30, wy - 75, 160, 40, cam);
+        if (s < gt - .1) label(s - BRAKE - .1, 'Governor rope pulls the rod up', GR.x + 230, 440, -60, -90, cam);
+        label(s - ra, 'Steel rail', GR.x, 1000, -90, -60, cam);
+        label(s - gt, 'Wedges pinch the rail', side + 4, wy - 120, 150, -90, cam, 'red');
+      },
+    };
+  });
+  shake(BRAKE, 6, .6); punch(BRAKE, .05); shake(gt, 7, .7); punch(gt, .06);
+}
+// "lift ni aapesthayi.": back out to the shaft; the cabin skids to a dead stop on "aapesthayi"
+{
+  const t0 = cutAt(10, 'lift'), t1 = cutAt(11, 'Current');
   shot(t0, 'hard', (u, len, s) => {
     const y = runY(s), moving = s < STOP;
-    const rel = keys(s, [[t0, 3.2, CX - 78, 0], [ra, 3.4, CX - 92, 6], [gt, 4.0, CX - 98, 8], [STOP, 4.3, CX - 98, 8], [STOP + .55, 1.9, 360, -135], [t1, 1.95, 360, -135]]);
     const S = base(s, { y, brake: 1, people: duo('idle', fearRun(s)), gov: { spin: PK * 7, trip: 1, clamp: 1, glow: 1 - ramp(s, STOP, STOP + 1) } });
-    if (moving) S.bursts = [[CX - 100, y + 6, s], [CX + 100, y + 6, s + .3], ...(s > gt ? [[CX - 100, y + 14, s + .5], [CX + 100, y + 14, s + .7]] : [])];
-    return { cam: { s: rel.s, x: rel.x, y: y + rel.y }, S, fx: { speed: moving ? .35 * (1 - ramp(s, gt, STOP, 0, 1, x => x)) : 0 }, ov: cam => label(s - ra, 'Steel rail', 258, y + 40, 60, -30, cam) };
+    if (moving) S.bursts = [[CX - 100, y + 6, s], [CX + 100, y + 6, s + .3], [CX - 100, y + 14, s + .5], [CX + 100, y + 14, s + .7]];
+    const rel = keys(s, [[t0, 2.5, 330, -60], [STOP, 2.3, 340, -80], [STOP + .5, 1.9, 360, -135], [t1, 1.95, 360, -135]]);
+    return { cam: { s: rel.s, x: rel.x, y: y + rel.y }, S, fx: { speed: moving ? .25 : 0 } };
   });
-  cue(ra, 'click', .3); cue(gt, 'metalwoosh', .5); shake(gt, 7, .7); punch(gt, .06); cue(STOP, 'slam', .55); shake(STOP, 10, .45); punch(STOP, .1);
+  cue(STOP, 'slam', .45); shake(STOP, 10, .45); punch(STOP, .1);
 }
 // "Current poyina, ropes anni tegina, idhi mechanical ga pani chesthundhi.": the lights die on "poyina", every rope snaps on "tegina"; it still holds
 {
@@ -1107,10 +1445,10 @@ shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len
       cam: keys(s, [[t0, 1.95, 360, y - 135], [rp - .05, 1.95, 360, y - 145], [rp + .35, 3.6, CX, y - 300], [tg + .4, 3.8, CX, y - 305], [tg + 1.0, 1.35, 360, y - 200], [t1, 1.45, 360, y - 190]]),
       S: base(s, { y, brake: 1, light, cut, tau: s - tg, cutHitch: y - CABH - 30, power: s < po, gov: { spin: PK * 7, trip: 1, clamp: 1 } }),
       fx: { dim: .65 * (1 - light), flash: cut ? .5 * (1 - ramp(s, tg, tg + .15, 0, 1, x => x)) : 0 },
-      ov: () => card(s - me, [{ size: 42, runs: [['Works '], ['without power', ORANGE]] }], 330),
+      ov: () => card(s - me, [{ size: 42, runs: [['Works '], ['without power', ORANGE]] }, { size: 28, weight: 500, op: .75, runs: [['governor → rope → wedges: all mechanical']] }], 330),
     };
   });
-  cue(po, 'power', .45, { rev: true }); cue(rp, 'whoosh3', .25); cue(tg, 'snap', .55); shake(tg, 8, .5); punch(tg, .06); cue(me, 'hit', .3); punch(me, .04);
+  cue(rp, 'whoosh3', .2); shake(tg, 8, .5); punch(tg, .06); cue(me, 'click', .35); punch(me, .04);
 }
 // layer 3, "Moododhi: shaft kinda unna buffers.": whip down; tilt to the pit on "shaft"; punch in on "buffers"
 {
@@ -1135,7 +1473,23 @@ shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len
       S: base(s, { y, squash: sq }), ov: cam => label(s - sm, 'Buffers', CX + 45, BUF_TOP + 30, 70, 30, cam),
     };
   });
-  cue(sm, 'boommetal', .3);
+}
+// close-up from "ivi smooth ga aaputhayi": an oil buffer cut open; the cabin lands on "smooth", oil squeezes through the holes, it settles on "aaputhayi"
+{
+  const t0 = cutAt(13, 'ivi'), sm = wd(13, 'smooth'), aa = wd(13, 'aaputhayi');
+  shot(t0, 'zoom', (u, len, s) => {
+    const sq = ramp(s, sm, aa + .5, 0, 1, E.out), flow = s > sm && s < aa + .7 ? 1 - ramp(s, aa + .2, aa + .7) : 0;
+    const st = { sq, flow, cab: lerp(150, 416, ramp(s, t0, sm, 0, 1, E.inOut)) }, pist = bufPist(st);
+    return {
+      macro: { kind: 'buffer', tint: WARM, st }, cam: keys(s, [[t0, 1.0, 360, 640], [sm, 1.0, 360, 640], [aa + .7, 1.2, 360, 720]]),
+      ov: cam => {
+        label(s - sm + .1, 'Plunger', 360 + 22, 520 + 230 * sq, 150, -40, cam);
+        label(s - sm - .3, 'Oil', 300, Math.min(880, pist + 120), -150, 20, cam);
+        label(s - aa, 'Oil squeezes through small holes', 360 + 80, pist, -20, -190, cam);
+      },
+    };
+  });
+  cue(sm, 'click', .2);
 }
 // layer 4, "Naalugodhi: motor dhaggara unna brake.": whip up to the machine room; the motor, then a punch in on the brake
 {
@@ -1145,18 +1499,27 @@ shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len
     S: base(s, { sheave: s * 2, mBrake: 0 }),
     ov: cam => { label(s - mo, 'Motor', 530, 280, -20, -120, cam); label(s - br, 'Motor brake', 492, 312, -60, 110, cam); },
   }), { stamp: [4, 'Motor brake'] });
-  punch(mo, .04); punch(br, .07); cue(br, 'click', .4);
+  punch(mo, .04);
 }
-// "Current lekapothe, lift ekkadi kakkada aagipothundhi.": the power goes on "lekapothe", the wheel coasts, the shoes clamp on "aagipothundhi"
+// close-up from "brake" through "Current lekapothe, lift ekkadi kakkada aagipothundhi.": the motor brake. Powered, the magnet holds the
+// shoes open; on "lekapothe" the power goes, the spring snaps them shut, and the drum stops dead on "aagipothundhi"
 {
-  const t0 = cutAt(15, 'Current'), le = wd(15, 'lekapothe'), ag = wd(15, 'aagipothundhi'), D = ag - le;
-  const ang = s => { const x = clamp(Math.min(s, ag) - le, 0, D); return 2 * Math.min(s, le) + 2 * x - .8 * x * x / D; };   // full speed, coasting slower, dead still
-  shot(t0, 'hard', (u, len, s) => ({
-    cam: keys(s, [[t0, 3.0, 452, 305], [le + .3, 3.1, 456, 305], [ag - .5, 4.2, 488, 302], [ag + .05, 6.4, 492, 300], [cutAt(16, 'Mari'), 6.6, 492, 300]]),
-    S: base(s, { sheave: ang(s), mBrake: ramp(s, ag - .04, ag + .06), power: s < le }), fx: { dim: s >= le ? .42 : 0 },
-    ov: cam => label(s - ag - .1, 'Brake clamps', 492, 312, -60, 110, cam),
-  }));
-  cue(le, 'power', .45, { rev: true }); cue(ag, 'slam', .5); shake(ag, 7, .4); punch(ag, .08);
+  const t0 = cutAt(14, 'brake'), le = wd(15, 'lekapothe'), ag = wd(15, 'aagipothundhi'), sh = le + .3, D = ag - sh;
+  const ang = s => { const x = clamp(s - sh, 0, D); return 3 * Math.min(s, sh) + 3 * x - 1.5 * x * x / D; };   // full speed, braking, dead still
+  shot(t0, 'zoom', (u, len, s) => {
+    const st = { ang: ang(s), open: 1 - ramp(s, le + .05, sh, 0, 1, E.inOut), power: s < le ? 1 : 0 };
+    return {
+      macro: { kind: 'brake', tint: WARM, st }, cam: keys(s, [[t0, 1.0, 360, 640], [le, 1.05, 360, 640], [ag + .3, 1.15, 360, 660], [cutAt(16, 'Mari'), 1.2, 360, 660]]),
+      fx: { dim: s >= le ? .22 : 0 },
+      ov: cam => {
+        label(s - t0 - .2, 'Brake drum on the motor shaft', BK.x + 60, BK.y + 100, -40, 200, cam);
+        if (s < le) label(s - t0 - .8, 'Magnet holds the shoes open', BK.x, 315, 140, -150, cam);
+        label(s - le - .15, 'No power: spring snaps them shut', BK.x, 225, -40, -110, cam, 'red');
+        label(s - ag, 'Stopped', BK.x - BK.R - 10, BK.y, -70, 160, cam);
+      },
+    };
+  });
+  shake(sh, 5, .3); cue(ag, 'slam', .35); shake(ag, 7, .4); punch(ag, .08);
 }
 // "Mari… lift accidents enduku jaruguthunnayi?": the tone turns: a slow, quiet push under a heartbeat… then red on "accidents"
 {
@@ -1241,15 +1604,24 @@ shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len
   });
   cue(op, 'click', .45); cue(sh, 'suspense', .35); cue(pd, 'whoosh2', .5); cue(pd + .45, 'subdrop', .45);
 }
-// "Inka, safety sensors ni bypass cheyyadam.": the sensor is wired up… until "bypass" cuts it, with sparks
+// close-up, "Inka, safety sensors ni bypass cheyyadam.": the door's lock contact. The door is open, so the controller says STOP…
+// until on "bypass" a wire is clipped across the contact and it says GO with the door wide open
 {
-  const t0 = cutAt(23, 'Inka'), bp = wd(23, 'bypass');
-  shot(t0, 'hard', (u, len, s) => ({
-    cam: keys(s, [[t0, 3.3, 250, FL[2] - 190], [bp - .3, 3.5, 248, FL[2] - 192], [bp + .12, 6.0, SH.l - 8, FL[2] - 205]]),
-    S: base(s, { sensor: true, bypassed: s >= bp - .03, y: MIDY + 400, people: [] }), fx: { red: .5, dim: .3, glitch: s >= bp ? 1 - ramp(s, bp, bp + .3, 0, 1, x => x) : 0 },
-    ov: () => card(s - bp, [{ size: 40, weight: 500, icon: 'no', runs: [['Safety sensor bypassed']] }], 330, 'red'),
-  }));
-  cue(bp, 'glitch', .45); cue(bp, 'power', .22); punch(bp, .07); shake(bp, 4, .3);
+  const t0 = cutAt(23, 'Inka'), sf = wd(23, 'safety'), bp = wd(23, 'bypass');
+  shot(t0, 'zoom', (u, len, s) => {
+    const st = { bypass: ramp(s, bp - .05, bp + .25), spark: s > bp && s < bp + 1.2 };
+    return {
+      macro: { kind: 'lock', tint: WARM, st }, cam: keys(s, [[t0, 1.0, 360, 640], [cutAt(24, 'Mari'), 1.06, 360, 640]]),
+      fx: { red: .2 + .3 * st.bypass, glitch: s >= bp ? 1 - ramp(s, bp, bp + .3, 0, 1, x => x) : 0 },
+      ov: cam => {
+        label(s - sf, 'Door sensor (lock contact)', 285, 200, 150, -110, cam);
+        if (s < bp) label(s - t0 - .4, 'Door open: STOP', 470, 775, -60, 120, cam);
+        label(s - bp - .1, 'Bypass wire', 215, 112, -60, -70, cam, 'red');
+        card(s - bp - .2, [{ size: 40, weight: 500, icon: 'no', runs: [['Moves with the door open!']] }], 850, 'red');
+      },
+    };
+  });
+  cue(bp, 'glitch', .2); punch(bp, .07); shake(bp, 4, .3);
 }
 // "Mari meeru emi cheyyali?": a dip back to warm; the tone turns helpful
 {
@@ -1285,7 +1657,7 @@ flash(wd(25, 'inspection'), .45); cue(wd(25, 'inspection'), 'shutter', .5);
 cue(wd(26, 'overload'), 'boommetal', .25);
 cue(wd(27, 'force'), 'slam', .25); shake(wd(27, 'force'), 4, .4);
 cue(wd(28, 'Fire'), 'firewhoosh', .45);
-cue(wd(29, 'stuck'), 'slam', .3); shake(wd(29, 'stuck'), 5, .35); cue(wd(29, 'nokki'), 'bell', .4);
+shake(wd(29, 'stuck'), 5, .35); cue(wd(29, 'nokki'), 'bell', .4);
 // "Correct ga maintain chesina lift, chaala safe.": a dip to warm, a smooth ride up, the tick on "safe"
 {
   const t0 = cutAt(30, 'Correct'), ch = wd(30, 'chaala'), sf = wd(30, 'safe');
@@ -1295,6 +1667,8 @@ cue(wd(29, 'stuck'), 'slam', .3); shake(wd(29, 'stuck'), 5, .35); cue(wd(29, 'no
   });
   cue(ch, 'click', .3); cue(sf, 'right', .45); punch(sf, .04);
 }
+
+SHOTS.sort((a, b) => a.at - b.at);                      // close-ups were added next to the lines they belong to
 
 // ---------- ⑫ frame ----------
 const DUR = OPEN + VO_END + 2.2;
@@ -1364,6 +1738,16 @@ function motionBlur({ dx, dy, amt }) {
   for (let i = 1; i < N; i++) { const o = (i / (N - 1) - .5) * a; ctx.globalAlpha = 1 / (i + 1); ctx.drawImage(src, dx * o, dy * o); }   // a running average of shifted copies
   ctx.restore();
 }
+function zoomBlur(k) {                                  // copies scaled up about the centre, averaged: a radial blur
+  const src = snapshot(), N = 7, w = cv.width, h = cv.height;
+  ctx.save();
+  for (let i = 1; i < N; i++) { const z = 1 + i / (N - 1) * .22 * k; ctx.globalAlpha = 1 / (i + 1); ctx.drawImage(src, w / 2 - w * z / 2, h / 2 - h * z / 2, w * z, h * z); }
+  ctx.restore();
+}
+function fillCamM(c) {                                   // the camera inside a close-up's 720 × 1280 page
+  const s = Math.max(1, c.s), hw = W / 2 / s, hh = H / 2 / s;
+  return { ...c, s, x: clamp(c.x, hw, MW - hw), y: clamp(c.y, hh, MH - hh) };
+}
 function glitch(k, t) {
   const src = snapshot(), f = Math.floor(t * 24);
   for (let i = 0; i < 10; i++) {
@@ -1382,26 +1766,32 @@ function frame(t) {
     const from = SHOTS[si].at, to = si + 1 < SHOTS.length ? SHOTS[si + 1].at : DUR - OPEN;
     u = s - from; len = to - from; shot = SHOTS[si].f(u, len, s);
   }
-  const S = shot.S, fx = shot.fx || {}, cur = SHOTS[si], nxt = SHOTS[si + 1], c = { ...shot.cam };
-  let blur = fx.blur || null;
+  const S = shot.S || {}, M = shot.macro, fx = shot.fx || {}, cur = SHOTS[si], nxt = SHOTS[si + 1], c = { ...shot.cam };
+  let blur = fx.blur || null, zb = 0;
   if (t >= OPEN) {
     // the edit on top of the shot's own camera: punch-ins, shakes, and the whip pans in and out of a cut
     c.s *= 1 + punchAt(s);
     const [sx, sy] = shakeAt(s); c.x += sx / c.s; c.y += sy / c.s;
     if (WHIP[cur.cut] && u < .22) { const k = 1 - E.out(u / .22), [dx, dy] = WHIP[cur.cut]; c.x -= dx * k * 420 / c.s; c.y -= dy * k * 420 / c.s; blur = { dx, dy, amt: 80 * k }; }
     if (nxt && WHIP[nxt.cut] && len - u < .1) { const k = 1 - (len - u) / .1, [dx, dy] = WHIP[nxt.cut]; c.x += dx * k * k * 420 / c.s; c.y += dy * k * k * 420 / c.s; blur = { dx, dy, amt: 80 * k }; }
+    // a zoom cut: the shot before dives in, the close-up settles back out of the blur
+    if (cur.cut === 'zoom' && u < .3) { const k = 1 - E.out(u / .3); c.s *= 1 + .5 * k; zb = k; }
+    if (nxt && nxt.cut === 'zoom' && len - u < .14) { const k = 1 - (len - u) / .14; c.s *= 1 + 1.6 * k * k; zb = Math.max(zb, k); }
   }
-  const cam = fillCam(c);
+  const cam = M ? fillCamM(c) : fillCam(c);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.drawImage(paperTex, 0, 0, cv.width, cv.height);
   worldXf(cam);
-  ctx.drawImage(WORLD, 0, 0, WW, WH);
-  if (S.fire) drawFire(t);
-  drawGovRope(S); drawCW(S); drawSheave(S); drawGovernor(S, t); drawBuffers(S);
-  if (S.door >= 0 && S.door !== undefined) drawDoor(S, t);
-  if (S.sensor) drawSensor(S, t);
-  drawExtras(S, t); drawRopes(S, t); drawCabin(S, t); drawDust(S, t);
-  if (S.lewis) { ctx.save(); ctx.translate(SH.l - 52, FL[1]); drawPerson({ P: LEWIS, x: 0, face: 1, pose: 'phone' }, t); ctx.restore(); }
+  if (M) { ctx.drawImage(macroBg(M.tint), 0, 0, MW, MH); MACROS[M.kind](M.st, t); }
+  else {
+    ctx.drawImage(WORLD, 0, 0, WW, WH);
+    if (S.fire) drawFire(t);
+    drawGovRope(S); drawCW(S); drawSheave(S); drawGovernor(S, t); drawBuffers(S);
+    if (S.door >= 0 && S.door !== undefined) drawDoor(S, t);
+    if (S.sensor) drawSensor(S, t);
+    drawExtras(S, t); drawRopes(S, t); drawCabin(S, t); drawDust(S, t);
+    if (S.lewis) { ctx.save(); ctx.translate(SH.l - 52, FL[1]); drawPerson({ P: LEWIS, x: 0, face: 1, pose: 'phone' }, t); ctx.restore(); }
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   speedLines(t, fx.speed);
   if (fx.red) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(214,120,100,${.55 * fx.red})`; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); }
@@ -1422,6 +1812,7 @@ function frame(t) {
   finish();
   ctx.save(); ctx.globalAlpha = .065; ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = grainPat; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
   if (blur && blur.amt > 1) motionBlur(blur);
+  if (zb > .02) zoomBlur(zb);
   if (fx.glitch > 0) glitch(fx.glitch, t);
   if (t >= OPEN) {
     // the cut itself: a white flash for a smash, a dip through dark for a change of tone
@@ -1441,10 +1832,211 @@ function frame(t) {
   }
 }
 
-// ---------- ⑬ sound: the cold-open effects, the narration, and every cue of the edit, all from the playhead ----------
-const NAMES = [...new Set(CUES.map(c => c.name))], EXT = { firewhoosh: 'mp3' };
+// ---------- ⑬ sound: the narration, two tracks made in code (the mechanism's own noises, and a music bed), and the edit's cues ----------
+// the cold open's library effects, rebuilt here so the snap can be a real cable snap (the old track's "line break" read as distortion)
+cue(SNAP - OPEN, 'riser', .35);
+cue(SNAP + .02 - OPEN, 'slam', .35);
+cue(SNAP + .1 - OPEN, 'crash', .45, { align: 'start', fromPeak: FREEZE - SNAP - .1, len: FREEZE - SNAP - .1, fadeOut: .01 });   // the rush peaks on the freeze, cut dead
+cue(1.25 - OPEN, 'whoosh2', .3); cue(2.15 - OPEN, 'whoosh1', .3); cue(3.45 - OPEN, 'whoosh3', .35);
+cue(FREEZE + .02 - OPEN, 'suspense', .55); cue(FREEZE + .02 - OPEN, 'subdrop', .6);
+cue(PK, 'latch', .55);                                   // the governor's trip: a real mechanical clack
+
+// ⑬a · the mechanism's noises, synthesised: one helper per sound, all scheduled on an OfflineAudioContext
+function synthKit(c, out) {
+  const r = rng(77), N = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = N.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = r() * 2 - 1;
+  const T = x => Math.max(0, x), amp = (v = 0) => { const g = c.createGain(); g.gain.value = v; return g; };
+  const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0, T(t)); g.gain.linearRampToValueAtTime(peak, T(t + a)); g.gain.exponentialRampToValueAtTime(1e-4, T(t + a + d)); g.gain.setValueAtTime(0, T(t + a + d + .01)); };
+  const noise = (t, dur) => { const s = c.createBufferSource(); s.buffer = N; s.loop = true; s.start(T(t), r() * 1.5); s.stop(T(t + dur)); return s; };
+  const osc = (type, f, t, dur) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, T(t)); o.start(T(t)); o.stop(T(t + dur)); return o; };
+  const filt = (type, f, q = 1) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+  const chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n[n.length - 1]; };
+  const follow = (g, t0, t1, fn) => { g.gain.setValueAtTime(0, T(t0)); for (let t = t0; t <= t1 + 1e-6; t += .05) g.gain.linearRampToValueAtTime(Math.max(0, fn(t)), T(t)); g.gain.linearRampToValueAtTime(0, T(t1 + .05)); };   // a level following fn(t)
+  return {
+    // a steel cable snapping: a sharp crack, a ringing twang that sags in pitch, the whip of the recoil, a low thump
+    twang(t, g = 1, crack = 1) {
+      if (crack) { const e = amp(); chain(noise(t, .08), filt('highpass', 1800), e, out); env(e, t, .001, .9 * g * crack, .05); }
+      for (const [f, a, d] of [[620, .5, .55], [1043, .34, .45], [1588, .26, .35], [2310, .18, .28], [3170, .12, .2]]) {
+        const o = osc('sine', f, t, d + .1), e = amp(); o.frequency.exponentialRampToValueAtTime(f * .93, T(t + d)); chain(o, e, out); env(e, t, .002, a * g, d);
+      }
+      const b = filt('bandpass', 3500, 2), e2 = amp(); b.frequency.setValueAtTime(3500, T(t)); b.frequency.exponentialRampToValueAtTime(500, T(t + .4)); chain(noise(t, .5), b, e2, out); env(e2, t + .01, .02, .4 * g, .42);
+      if (crack) { const o = osc('sine', 90, t, .3), e3 = amp(); o.frequency.exponentialRampToValueAtTime(40, T(t + .2)); chain(o, e3, out); env(e3, t, .003, .6 * g * crack, .22); }
+    },
+    // a metal latch or relay: a click with a short ring
+    clack(t, g = .5, p = 1) {
+      const e = amp(); chain(noise(t, .06), filt('bandpass', 2600 * p, 6), e, out); env(e, t, .001, 2.2 * g, .05);
+      const o = osc('triangle', 220 * p, t, .12), e2 = amp(); chain(o, e2, out); env(e2, t, .001, .35 * g, .08);
+      const o2 = osc('sine', 3400 * p, t, .2), e3 = amp(); chain(o2, e3, out); env(e3, t, .001, .12 * g, .15);
+    },
+    // a heavy stop: a low thud
+    thunk(t, g = .5) {
+      const o = osc('sine', 70, t, .5), e = amp(); o.frequency.exponentialRampToValueAtTime(32, T(t + .4)); chain(o, e, out); env(e, t, .003, g, .45);
+      const e2 = amp(); chain(noise(t, .3), filt('lowpass', 300), e2, out); env(e2, t, .002, .9 * g, .22);
+    },
+    // a spinning wheel (or a straining rope): a buzz whose pitch and flutter follow its speed; cut = it stops dead
+    whir(t0, t1, f0, f1, g, cut = false) {
+      const o = osc('sawtooth', f0, t0, t1 - t0 + .2), lfo = osc('sine', f0 / 12, t0, t1 - t0 + .2);
+      o.frequency.linearRampToValueAtTime(f1, T(t1)); lfo.frequency.linearRampToValueAtTime(f1 / 12, T(t1));
+      const trem = amp(.6), depth = amp(.4), e = amp(); chain(lfo, depth); depth.connect(trem.gain);
+      chain(o, filt('lowpass', 900), trem, e, out);
+      e.gain.setValueAtTime(0, T(t0)); e.gain.linearRampToValueAtTime(g, T(t0 + .3)); e.gain.setValueAtTime(g, T(t1 - (cut ? 0 : .2))); e.gain.linearRampToValueAtTime(0, T(t1 + (cut ? .015 : 0)));
+    },
+    // a motor running: two saws an octave apart, low-passed
+    hum(t0, t1, g, f = 50) {
+      for (const [m, a] of [[1, 1], [2, .5]]) {
+        const o = osc('sawtooth', f * m * (1 + .003 * m), t0, t1 - t0 + .1), e = amp(); chain(o, filt('lowpass', 380), e, out);
+        e.gain.setValueAtTime(0, T(t0)); e.gain.linearRampToValueAtTime(g * a, T(t0 + .4)); e.gain.setValueAtTime(g * a, T(t1 - .05)); e.gain.linearRampToValueAtTime(0, T(t1));
+      }
+    },
+    // a motor losing power: its pitch and brightness sink away
+    winddown(t, dur, g) {
+      const o = osc('sawtooth', 110, t, dur + .1), lp = filt('lowpass', 900), e = amp();
+      o.frequency.exponentialRampToValueAtTime(14, T(t + dur)); lp.frequency.setValueAtTime(900, T(t)); lp.frequency.exponentialRampToValueAtTime(120, T(t + dur));
+      chain(o, lp, e, out); e.gain.setValueAtTime(g, T(t)); e.gain.linearRampToValueAtTime(0, T(t + dur));
+    },
+    // steel dragging on steel: a grinding rush and a squeal, both following lvl(t)
+    grind(t0, t1, g, lvl) {
+      const e = amp(); chain(noise(t0, t1 - t0 + .1), filt('bandpass', 1900, 3), e, out); follow(e, t0, t1, t => g * lvl(t));
+      const e2 = amp(); chain(noise(t0, t1 - t0 + .1), filt('bandpass', 650, 1), e2, out); follow(e2, t0, t1, t => .8 * g * lvl(t));
+      const o = osc('sine', 2750, t0, t1 - t0 + .1), vib = osc('sine', 7, t0, t1 - t0 + .1), vd = amp(40), e3 = amp(); chain(vib, vd); vd.connect(o.frequency);
+      chain(o, e3, out); follow(e3, t0, t1, t => .12 * g * lvl(t));
+    },
+    // sparks: tiny bright crackles
+    crackle(t0, t1, g, rate = 40) { for (let t = t0; t < t1; t += (.4 + r()) / rate) { const e = amp(); chain(noise(t, .02), filt('highpass', 3000), e, out); env(e, t, .0005, g * (.3 + .7 * r()), .008 + r() * .01); } },
+    // the cabin moving: a low rumble following lvl(t)
+    rumble(t0, t1, g, lvl) { const e = amp(); chain(noise(t0, t1 - t0 + .1), filt('lowpass', 170, .7), e, out); follow(e, t0, t1, t => g * lvl(t)); },
+    // oil forced through small holes: a soft hiss following lvl(t)
+    hiss(t0, t1, g, lvl) { const e = amp(); chain(noise(t0, t1 - t0 + .1), filt('bandpass', 900, .6), e, out); follow(e, t0, t1, t => g * lvl(t)); },
+    // a door sliding: a rising rush
+    slide(t, dur, g) {
+      const b = filt('bandpass', 500, 1.5), e = amp(); b.frequency.setValueAtTime(500, T(t)); b.frequency.linearRampToValueAtTime(1300, T(t + dur));
+      chain(noise(t, dur + .1), b, e, out); e.gain.setValueAtTime(0, T(t)); e.gain.linearRampToValueAtTime(g, T(t + dur * .3)); e.gain.linearRampToValueAtTime(0, T(t + dur));
+    },
+    // an electrical short: a mains buzz with a fizz on top
+    zap(t, dur, g) {
+      const o = osc('sawtooth', 100, t, dur + .05), sq = osc('square', 50, t, dur + .05), am = amp(0), d = amp(.5), e = amp();
+      chain(sq, d); d.connect(am.gain); chain(o, am, filt('highpass', 200), e, out);
+      e.gain.setValueAtTime(g, T(t)); e.gain.linearRampToValueAtTime(0, T(t + dur));
+      const e2 = amp(); chain(noise(t, dur), filt('bandpass', 4500, 2), e2, out); env(e2, t, .005, .6 * g, dur);
+    },
+  };
+}
+// every mechanical noise of the film, on the words that cause them (film seconds)
+function scoreFoley(X) {
+  const F = s => OPEN + s;
+  // cold open: the ropes strain and groan, snap one after another, the cabin roars down past the rail brackets with sparks… cut dead at the freeze
+  X.whir(.1, SNAP, 48, 78, .12, true);
+  [0, .035, .075, .11].forEach((d, i) => X.twang(SNAP + d, [1, .7, .55, .45][i], i ? .3 : 1));
+  X.rumble(SNAP + .05, FREEZE, .9, t => .3 + .7 * cabV(t) / cabV(FREEZE - .01));
+  for (let t = SNAP, last = -1; t < FREEZE; t += 1 / 400) { const k = Math.floor((cabY(t) - ROOF - 40) / 90); if (k !== last && last >= 0) X.clack(t, .2, .7); last = k; }
+  X.crackle(SNAP + .3, FREEZE, .25, 60);
+  // "cable": a ringing echo of the snap, no crack
+  X.twang(F(wd(0, 'cable')), .3, 0);
+  // the governor turning in the machine room; it winds up as the cabin overspeeds and stops dead on the grab
+  X.whir(F(wd(5, 'paina')), F(RUN0), 70, 70, .05);
+  X.whir(F(RUN0), F(PK), 70, 160, .1, true);
+  X.clack(F(PK), .6, .9); X.thunk(F(PK), .3);
+  // the cabin's run: a rumble that follows its speed, and a click at every rail bracket it passes, faster and faster
+  X.rumble(F(RUN0), F(STOP), .6, t => runV(t - OPEN) / 85);
+  for (let s = RUN0, last = -1; s < STOP; s += 1 / 400) { const k = Math.floor((runY(s) - ROOF - 40) / 90); if (k !== last && last >= 0) X.clack(F(s), .16, .7); last = k; }
+  // the jerk; the wedges bite: a grind and sparks that fade with the speed, harder on "gattiga pattukuni"; a dead stop
+  const gt = F(wd(10, 'pattukuni'));
+  X.thunk(F(wd(9, 'jerk')), .45); X.clack(F(wd(9, 'jerk')), .3, .6);
+  X.grind(F(BRAKE), F(STOP), .5, t => (runV(t - OPEN) / 85) ** .6 * (.6 + .4 * smooth(gt - .1, gt + .2, t)));
+  X.crackle(F(BRAKE), F(STOP), .3, 50);
+  X.thunk(F(STOP), .7);
+  // the power goes: a relay drops out and the hum dies; then every rope snaps, one after another
+  const po = F(wd(11, 'poyina')), tg = F(wd(11, 'tegina'));
+  X.hum(F(cutAt(11, 'Current')), po, .04, 60); X.clack(po, .5, 1.4); X.winddown(po, .7, .1);
+  [0, .04, .085, .12].forEach((d, i) => X.twang(tg + d, [.9, .7, .55, .45][i], i ? .3 : 1));
+  // the buffer: a soft landing and the oil's hiss
+  const sm = F(wd(13, 'smooth')), aa = F(wd(13, 'aaputhayi'));
+  X.thunk(sm, .25); X.hiss(sm, aa + .7, .35, t => 1 - smooth(aa, aa + .7, t));
+  // the motor: a hum while it runs; on "lekapothe" a relay, the motor winds down, the shoes snap shut and drag; dead still on "aagipothundhi"
+  const mr = F(cutAt(14, 'Naalugodhi')), le = F(wd(15, 'lekapothe')), ag = F(wd(15, 'aagipothundhi'));
+  X.hum(mr, le, .06, 50); X.clack(le, .5, 1.4); X.winddown(le, 1.2, .14); X.clack(le + .3, .6, .8);
+  X.grind(le + .3, ag, .25, t => 1 - .7 * smooth(le + .3, ag, t)); X.thunk(ag, .5);
+  // the landing door slides open on "open"
+  const op = F(wd(22, 'open')); X.slide(op - .1, .6, .35); X.clack(op + .5, .3, .7);
+  // the bypass: the clips snap on and the circuit fizzes
+  const bp = F(wd(23, 'bypass')); X.clack(bp, .4, 1.2); X.zap(bp + .05, .5, .2); X.crackle(bp, bp + 1.2, .25, 40);
+  // stuck: the cabin jolts to a halt
+  X.thunk(F(wd(29, 'stuck')), .35); X.clack(F(wd(29, 'stuck')), .3, 1.4);
+}
+// ⑬b · the music bed: detuned-saw pads, a triangle pluck and a soft sub thump
+function musicKit(c, out) {
+  const T = x => Math.max(0, x), mtof = m => 440 * 2 ** ((m - 69) / 12);
+  return {
+    pad(t0, t1, notes, g, cut = 900, att = 1, rel = 1.2) {
+      const lp = c.createBiquadFilter(), e = c.createGain(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = .5; lp.connect(e); e.connect(out);
+      e.gain.setValueAtTime(0, T(t0)); e.gain.linearRampToValueAtTime(g, T(t0 + att)); e.gain.setValueAtTime(g, T(Math.max(t0 + att, t1 - rel))); e.gain.linearRampToValueAtTime(0, T(t1));
+      for (const m of notes) for (const d of [-7, 7]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = d; o.connect(lp); o.start(T(t0)); o.stop(T(t1 + .05)); }
+    },
+    pluck(t, m, g, bright = 2400) {
+      const o = c.createOscillator(), lp = c.createBiquadFilter(), e = c.createGain(); o.type = 'triangle'; o.frequency.value = mtof(m); lp.type = 'lowpass'; lp.frequency.value = bright;
+      o.connect(lp); lp.connect(e); e.connect(out); e.gain.setValueAtTime(0, T(t)); e.gain.linearRampToValueAtTime(g, T(t + .005)); e.gain.exponentialRampToValueAtTime(1e-4, T(t + .5)); o.start(T(t)); o.stop(T(t + .55));
+    },
+    thump(t, g) {
+      const o = c.createOscillator(), e = c.createGain(); o.frequency.setValueAtTime(62, T(t)); o.frequency.exponentialRampToValueAtTime(38, T(t + .25)); o.connect(e); e.connect(out);
+      e.gain.setValueAtTime(0, T(t)); e.gain.linearRampToValueAtTime(g, T(t + .008)); e.gain.exponentialRampToValueAtTime(1e-4, T(t + .45)); o.start(T(t)); o.stop(T(t + .5));
+    },
+  };
+}
+// the score follows the film's tone: uneasy for the hook, curious and moving for the layers (tighter through the overspeed, a held breath
+// after the stop), dark for the accidents, warm for what to do, resolving on the last line
+function scoreMusic(M) {
+  const F = s => OPEN + s, turn = F(wd(2, 'Kaani') - .05), dark = F(cutAt(16, 'Mari')), warm = F(cutAt(24, 'Mari')), end = DUR;
+  M.pad(FREEZE, turn + .15, [38, 45, 51], .05, 420, .6, .25);                  // the hook: a low uneasy drone and a slow pulse
+  for (let t = OPEN; t < turn - .3; t += .9) M.thump(t, .35);
+  const beat = 60 / 92, bar = beat * 4, CH = [[50, 53, 57], [46, 50, 53], [45, 48, 53], [48, 52, 55]];   // D minor: i–VI–III–VII
+  const fast0 = F(OVER), fast1 = F(STOP), rest1 = F(STOP) + bar;
+  for (let i = 0, t = turn + .5; t < dark - .2; i++, t += bar) {
+    const ch = CH[i % 4], t1 = Math.min(t + bar, dark), fast = t + bar > fast0 && t < fast1;
+    M.pad(t, t1 + .4, ch.map(m => m - 12), .035, 800, .3, .4);
+    if (t >= fast1 && t < rest1) continue;                                      // a held breath after the stop
+    const step = fast ? beat / 4 : beat / 2;
+    for (let k = 0, tt = t; tt < t1 - .01; k++, tt += step) { if (tt >= fast1 && tt < rest1) break; M.pluck(tt, ch[[0, 1, 2, 1][k % 4]] + 12, fast ? .05 : .06, fast ? 3200 : 2200); }
+    M.thump(t, .22); M.thump(t + 2 * beat, .16);
+  }
+  M.pad(dark, warm + .2, [38, 45, 51], .05, 500, 1.2, .6);                     // the accidents: a minor-second rub and a heavy pulse
+  for (let t = dark + .4; t < warm - .3; t += 1.2) M.thump(t, .3);
+  const bt = 60 / 96, br = bt * 4, CD = [[53, 57, 60], [48, 52, 55], [50, 53, 57], [46, 50, 53]];   // F major: I–V–vi–IV
+  const fin = F(wd(30, 'chaala')) - .1;
+  for (let i = 0, t = warm + .3; t < end - 1; i++, t += br) {
+    const last = t + br >= fin, ch = last ? CD[0] : CD[i % 4], t1 = last ? end : t + br;   // the last bar holds the home chord to the end
+    M.pad(t, t1 + (last ? 0 : .4), ch.map(m => m - 12), .04, 1400, .3, last ? 2.2 : .4);
+    for (let k = 0, tt = t; tt < Math.min(t1, end - 1.5); k++, tt += bt / 2) M.pluck(tt, ch[[0, 1, 2, 1][k % 4]] + 12, .05, 2800);
+    if (last) break;
+  }
+}
+// render both tracks once per sample rate; each is levelled to a fixed peak, and the music ducks under the voice
+const TRACKS = new Map();
+function peakNorm(buf, target) {
+  const chs = [...Array(buf.numberOfChannels)].map((_, i) => buf.getChannelData(i)); let p = 0;
+  for (const d of chs) for (let i = 0; i < d.length; i++) p = Math.max(p, Math.abs(d[i]));
+  if (p > 0) for (const d of chs) for (let i = 0; i < d.length; i++) d[i] *= target / p;
+  return buf;
+}
+function tracks(sr) {
+  if (!TRACKS.has(sr)) TRACKS.set(sr, (async () => {
+    const n = Math.ceil(DUR * sr);
+    const fc = new OfflineAudioContext(2, n, sr), fo = fc.createGain(); fo.connect(fc.destination); scoreFoley(synthKit(fc, fo));
+    const mc = new OfflineAudioContext(2, n, sr), mo = mc.createGain(); mo.connect(mc.destination); scoreMusic(musicKit(mc, mo));
+    const g = mo.gain, DUCK = .45; let ducked = false;
+    LINES.forEach(([a, b], i) => {
+      const A = OPEN + a, B = OPEN + b, next = i + 1 < LINES.length ? OPEN + LINES[i + 1][0] : Infinity;
+      if (!ducked) { g.setValueAtTime(1, A - .3); g.linearRampToValueAtTime(DUCK, A - .05); ducked = true; }
+      if (next - B > .9) { g.setValueAtTime(DUCK, B + .05); g.linearRampToValueAtTime(1, B + .4); ducked = false; }   // short gaps stay ducked
+    });
+    const [foley, music] = await Promise.all([fc.startRendering(), mc.startRendering()]);
+    return { foley: peakNorm(foley, .7), music: peakNorm(music, .32) };
+  })());
+  return TRACKS.get(sr);
+}
+
+const NAMES = [...new Set(CUES.map(c => c.name))], EXT = { firewhoosh: 'mp3', latch: 'mp3' };
 const RAW = {};
-const loaded = Promise.all([['sfx', 'open-sfx-full'], ['vo', 'vo'], ...NAMES.map(n => [n, `sfx/${n}`])]
+const loaded = Promise.all([['vo', 'vo'], ...NAMES.map(n => [n, `sfx/${n}`])]
   .map(([k, n]) => fetch(`lift/${n}.${EXT[k] || 'wav'}`).then(r => r.arrayBuffer()).then(b => { RAW[k] = b; })));
 const DEC = new WeakMap(), PEAK = new WeakMap();
 // the loudest 10 ms of a sound: cues put that moment on their word
@@ -1473,8 +2065,9 @@ function reversed(ac, buf) {
 function buffers(ac) {
   if (!DEC.has(ac)) DEC.set(ac, (async () => {
     await loaded; const o = {};
-    for (const n in RAW) { o[n] = await ac.decodeAudioData(RAW[n].slice(0)); if (n !== 'sfx' && n !== 'vo') level(o[n]); }
+    for (const n in RAW) { o[n] = await ac.decodeAudioData(RAW[n].slice(0)); if (n !== 'vo') level(o[n]); }
     for (const c of CUES) if (c.rev && !o[c.name + '~rev']) o[c.name + '~rev'] = reversed(ac, o[c.name]);
+    Object.assign(o, await tracks(ac.sampleRate));
     return o;
   })());
   return DEC.get(ac);
@@ -1484,7 +2077,7 @@ const BUS = new WeakMap();
 function bus(ac) {
   if (!BUS.has(ac)) {
     const lim = ac.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .12;
-    const out = ac.createGain(); out.gain.value = .78; lim.connect(out); out.connect(ac.destination);
+    const out = ac.createGain(); out.gain.value = .7; lim.connect(out); out.connect(ac.destination);
     const fx = ac.createGain(); fx.gain.value = .85; fx.connect(lim);
     BUS.set(ac, { main: lim, fx });
   }
@@ -1493,18 +2086,20 @@ function bus(ac) {
 // start everything that sounds at or after film time t0; `when` is the context time that matches t0
 function schedule(ac, b, t0, when) {
   const B = bus(ac), out = [];
-  const play = (buf, at, dest, { gain = 1, len = Infinity, fadeOut = .03 } = {}) => {
-    const end = at + Math.min(len, buf.duration); if (end <= t0) return;
+  const play = (buf, at, dest, { gain = 1, from = 0, len = Infinity, fadeOut = .03 } = {}) => {
+    const end = at + Math.min(len, buf.duration - from); if (end <= t0) return;
     const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; src.connect(g); g.connect(dest);
     const st = when + Math.max(0, at - t0), stop = when + (end - t0);
     g.gain.setValueAtTime(gain, st); g.gain.setValueAtTime(gain, Math.max(st, stop - fadeOut)); g.gain.linearRampToValueAtTime(0, stop);
-    src.start(st, Math.max(0, t0 - at)); src.stop(stop + .02); out.push(src);
+    src.start(st, from + Math.max(0, t0 - at)); src.stop(stop + .02); out.push(src);
   };
-  play(b.sfx, 0, B.main, { len: 9.2, fadeOut: .2 });               // the cold open's track; it also holds the old rewind, which this edit moves to "Kaani"
-  play(b.vo, OPEN, B.main);
+  for (const [a, z, at] of VO_PIECES) play(b.vo, OPEN + at, B.main, { from: a, len: z - a, fadeOut: .01 });   // the narration, with the added pauses
+  play(b.music, 0, B.main, { gain: .9 });
+  play(b.foley, 0, B.fx);
   for (const c of CUES) {
     const buf = b[c.rev ? c.name + '~rev' : c.name]; if (!buf) continue;
-    play(buf, OPEN + c.s - (c.align === 'start' ? 0 : peakOf(buf)), B.fx, { gain: c.gain, len: c.len, fadeOut: c.fadeOut ?? .04 });
+    const from = c.fromPeak !== undefined ? Math.max(0, peakOf(buf) - c.fromPeak) : 0;
+    play(buf, OPEN + c.s - (c.align === 'start' ? 0 : peakOf(buf)), B.fx, { gain: c.gain, from, len: c.len, fadeOut: c.fadeOut ?? .04 });
   }
   return out;
 }
