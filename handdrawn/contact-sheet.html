@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -29,7 +29,7 @@ fr.onload = async () => {
     const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; });
     const x = (i % COLS) * TW, y = Math.floor(i / COLS) * (TH + LH);
     g.drawImage(img, x, y, TW, TH);
-    g.fillStyle = '#ddd'; g.font = '13px Arial'; g.fillText(`${TS[i].toFixed(2)}  (s ${(TS[i] - 4.6).toFixed(2)})`, x + 6, y + TH + 15);
+    g.fillStyle = '#ddd'; g.font = '13px Arial'; g.fillText(`${TS[i].toFixed(2)}  (s ${(TS[i] - (+(q.get('open') ?? .3))).toFixed(2)})`, x + 6, y + TH + 15);
   }
   if (errs.length) { g.fillStyle = '#f66'; errs.forEach((e, i) => g.fillText(e, 8, 16 + i * 16)); }
   document.title = 'done';

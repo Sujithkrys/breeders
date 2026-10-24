@@ -24,14 +24,15 @@
 // Every cut, action and sound is keyed to the moment a word is spoken (lift/words.json, measured from the narration), and each
 // cut's style follows the tone: smash cuts and stamps for the hook, whip pans between the four safety layers, red hits for the
 // causes, a dip back to warm for the habits.
-// Cold open: 0–0.85 the ropes strain · 0.85 they snap · 1.25 riding down with the riders · 2.15 the whole shaft ·
-// 3.45 from the pit, it rushes at the buffers · 4.05 FREEZE · 4.6 the narration starts.
+// The voice starts at 0.3 s, over the fall: the ropes strain, snap on "tegipothe", the riders panic on "emavuthundhi?", the cabin
+// rushes at the buffers on "lift kindhaki paduthundhi" and freezes, stamped MYTH, on "ani" (tauAt maps story time onto the fall).
+// The mechanism close-ups come apart into exploded views while each inner part is named, then close up and work.
 // Every value is a pure function of time t.
 
 // ---------- ① canvas ----------
 const W = 720, H = 1280;                                // the view (9:16)
 const WW = 720, WH = 1900;                              // the painted world, y down
-const OPEN = 4.6, SNAP = .85, FREEZE = 4.05;
+const OPEN = .3, SNAP = .85, FREEZE = 4.05;            // OPEN: the narration starts .3 s in; SNAP and FREEZE are on the fall's own clock (see tauAt)
 const LIGHT = { x: -.7, y: -.7 };
 const GRADE = { warm: '255,226,176', cool: '30,40,80', vig: '40,36,58', amt: .22, vigA: .26 };
 const PAPER = '#efe7d6', PAPER_RGB = '239,231,214', INK = '30,28,34', ORANGE = '#FF7A1A';
@@ -722,14 +723,32 @@ function ropeV(x, y0, y1, off, w = 16, glow = 0) {      // a steel rope running 
   ctx.restore();
   ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 2; ctx.strokeRect(x - w / 2, y0, w, y1 - y0);
 }
-const mText = (txt, x, y, size, col, w = 600) => { ctx.font = `${w} ${size}px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(txt, x, y); };
+const mText = (txt, x, y, size, col, w = 600) => { ctx.save(); ctx.font = `${w} ${size}px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(txt, x, y); ctx.restore(); };
 
-// 1 · a steel rope: a length of it with its strands laid in a twist, and its cut end magnified: strands of steel wires around a core
-const RP_Y = 640;                                        // the cross-section's centre
-function ropePts(t) { const a = t * .12; return { strand: [360 + Math.cos(a) * 148, RP_Y + Math.sin(a) * 148], wire: [360 + Math.cos(a) * 148 + Math.cos(a * 1.6 + TAU / 6) * 52, RP_Y + Math.sin(a) * 148 + Math.sin(a * 1.6 + TAU / 6) * 52], core: [360, RP_Y] }; }
+// Exploded views: each close-up first comes apart along its own axes (st.ex = 1) so every inner part can be seen and named,
+// then goes back together (st.ex = 0) and works. guide() draws the dashed line from a part back to where it fits.
+function guide(ax, ay, bx, by, ex) {
+  if (ex < .05) return;
+  ctx.save(); ctx.globalAlpha *= clamp(ex * 2); ctx.setLineDash([7, 7]); ctx.strokeStyle = `rgba(${INK},.45)`; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.restore();
+}
+function wire(x, y, r = 25) {                            // one steel wire, seen end-on
+  const gr = ctx.createRadialGradient(x - r * .32, y - r * .36, 1, x, y, r + 1); gr.addColorStop(0, '#f4f6f9'); gr.addColorStop(.6, '#9aa4b2'); gr.addColorStop(1, '#5c6572');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.7)`; ctx.lineWidth = 1.4; ctx.stroke();
+}
+
+// 1 · a steel wire rope. Top: a length of it, strands laid in a twist, one strand pulled out of the cut end with its wires splayed.
+// Below: the cut end magnified. Exploded, the six strands move out from the core and each strand's wires open up.  st: open, ex
+const RP_Y = 620;
+function ropeGeo(t, ex) {                                // where the parts are, for the drawing and the labels
+  const a0 = t * .1, ds = 148 + 96 * ex, dw = 52 + 20 * ex;
+  const strands = [...Array(6)].map((_, i) => { const a = a0 + i * TAU / 6; return { a, x: 360 + Math.cos(a) * ds, y: RP_Y + Math.sin(a) * ds }; });
+  const wires = s => [...Array(7)].map((_, j) => { const wa = a0 * 1.6 + j * TAU / 6; return j ? [s.x + Math.cos(wa) * dw, s.y + Math.sin(wa) * dw] : [s.x, s.y]; });
+  return { strands, wires, core: [360, RP_Y] };
+}
 function mRope(st, t) {
-  const y = 190, hw = 64, lay = t * 30;
-  const body = rectP(-10, y - hw, 570, hw * 2);
+  const y = 140, hw = 58, lay = t * 30, ex = clamp(st.ex);
+  const body = rectP(-10, y - hw, 560, hw * 2);
   ctx.fillStyle = '#6d7684'; ctx.fill(body);
   ctx.save(); ctx.clip(body);
   for (let x = -120 + (lay % 44); x < 600; x += 44) {     // strands laid at an angle, each a band of wires
@@ -739,141 +758,178 @@ function mRope(st, t) {
   }
   blot(ctx, 200, y - hw * .6, 160, '255,255,255', .25); blot(ctx, 300, y + hw, 200, '20,22,34', .3);
   ctx.restore(); ink(ctx, body, 2.6, .9);
-  const face = new Path2D(); face.ellipse(560, y, 22, hw, 0, 0, TAU); ctx.fillStyle = '#9aa3b0'; ctx.fill(face); ink(ctx, face, 2.2, .9);
-  ctx.setLineDash([8, 7]); ctx.strokeStyle = `rgba(${INK},.5)`; ctx.lineWidth = 2;   // the magnifier lines down to the cross-section
-  ctx.beginPath(); ctx.moveTo(560, y - hw); ctx.lineTo(130, RP_Y - 230); ctx.moveTo(560, y + hw); ctx.lineTo(590, RP_Y - 230); ctx.stroke(); ctx.setLineDash([]);
-  // the cross-section: six strands around a core, seven wires in each strand, turning slowly
-  const R = 250, a0 = t * .12, grow = E.out(clamp(st.open));
-  ctx.save(); ctx.translate(360, RP_Y); ctx.scale(grow, grow);
-  part(circ(0, 0, R), '#d9dde3', [-R, -R, 2 * R, 2 * R], 3);
-  part(circ(0, 0, 68), '#b98a5a', [-68, -68, 136, 136]);
+  // one strand pulled out of the end, its wires splaying apart as the view explodes
+  for (let k = 0; k < 7; k++) {
+    const a = (k - 3) * .09 * (.3 + ex), p = new Path2D(); p.moveTo(548, y + 20); p.quadraticCurveTo(600, y + 30, 600 + Math.cos(a) * 110, y + 40 + Math.sin(a) * 140);
+    ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 7; ctx.stroke(p); ctx.strokeStyle = k % 2 ? '#c9d0da' : '#aeb6c2'; ctx.lineWidth = 4.5; ctx.stroke(p);
+  }
+  const face = new Path2D(); face.ellipse(550, y, 20, hw, 0, 0, TAU); ctx.fillStyle = '#9aa3b0'; ctx.fill(face); ink(ctx, face, 2.2, .9);
+  ctx.setLineDash([8, 7]); ctx.strokeStyle = `rgba(${INK},.45)`; ctx.lineWidth = 2;   // the magnifier lines down to the cross-section
+  ctx.beginPath(); ctx.moveTo(550, y - hw); ctx.lineTo(120, RP_Y - 250); ctx.moveTo(550, y + hw); ctx.lineTo(600, RP_Y - 250); ctx.stroke(); ctx.setLineDash([]);
+  const G = ropeGeo(t, ex), grow = E.out(clamp(st.open));
+  ctx.save(); ctx.translate(360, RP_Y); ctx.scale(grow, grow); ctx.translate(-360, RP_Y * -1);
+  ctx.globalAlpha = 1 - ex; part(circ(360, RP_Y, 250), '#d9dde3', [110, RP_Y - 250, 500, 500], 3); ctx.globalAlpha = 1;   // the rope's outer edge (gone when exploded)
+  part(circ(360, RP_Y, 66), '#b98a5a', [294, RP_Y - 66, 132, 132]);                                  // the core
   ctx.strokeStyle = 'rgba(90,60,30,.5)'; ctx.lineWidth = 1.2;
-  for (let k = 0; k < 9; k++) { ctx.beginPath(); ctx.arc(0, 0, 10 + k * 6.5, k, k + 4); ctx.stroke(); }
-  for (let i = 0; i < 6; i++) {
-    const a = a0 + i * TAU / 6, sx = Math.cos(a) * 148, sy = Math.sin(a) * 148;
-    part(circ(sx, sy, 80), '#aeb6c2', [sx - 80, sy - 80, 160, 160], 2.4);
-    for (let j = 0; j < 7; j++) {
-      const wa = a0 * 1.6 + j * TAU / 6, wx = sx + (j ? Math.cos(wa) * 52 : 0), wy = sy + (j ? Math.sin(wa) * 52 : 0);
-      const gr = ctx.createRadialGradient(wx - 8, wy - 9, 2, wx, wy, 26); gr.addColorStop(0, '#f4f6f9'); gr.addColorStop(.6, '#9aa4b2'); gr.addColorStop(1, '#5c6572');
-      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(wx, wy, 25, 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.7)`; ctx.lineWidth = 1.4; ctx.stroke();
-    }
+  for (let k = 0; k < 9; k++) { ctx.beginPath(); ctx.arc(360, RP_Y, 10 + k * 6.3, k, k + 4); ctx.stroke(); }
+  for (const s of G.strands) {
+    guide(360 + Math.cos(s.a) * 70, RP_Y + Math.sin(s.a) * 70, s.x - Math.cos(s.a) * 80, s.y - Math.sin(s.a) * 80, ex);
+    const r = 80 + 20 * ex; ctx.globalAlpha = 1 - .5 * ex; part(circ(s.x, s.y, r), '#aeb6c2', [s.x - r, s.y - r, 2 * r, 2 * r], 2.4); ctx.globalAlpha = 1;
+    for (const [wx, wy] of G.wires(s)) wire(wx, wy);
   }
   ctx.restore();
 }
 
-// 2 · the governor: a wheel driven by its own rope loop. Two flyweights on pins swing out against a spring as it spins faster;
-// past the limit a weight knocks the trip lever, and the jaws below grab the rope.  st: ang, k (speed ÷ trip speed), trip, clamp, rope
-const GV = { x: 360, y: 640, R: 200 };
-function govFly(st) {                                    // each flyweight: its pin, its tip and its angle
-  const sw = .12 + .62 * clamp(st.k, 0, 1.15);
+// 2 · the governor, opened up. A wheel driven by its own rope loop, a ring of ratchet teeth on its face. Two flyweights on pins
+// swing out against a spring as it spins faster; past the limit they knock the trip lever down, its pawl drops into the ratchet
+// (the wheel stops), and the linkage closes the jaws on the rope.  st: ang, k (speed ÷ trip speed), trip, clamp, rope, ex
+const GV = { x: 360, y: 640, R: 190 };
+const GOV_LEVER = [GV.x + 150, GV.y - GV.R - 70], GOV_JAW = [GV.x + GV.R + 4, GV.y + 230];
+const GOV_SHOW = [[70, 330], [420, 1010]];              // where the two flyweights lie, flat, in the exploded view: clear of the wheel
+function govFly(st) {                                    // each flyweight: its pin, its tip and its angle (laid out flat when exploded)
+  const sw = .12 + .62 * clamp(st.k, 0, 1.15), ex = E.inOut(clamp(st.ex ?? 0));
   return [0, 1].map(i => {
-    const a = st.ang + i * Math.PI, px = GV.x - Math.sin(a) * 64, py = GV.y + Math.cos(a) * 64, b = a + sw;
-    return { pin: [px, py], tip: [px + Math.cos(b) * 140, py + Math.sin(b) * 140], b };
+    const a = st.ang + i * Math.PI, dx = -Math.sin(a), dy = Math.cos(a), home = [GV.x + dx * 60, GV.y + dy * 60];
+    const pin = lerpPt(home, GOV_SHOW[i], ex), b = lerp(a + sw, 0, ex);
+    return { pin, tip: [pin[0] + Math.cos(b) * 132, pin[1] + Math.sin(b) * 132], b, home };
   });
 }
-const GOV_LEVER = [GV.x + 130, GV.y - GV.R - 40], GOV_JAW = [GV.x + GV.R + 4, GV.y + 230];
+const govLeverAng = st => Math.PI + .2 - .34 * clamp(st.trip);   // up and clear, then down onto the ratchet
+function govParts(st) {                                  // where the separate parts sit (they lift away when exploded)
+  const ex = clamp(st.ex ?? 0);
+  return { lever: [GOV_LEVER[0], GOV_LEVER[1] - 110 * ex], jaw: [GOV_JAW[0] + 50 * ex, GOV_JAW[1]], spring: [[80, 190], [300, 190]] };
+}
+function govSpring(st) {                                 // the spring's two ends: between the weights, or laid out flat above the wheel
+  const fl = govFly({ ...st, ex: 0 }), P = govParts(st), ex = E.inOut(clamp(st.ex ?? 0));
+  return [lerpPt(lerpPt(fl[0].pin, fl[0].tip, .5), P.spring[0], ex), lerpPt(lerpPt(fl[1].pin, fl[1].tip, .5), P.spring[1], ex)];
+}
 function mGov(st, t) {
-  const { x: cx, y: cy, R } = GV;
+  const { x: cx, y: cy, R } = GV, ex = clamp(st.ex ?? 0), P = govParts(st);
   ropeV(cx - R - 4, cy, MH + 10, st.rope, 18);
   ropeV(cx + R + 4, cy, MH + 10, -st.rope, 18, st.clamp);
-  part(rectP(cx - 40, cy, 80, 330), '#7d8794', [cx - 40, cy, 80, 330]);                 // the stand
+  part(rectP(cx - 40, cy, 80, 330), '#7d8794', [cx - 40, cy, 80, 330]);
   part(rectP(cx - 270, cy + 320, 540, 50), '#6f7884', [cx - 270, cy + 320, 540, 50]);
   ctx.save(); ctx.translate(cx, cy);
   part(circ(0, 0, R + 16), '#8a94a2', [-R, -R, 2 * R, 2 * R], 2.6);
   ctx.strokeStyle = '#3f4652'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, R + 4, 0, TAU); ctx.stroke();   // the rope groove
   ctx.rotate(st.ang);
   part(circ(0, 0, R - 14), '#c3cad4', [-R, -R, 2 * R, 2 * R]);
-  for (let k = 0; k < 6; k++) { ctx.rotate(TAU / 6); ctx.fillStyle = 'rgba(90,98,112,.5)'; ctx.beginPath(); ctx.arc(R - 44, 0, 10, 0, TAU); ctx.fill(); }   // bolt holes, so the spin shows
+  ctx.fillStyle = '#5c6572'; ctx.strokeStyle = `rgba(${INK},.8)`; ctx.lineWidth = 1.2;   // the ratchet: saw teeth round the face
+  for (let k = 0; k < 28; k++) { const a = k * TAU / 28, b = a + TAU / 28; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (R - 16), Math.sin(a) * (R - 16)); ctx.lineTo(Math.cos(a + .03) * (R - 40), Math.sin(a + .03) * (R - 40)); ctx.lineTo(Math.cos(b) * (R - 16), Math.sin(b) * (R - 16)); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  part(circ(0, 0, R - 44), '#d3d9e1', [-R, -R, 2 * R, 2 * R], 1.6);
   ctx.restore();
   const fl = govFly(st);
-  spring(...lerpPt(fl[0].pin, fl[0].tip, .5), ...lerpPt(fl[1].pin, fl[1].tip, .5), 9, 10);
-  for (const { pin, b } of fl) {
+  // the spring between the weights (laid out above the wheel when exploded)
+  const sa = govSpring(st)[0], sb = govSpring(st)[1];
+  guide(cx, cy, (sa[0] + sb[0]) / 2, sa[1], ex);
+  spring(sa[0], sa[1], sb[0], sb[1], 9, 10);
+  for (const { pin, b, home } of fl) {
+    guide(...home, ...pin, ex);
+    part(circ(...home, 9), '#3a3f48', [home[0] - 9, home[1] - 9, 18, 18], 1.6);
     ctx.save(); ctx.translate(...pin); ctx.rotate(b);
     part(polyP([[-10, -12], [100, -14], [124, -28], [150, 0], [124, 28], [100, 14], [-10, 12]]), '#d9452b', [-10, -28, 160, 56], 2.4);
     ctx.restore();
-    part(circ(...pin, 9), '#3a3f48', [pin[0] - 9, pin[1] - 9, 18, 18], 1.6);
+    part(circ(...pin, 8), '#3a3f48', [pin[0] - 8, pin[1] - 8, 16, 16], 1.4);
   }
   part(circ(cx, cy, 26), '#3a3f48', [cx - 26, cy - 26, 52, 52]);
-  // the trip lever over the top of the wheel: knocked up on the trip
-  const [lx, ly] = GOV_LEVER;
-  ctx.save(); ctx.translate(lx, ly); ctx.rotate(Math.PI - .2 + .7 * st.trip);
-  part(polyP([[0, -9], [200, -7], [215, 0], [200, 7], [0, 9]]), '#e8b40c', [0, -9, 215, 18], 2.2);
+  // the trip lever and its pawl
+  const [lx, ly] = P.lever, la = govLeverAng(st);
+  guide(...GOV_LEVER, lx, ly, ex);
+  ctx.save(); ctx.translate(lx, ly); ctx.rotate(la);
+  part(polyP([[0, -9], [205, -7], [215, 0], [205, 7], [0, 9]]), '#e8b40c', [0, -9, 215, 18], 2.2);
+  part(polyP([[196, 4], [222, 4], [212, 34]]), '#3a3f48', [196, 4, 26, 30], 1.6);   // the pawl
   ctx.restore(); part(circ(lx, ly, 13), '#3a3f48', [lx - 13, ly - 13, 26, 26], 1.6);
-  // the link from the lever round to the jaws on the right-hand rope; the jaws close on the clamp
-  const [jx, jy] = GOV_JAW, gap = 48 - 30 * st.clamp;
-  ctx.strokeStyle = `rgba(${INK},.75)`; ctx.lineWidth = 4; ctx.setLineDash([12, 8]);
-  ctx.beginPath(); ctx.moveTo(lx + 14, ly); ctx.lineTo(jx + 110, ly); ctx.lineTo(jx + 110, jy); ctx.lineTo(jx + gap + 40, jy); ctx.stroke(); ctx.setLineDash([]);
-  for (const sd of [-1, 1]) { const x = sd < 0 ? jx - gap - 40 : jx + gap; part(rectP(x, jy - 55, 40, 110), '#3a3f48', [x, jy - 55, 40, 110], 2.2); }
-  if (st.clamp > .5) blot(ctx, jx, jy, 80, '255,140,40', .55 * st.clamp);
+  // the linkage round to the jaws on the right-hand rope; they close on the clamp
+  const [jx, jy] = P.jaw, gap = 48 - 30 * st.clamp;
+  guide(...GOV_JAW, jx, jy, ex);
+  if (ex < .5) { ctx.save(); ctx.globalAlpha *= 1 - ex * 2; ctx.strokeStyle = `rgba(${INK},.75)`; ctx.lineWidth = 4; ctx.setLineDash([12, 8]); ctx.beginPath(); ctx.moveTo(lx + 14, ly); ctx.lineTo(jx + 110, ly); ctx.lineTo(jx + 110, jy); ctx.lineTo(jx + gap + 40, jy); ctx.stroke(); ctx.restore(); }
+  for (const sd of [-1, 1]) { const x = sd < 0 ? jx - gap - 40 : jx + gap; part(rectP(x, jy - 55, 40, 110), '#3a3f48', [x, jy - 55, 40, 110], 2.2); ctx.fillStyle = 'rgba(200,206,214,.6)'; for (let k = 0; k < 5; k++) ctx.fillRect(sd < 0 ? x + 34 : x + 2, jy - 45 + k * 20, 4, 10); }
+  if (st.clamp > .5) blot(ctx, GOV_JAW[0], jy, 80, '255,140,40', .55 * st.clamp);
 }
 
-// 3 · the safety gear, in section: a wedge either side of the guide rail sits in a tapered pocket under the cabin.
-// The governor rope pulls the lift rod up; the wedges ride up the taper and pinch the rail.  st: wedge 0..1, rail (travel), heat, v
+// 3 · the safety gear, in section and opened up: a guide rail; either side of it a housing bolted under the cabin with a tapered
+// pocket; a wedge in each pocket; under them a crossbar on the lift rod that the governor rope pulls. Exploded, the housings
+// and wedges slide out sideways and the rod drops away. Working, the rod lifts the wedges up the taper and they pinch the rail.
+// st: wedge 0..1, rail (travel), heat, v, ex
 const GR = { x: 360, w: 44 };
-const gearWedgeY = st => 800 - 240 * E.inOut(clamp(st.wedge));   // the bottom of the wedges
+const gearWedgeY = st => 800 - 240 * E.inOut(clamp(st.wedge)) + 60 * clamp(st.ex ?? 0);   // the bottom of the wedges
 function mGear(st, t) {
-  const { x: rx, w: rw } = GR, wy = gearWedgeY(st), gap = 16 * (1 - clamp(st.wedge)), face = rx + rw / 2;
-  const taper = y => face + 40 + clamp((y - 400) / 420) * 50;     // the pocket's sloping wall: closer to the rail higher up
-  // the lift rod and the crossbar under both wedges (behind the rail)
-  part(rectP(rx - 236, wy + 8, 472, 22), '#7d8794', [rx - 236, wy + 8, 472, 22], 2);
-  part(rectP(rx + 220, 140, 20, wy - 112), '#8f98a4', [rx + 220, 140, 20, wy - 112], 2);
+  const { x: rx, w: rw } = GR, ex = clamp(st.ex ?? 0), wy = gearWedgeY(st), gap = 16 * (1 - clamp(st.wedge)), face = rx + rw / 2, drop = 110 * ex;
+  const taper = y => face + 40 + clamp((y - 400) / 420) * 50;
+  // the lift rod and the crossbar under both wedges (behind the rail); they drop away when exploded
+  part(rectP(rx - 236, wy + 8 + drop, 472, 22), '#7d8794', [rx - 236, wy + 8 + drop, 472, 22], 2);
+  part(rectP(rx + 220, 140 + drop, 20, wy - 112), '#8f98a4', [rx + 220, 140 + drop, 20, wy - 112], 2);
   arrow(rx + 285, wy - 60, rx + 285, wy - 200, clamp(st.wedge * 3) * (1 - clamp((st.wedge - .9) * 10)));
-  // the rail, sliding up past the gear while the cabin falls
   const rail = rectP(rx - rw / 2, -10, rw, MH + 20);
   part(rail, '#9aa3ae', [rx - rw / 2, 0, rw, MH]);
   ctx.save(); ctx.clip(rail);
   for (let y = ((st.rail % 160) + 160) % 160 - 160; y < MH; y += 160) { ctx.fillStyle = 'rgba(40,44,52,.5)'; ctx.fillRect(rx - rw / 2, y, rw, 3); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(rx - 6, y + 40, 3, 60); }
   if (st.heat > 0) { const g = ctx.createLinearGradient(0, wy - 300, 0, wy + 300); g.addColorStop(0, 'rgba(255,110,30,0)'); g.addColorStop(.5, `rgba(255,110,30,${.75 * st.heat})`); g.addColorStop(1, 'rgba(255,110,30,0)'); ctx.fillStyle = g; ctx.fillRect(rx - rw / 2, wy - 300, rw, 600); }
   ctx.restore();
-  // the cabin floor above; under it, a housing with its pocket and wedge each side (the left side is the right one mirrored)
-  part(rectP(-10, 40, MW + 20, 110), '#5c636e', [0, 40, MW, 110]);
-  for (const sd of [-1, 1]) {
+  part(rectP(-10, 40, MW + 20, 110), '#5c636e', [0, 40, MW, 110]);                        // the cabin floor
+  for (const sd of [-1, 1]) {                                                              // the left side is the right side mirrored
     ctx.save(); ctx.translate(rx, 0); ctx.scale(sd, 1); ctx.translate(-rx, 0);
+    const hx = 130 * ex, wx = 70 * ex;
+    guide(face + 120, 150, face + 120 + hx, 150, ex);
+    ctx.save(); ctx.translate(hx, 0);
     part(polyP([[face + 40, 150], [rx + 190, 150], [rx + 190, 830], [face + 90, 830], [face + 40, 400]]), '#7d8794', [face + 40, 150, 150, 680], 2.6);
-    ctx.fillStyle = 'rgba(30,32,40,.35)'; ctx.beginPath(); ctx.moveTo(face + 40, 400); ctx.lineTo(face + 90, 830); ctx.lineTo(face + 60, 830); ctx.lineTo(face + 28, 400); ctx.closePath(); ctx.fill();   // the pocket's shadowed wall
+    ctx.fillStyle = 'rgba(30,32,40,.35)'; ctx.beginPath(); ctx.moveTo(face + 40, 400); ctx.lineTo(face + 90, 830); ctx.lineTo(face + 60, 830); ctx.lineTo(face + 28, 400); ctx.closePath(); ctx.fill();
+    for (const by of [190, 250]) part(circ(rx + 160, by, 9), '#3a3f48', [rx + 151, by - 9, 18, 18], 1.2);   // bolts to the cabin
+    ctx.restore();
+    guide(face + 20, wy - 95, face + 20 + wx, wy - 95, ex);
+    ctx.save(); ctx.translate(wx, 0);
     part(polyP([[face + gap, wy - 190], [taper(wy - 190) + gap * .4, wy - 190], [taper(wy) + gap * .4, wy], [face + gap, wy]]), '#f2c230', [face, wy - 190, 70, 190], 2.4);
-    ctx.fillStyle = 'rgba(30,28,34,.55)'; for (let k = 0; k < 6; k++) ctx.fillRect(face + gap + 3, wy - 178 + k * 30, 7, 15);   // the wedge's gripping teeth
-    part(rectP(face + 10, wy, 26, 10), '#3a3f48', [face + 10, wy, 26, 10], 1.4);     // the pusher from the crossbar
+    ctx.fillStyle = 'rgba(30,28,34,.55)'; for (let k = 0; k < 6; k++) ctx.fillRect(face + gap + 3, wy - 178 + k * 30, 7, 15);   // the gripping teeth
+    part(rectP(face + 10, wy, 26, 10), '#3a3f48', [face + 10, wy, 26, 10], 1.4);
+    ctx.restore();
     ctx.restore();
   }
   arrow(640, 220, 640, 380, st.v > .05 ? 1 : 0, '#5a6fb0', 7);   // the cabin falling
-  if (st.wedge > .7 && st.v > .02) { burst(rx - rw / 2, wy - 80, t, 20, 2.2); burst(rx + rw / 2, wy - 80, t + .4, 20, 2.2); }
+  if (st.wedge > .7 && st.v > .02) { burst(rx - rw / 2, wy - 90, t, 20, 2.2); burst(rx + rw / 2, wy - 90, t + .4, 20, 2.2); }
 }
 
-// 4 · an oil buffer, cut open: the cabin lands on the plunger; the oil under the piston squeezes up through small holes, so it stops softly
+// 4 · an oil buffer, cut open: the cabin lands on a pad on a plunger; the plunger drives a piston down into oil, and the oil can
+// only escape up through small holes in the piston, so it stops softly. A spring pushes it back up after. Exploded, the plunger
+// and piston lift out of the cylinder (the holes in view) and the spring moves aside.  st: sq, flow, cab, ex
 const BF_TOP = 620, BF_W = 250;
-const bufPist = st => BF_TOP + 70 + 230 * st.sq;
+const bufPist = st => BF_TOP + 70 + 230 * st.sq - 300 * clamp(st.ex ?? 0);
 function mBuffer(st, t) {
-  const cx = 360, bot = 1200, travel = 230 * st.sq, padY = 440 + travel, pist = bufPist(st), cabB = Math.min(padY - 24, st.cab);
-  part(rectP(70, cabB - 170, 580, 170), '#5c636e', [70, cabB - 170, 580, 170]);                 // the cabin's underside
-  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(90, cabB - 40, 540, 6);
+  const cx = 360, bot = 1200, ex = clamp(st.ex ?? 0), lift = 300 * ex, travel = 230 * st.sq, padY = 440 + travel - lift, pist = bufPist(st), cabB = Math.min(440 + travel - 24, st.cab);
+  part(rectP(70, cabB - 170 - lift * .6, 580, 170), '#5c636e', [70, cabB - 170, 580, 170]);   // the cabin's underside (out of the way when exploded)
   part(rectP(cx - BF_W / 2 - 18, BF_TOP, BF_W + 36, bot - BF_TOP + 18), '#8f98a4', [cx - BF_W / 2, BF_TOP, BF_W, bot - BF_TOP]);
   const inner = rectP(cx - BF_W / 2, BF_TOP + 14, BF_W, bot - BF_TOP - 14);
   ctx.fillStyle = '#e9e3d6'; ctx.fill(inner);
   ctx.save(); ctx.clip(inner);
-  part(rectP(cx - BF_W / 2, pist + 30, BF_W, bot - pist), '#d79a2e', [cx - BF_W / 2, pist + 30, BF_W, bot - pist], 0);   // oil below the piston
-  const up = 150 * st.sq;                                                                                                  // oil pushed up above it
+  const oilTop = Math.max(BF_TOP + 14, pist + 30);
+  part(rectP(cx - BF_W / 2, oilTop, BF_W, bot - oilTop), '#d79a2e', [cx - BF_W / 2, oilTop, BF_W, bot - oilTop], 0);
+  const up = 150 * st.sq;
   if (up > 1) { ctx.fillStyle = 'rgba(226,170,64,.9)'; ctx.fillRect(cx - BF_W / 2, pist - up, BF_W, up); }
-  for (let i = 0; i < 18 * st.flow; i++) {                // jets through the holes
+  for (let i = 0; i < 18 * st.flow; i++) {                 // jets through the holes
     const k = (t * 2.6 + hash(i)) % 1, hx = cx + [-80, 0, 80][i % 3] + (hash(i + 3) - .5) * 10;
     ctx.fillStyle = `rgba(200,130,30,${.9 * (1 - k)})`; ctx.beginPath(); ctx.ellipse(hx, pist - k * 110, 5, 9, 0, 0, TAU); ctx.fill();
   }
   ctx.restore();
   ink(ctx, inner, 2, .8);
-  ctx.fillStyle = '#3a3f48';                              // the piston: three gaps in it are the holes
+  // the piston: three gaps in it are the holes
+  guide(cx, BF_TOP + 70, cx, pist, ex);
+  ctx.fillStyle = '#3a3f48';
   for (const [a, b] of [[-BF_W / 2, -92], [-68, -12], [12, 68], [92, BF_W / 2]]) ctx.fillRect(cx + a, pist, b - a, 30);
   ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 2; ctx.strokeRect(cx - BF_W / 2, pist, BF_W, 30);
+  if (ex > .3) { ctx.save(); ctx.globalAlpha = clamp((ex - .3) * 2); for (const hx of [-80, 0, 80]) { ctx.fillStyle = '#e9e3d6'; ctx.beginPath(); ctx.ellipse(cx + hx, pist + 15, 10, 6, 0, 0, TAU); ctx.fill(); ink(ctx, (() => { const p = new Path2D(); p.ellipse(cx + hx, pist + 15, 10, 6, 0, 0, TAU); return p; })(), 1.4, .8); } ctx.restore(); }
   part(rectP(cx - 22, padY, 44, pist - padY), '#b5bec9', [cx - 22, padY, 44, pist - padY], 2);   // the plunger rod
   part(rectP(cx - 80, padY - 24, 160, 26), '#2b2729', [cx - 80, padY - 24, 160, 26], 2);           // the rubber pad
-  spring(cx, padY + 6, cx, BF_TOP - 2, 7, 52, '#6f7884', 6);                                       // the return spring
+  const sx = cx - 230 * ex, y0 = lerp(440 + travel - 18, BF_TOP - 280, ex), y1 = lerp(BF_TOP - 2, BF_TOP - 60, ex);   // the return spring, moved aside when exploded
+  guide(cx - 60, BF_TOP - 60, sx + 60, (y0 + y1) / 2, ex);
+  spring(sx, y0, sx, y1, 7, 52, '#6f7884', 6);
 }
 
-// 5 · the motor brake: two shoes on arms around a drum on the motor shaft. A spring always pulls them shut;
-// an electromagnet pushes them open only while there is power. Power off → the spring wins → the drum stops.  st: ang, open, power
+// 5 · the motor brake, opened up: a drum on the motor shaft; two shoes with friction linings on arms pivoted at the bottom; a spring
+// across the arm tops always pulling them shut; an electromagnet between them that pushes them open only while it has power.
+// Exploded, the arms swing out, the spring and magnet lift away. Power off → the spring wins → the drum stops.  st: ang, open, power, ex
 const BK = { x: 360, y: 700, R: 160, pivY: 1080, top: 200, arm: 230 };
 const bkTopX = (sd, open) => BK.x + sd * (BK.arm + open * 26 * (BK.pivY - BK.top) / 700);
 function mBrake(st, t) {
-  const { x: cx, y: cy, R } = BK, open = clamp(st.open), pw = clamp(st.power);
+  const { x: cx, y: cy, R } = BK, ex = clamp(st.ex ?? 0), open = clamp(st.open), pw = clamp(st.power), out = 120 * ex, up = 150 * ex;
   ctx.save(); ctx.translate(cx, cy);                       // the drum, turning with the motor
   part(circ(0, 0, R), '#a7aeb6', [-R, -R, 2 * R, 2 * R], 3);
   ctx.rotate(st.ang);
@@ -881,27 +937,34 @@ function mBrake(st, t) {
   ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(-R + 10, -4, 40, 8);
   ctx.restore();
   part(circ(cx, cy, 44), '#3a3f48', [cx - 44, cy - 44, 88, 88]);
-  for (const sd of [-1, 1]) {                              // an arm on a pivot at the bottom, its shoe against the drum
-    const px = cx + sd * BK.arm, tilt = sd * open * 26 / 700;
+  for (const sd of [-1, 1]) {                              // an arm on a pivot at the bottom, its shoe and lining against the drum
+    const px = cx + sd * (BK.arm + out), tilt = sd * open * 26 / 700;
+    guide(cx + sd * (R + 20), cy, cx + sd * (R + 20 + out), cy, ex);
     ctx.save(); ctx.translate(px, BK.pivY); ctx.rotate(tilt);
     part(rectP(-14, BK.top - BK.pivY, 28, BK.pivY - BK.top), '#8f98a4', [-14, BK.top - BK.pivY, 28, BK.pivY - BK.top], 2.2);
-    const dx = cx - px, dy = cy - BK.pivY;                  // the drum's centre in the arm's frame
+    const dx = cx + sd * out - px, dy = cy - BK.pivY;
     part(rectP(sd < 0 ? 0 : -48, dy - 18, 48, 36), '#7d8794', [-48, dy - 18, 96, 36], 1.6);
-    const shoe = new Path2D(), a0 = sd < 0 ? Math.PI - .7 : -.7;
-    shoe.arc(dx, dy, R + 30, a0, a0 + 1.4); shoe.arc(dx, dy, R + 4, a0 + 1.4, a0, true); shoe.closePath();
+    const a0 = sd < 0 ? Math.PI - .7 : -.7;
+    const shoe = new Path2D(); shoe.arc(dx, dy, R + 32, a0, a0 + 1.4); shoe.arc(dx, dy, R + 12, a0 + 1.4, a0, true); shoe.closePath();
     part(shoe, '#d9452b', [dx - R, dy - R, 2 * R, 2 * R], 2.2);
+    const lining = new Path2D(); lining.arc(dx, dy, R + 12, a0 + .05, a0 + 1.35); lining.arc(dx, dy, R + 3, a0 + 1.35, a0 + .05, true); lining.closePath();
+    ctx.fillStyle = '#4a3a30'; ctx.fill(lining); ink(ctx, lining, 1.2, .8);                         // the friction lining
     ctx.restore();
     part(circ(px, BK.pivY, 14), '#3a3f48', [px - 14, BK.pivY - 14, 28, 28], 1.6);
   }
-  const xl = bkTopX(-1, open), xr = bkTopX(1, open);
-  // the electromagnet between the arm tops: lit while powered, its plungers pushing the arms apart
-  if (pw > 0) blot(ctx, cx, 315, 150, '90,160,255', .5 * pw);
-  part(rectP(cx - 80, 260, 160, 110), pw > .5 ? '#5a7fd0' : '#7d8794', [cx - 80, 260, 160, 110], 2.4);
-  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 3; for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.moveTo(cx - 60 + k * 24, 268); ctx.lineTo(cx - 60 + k * 24, 362); ctx.stroke(); }
-  for (const [x0, x1] of [[cx - 80, xl + 14], [cx + 80, xr - 14]]) part(rectP(Math.min(x0, x1), 305, Math.abs(x1 - x0), 18), '#b5bec9', [Math.min(x0, x1), 305, Math.abs(x1 - x0), 18], 1.6);
-  ctx.strokeStyle = pw > .5 ? '#2e6fd0' : 'rgba(30,28,34,.5)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx, 260); ctx.lineTo(cx, 120); ctx.lineTo(cx + 150, 120); ctx.stroke();   // the power lead
-  if (pw > .5) { ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.moveTo(cx + 170, 92); ctx.lineTo(cx + 150, 126); ctx.lineTo(cx + 166, 126); ctx.lineTo(cx + 152, 156); ctx.lineTo(cx + 186, 116); ctx.lineTo(cx + 170, 116); ctx.closePath(); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 2; ctx.stroke(); }
-  spring(xl + 14, 225, xr - 14, 225, 12, 16, '#5a6270', 6);   // the spring across the top, always pulling the arms in
+  const xl = bkTopX(-1, open) - out, xr = bkTopX(1, open) + out;
+  // the electromagnet: lit while powered, its plungers pushing the arms apart (lifted clear when exploded)
+  const my = 260 - up * .5;
+  guide(cx, 315, cx, my + 55, ex);
+  if (pw > 0) blot(ctx, cx, my + 55, 150, '90,160,255', .5 * pw);
+  part(rectP(cx - 80, my, 160, 110), pw > .5 ? '#5a7fd0' : '#7d8794', [cx - 80, my, 160, 110], 2.4);
+  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 3; for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.moveTo(cx - 60 + k * 24, my + 8); ctx.lineTo(cx - 60 + k * 24, my + 102); ctx.stroke(); }
+  if (ex < .5) for (const [x0, x1] of [[cx - 80, xl + 14], [cx + 80, xr - 14]]) part(rectP(Math.min(x0, x1), my + 45, Math.abs(x1 - x0), 18), '#b5bec9', [Math.min(x0, x1), my + 45, Math.abs(x1 - x0), 18], 1.6);
+  ctx.strokeStyle = pw > .5 ? '#2e6fd0' : 'rgba(30,28,34,.5)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx, my); ctx.lineTo(cx, 120 - up * .3); ctx.lineTo(cx + 150, 120 - up * .3); ctx.stroke();   // the power lead
+  if (pw > .5) { const ly = 92 - up * .3; ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.moveTo(cx + 170, ly); ctx.lineTo(cx + 150, ly + 34); ctx.lineTo(cx + 166, ly + 34); ctx.lineTo(cx + 152, ly + 64); ctx.lineTo(cx + 186, ly + 24); ctx.lineTo(cx + 170, ly + 24); ctx.closePath(); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 2; ctx.stroke(); }
+  const sy = 225 - up;                                     // the spring across the top, always pulling the arms in
+  guide(xl + 14, 225, xl + 14, sy, ex); guide(xr - 14, 225, xr - 14, sy, ex);
+  spring(xl + 14, sy, xr - 14, sy, 12, 16, '#5a6270', 6);
 }
 
 // 6 · the door interlock: a contact in the landing door's lock. Door shut → contact closed → the controller lets the lift move.
@@ -955,7 +1018,7 @@ function icon(kind, x, y, size) {
 function card(t, lines, y = 330, tone = 'light') {
   if (t <= 0) return;
   const k = E.out(t / .35), s = SC;
-  ctx.save(); ctx.globalAlpha = k;
+  ctx.save(); ctx.globalAlpha = k; ctx.textAlign = 'left';
   let w = 0, h = 0; const dims = lines.map(L => {
     ctx.font = `${L.weight || 600} ${L.size * s}px ${SANS}`;
     const tw = L.runs.reduce((a, [tx]) => a + ctx.measureText(tx).width, 0) + (L.icon ? (L.size * 1.15 + 18) * s : 0);
@@ -1013,7 +1076,7 @@ function chipsAt(t, times, cam, broken = -1, brokenAt = Infinity) {
 function label(t, text, wx, wy, dx, dy, cam, tone) {
   if (t <= 0) return;
   const k = E.out(t / .35), s = SC, [px, py] = toScreen(wx, wy, cam);
-  ctx.save(); ctx.globalAlpha = k; ctx.font = `500 ${27 * s}px ${SANS}`;
+  ctx.save(); ctx.globalAlpha = k; ctx.font = `500 ${27 * s}px ${SANS}`; ctx.textAlign = 'left';
   const tw = ctx.measureText(text).width, w = tw + 30 * s, h = 46 * s, lx = px + dx * s * k, ly = py + dy * s * k;
   ctx.strokeStyle = tone === 'red' ? '#d8321f' : `rgba(${INK},.9)`; ctx.lineWidth = 2 * s; ctx.setLineDash([5 * s, 4 * s]);
   ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(lx, ly); ctx.stroke(); ctx.setLineDash([]);
@@ -1110,7 +1173,7 @@ function subtitle(s) {
   const band = ctx.createLinearGradient(0, y - 120 * sc, 0, y + 180 * sc);
   band.addColorStop(0, 'rgba(10,10,12,0)'); band.addColorStop(.45, 'rgba(10,10,12,.34)'); band.addColorStop(.6, 'rgba(10,10,12,.34)'); band.addColorStop(1, 'rgba(10,10,12,0)');
   ctx.fillStyle = band; ctx.fillRect(0, y - 120 * sc, cw, 300 * sc);
-  ctx.font = `500 ${size}px ${SANS}`; ctx.textBaseline = 'top';
+  ctx.font = `500 ${size}px ${SANS}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
   const gap = size * .28, ws = c.words.map(w => ctx.measureText(w.w).width), tot = ws.reduce((a, b) => a + b, 0) + gap * (c.words.length - 1);
   let x = (cw - tot) / 2; ctx.globalAlpha = k; ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 12 * sc;
   c.words.forEach((w, i) => { ctx.fillStyle = s >= w.at ? (w.key ? ORANGE : '#fff') : 'rgba(255,255,255,.42)'; ctx.fillText(w.w, x, y + (1 - k) * 14 * sc); x += ws[i] + gap; });
@@ -1240,43 +1303,36 @@ const Y_STOP = runY(STOP + 1);
 const fearRun = s => clamp(.6 * smooth(OVER - .3, OVER + .3, s) + .4 * smooth(wd(9, 'jerk'), wd(9, 'jerk') + .2, s) - smooth(STOP + .2, STOP + 1.2, s));
 
 // ---------- the shots, in order ----------
-// "Lift lo meeru unnappudu,": the frozen fall, close on the riders
-shot(0, 'none', (u, len, s) => ({ cam: keys(s, [[0, 3.4, 357, YF - 168], [cutAt(0, 'cable'), 3.75, 360, YF - 166]]), S: frozenS(), fx: { desat: 1 } }));
-// "cable": smash to the snapped rope ends on the cabin roof
-shot(cutAt(0, 'cable'), 'smash', (u, len, s) => ({
-  cam: keys(u, [[0, 5.4, CX, YF - CABH - 40], [len, 6.2, CX + 2, YF - CABH - 36]]), S: frozenS(), fx: { desat: 1 },
-  ov: cam => label(s - wd(0, 'tegipothe'), 'Cable snapped', CX, YF - CABH - 38, 80, -120, cam, 'red'),
-}), { sfx: null });   // its sound is the ringing twang in the foley track
-// "emavuthundhi?": their faces, frozen mid-scream; hold through the pause
-shot(cutAt(0, 'emavuthundhi'), 'hard', (u, len) => ({ cam: keys(u, [[0, 4.8, 357, YF - 174], [len, 5.4, 357, YF - 176]]), S: frozenS(), fx: { desat: 1 } }), { sfx: ['suspense', .3] });
-// "Chaala mandi anukuntaru,": the whole shaft, still frozen
-shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len, 1.1, 360, 1290]]), S: frozenS(), fx: { desat: 1 } }));
-// "lift kindhaki paduthundhi ani.": what most people picture: it slips on "kindhaki", rushes at the buffers… and freezes on "ani", stamped MYTH
+// The opening: the voice starts at once, over the fall itself. Story time s is mapped onto the cold open's own clock τ, so the
+// ropes strain under "Lift lo meeru unnappudu, cable…", snap on "tegipothe", we're inside with the riders on "emavuthundhi?",
+// see the whole shaft through the pause, rush at the buffers on "lift kindhaki paduthundhi", and freeze, stamped MYTH, on "ani"
+const SNAP_S = wd(0, 'tegipothe') - .06, FREEZE_S = wd(1, 'ani') - .02;
+const OPEN_KEYS = [[-OPEN, 0], [SNAP_S, SNAP], [cutAt(0, 'emavuthundhi'), 1.25], [wd(0, 'emavuthundhi') + .45, 1.7], [L(1) - .9, 2.15], [cutAt(1, 'lift'), 3.45], [FREEZE_S, FREEZE]];
+function tauAt(s) {
+  for (let i = 1; i < OPEN_KEYS.length; i++) { const [s0, t0] = OPEN_KEYS[i - 1], [s1, t1] = OPEN_KEYS[i]; if (s <= s1) return lerp(t0, t1, clamp((s - s0) / (s1 - s0))); }
+  return FREEZE + (s - FREEZE_S);
+}
 {
-  const t0 = cutAt(1, 'lift'), kd = wd(1, 'kindhaki'), pd = wd(1, 'paduthundhi'), an = wd(1, 'ani');
-  shot(t0, 'smash', (u, len, s) => {
-    const sf = Math.min(s, an), k = ramp(sf, kd, an, 0, 1, x => x * x), S = frozenS(), live = s < an;
-    S.y = YF + 14 * k; S.squash = .3 * k; S.tf = OPEN + sf; S.people = duo('idle', 1, 16 - 5 * k);
-    return {
-      cam: keys(sf, [[t0, 1.75, 360, 1505], [pd, 1.95, 360, 1520], [an, 2.9, 360, 1560]]), S,
-      fx: { desat: live ? 1 - ramp(s, kd, kd + .25) : .85, red: live ? .8 * ramp(s, kd, kd + .25) : .45, speed: live && s > kd ? .5 : 0 },
-    };
-  }, { sfx: ['whoosh3', .3] });
-  cue(kd, 'boommetal', .35); shake(kd, 5, .7); cue(pd, 'whoosh1', .35); punch(an, .08);
-  STAMPS.push([an, 'myth']); cue(an + .02, 'hit', .5);
+  const cb = wd(0, 'cable'), an = wd(1, 'ani');
+  shot(-OPEN, 'none', (u, len, s) => {
+    const o = coldOpen(tauAt(s)); o.S.ct = tauAt(s);
+    return { ...o, ov: cam => { if (s < SNAP_S) label(s - cb, 'Steel cables', CX + 3, 330, 130, -70, cam); } };
+  });
+  punch(cb, .07);
+  STAMPS.push([an, 'myth']); cue(an + .02, 'hit', .5); punch(an, .08);
 }
 // "Kaani nijaniki,": on "Kaani" the fall rewinds back up the shaft and the colour comes back
 {
   const r0 = wd(2, 'Kaani') - .05, r1 = wd(2, 'nijaniki') + .45, t1 = cutAt(2, 'naalugu');
   shot(wd(2, 'Kaani') - .12, 'none', (u, len, s) => {
     const back = ramp(s, r0, r1, 0, 1, E.inOut), S = frozenS();
-    S.y = lerp(YF + 14, MIDY, back); S.cwTop = lerp(1510, cwNormal(MIDY), back); S.tau = (1 - back) * 3.2; S.cut = back < .97; S.squash = .3 * (1 - back);
-    S.people = duo('idle', 1 - smooth(.55, .95, back), 11 * (1 - back)); S.alarm = back < .9; S.light = 1; S.tf = OPEN + s;
-    const cam = back < 1 ? { s: Math.exp(lerp(Math.log(2.9), 0, E.out(back))), x: 360, y: lerp(1560, S.y - 220, back) }
+    S.y = lerp(YF, MIDY, back); S.cwTop = lerp(1510, cwNormal(MIDY), back); S.tau = (1 - back) * 3.2; S.cut = back < .97;
+    S.people = duo('idle', 1 - smooth(.55, .95, back), 16 * (1 - back)); S.alarm = back < .9; S.light = 1; S.tf = OPEN + s;
+    const cam = back < 1 ? { s: Math.exp(lerp(Math.log(1.7), 0, E.out(back))), x: 360, y: lerp(1505, S.y - 220, back) }
       : { s: lerp(1, 1.1, ramp(s, r1, t1, 0, 1, x => x)), x: 360, y: MIDY - 220 };
-    return { cam, S, fx: { desat: .85 * (1 - ramp(s, r1 - .3, r1 + .1, 0, 1, x => x)), red: .45 * (1 - back), scan: back > 0 && back < .97 ? .22 : 0 } };
+    return { cam, S, fx: { desat: .88 * (1 - ramp(s, r1 - .3, r1 + .1, 0, 1, x => x)), scan: back > 0 && back < .97 ? .22 : 0 } };
   }, { sfx: null });
-  cue(r0, 'rewind', .45, { align: 'start' });
+  cue(r0, 'rewind', .45, { align: 'start', len: r1 - r0 + .05, fadeOut: .15 });   // the tape sound lasts exactly as long as the rewind
 }
 // "naalugu safety layers untayi.": the whole lift; the four layers count in on the four words
 {
@@ -1306,22 +1362,29 @@ shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len
   }, { sfx: ['click', .5] });
   cue(e - LEAD, 'click', .5); punch(e - LEAD, .08);
 }
-// close-up on "steel ropes untayi": what one rope is made of
+// close-up from "steel ropes untayi" through "anni kalisi": inside one rope. It comes apart; the camera goes to a steel wire, then a
+// strand, then the core as each is named; on "anni kalisi" (all together) it closes back up
 {
-  const t0 = cutAt(4, 'steel');
+  const t0 = cutAt(4, 'steel'), an = wd(4, 'anni'), ka = wd(4, 'kalisi'), a = t0 + .75, b = t0 + 1.15, c = t0 + 1.5;
   shot(t0, 'zoom', (u, len, s) => {
-    const P = ropePts(OPEN + s);
+    const ex = ramp(s, t0 + .3, t0 + .75, 0, 1, E.inOut) * (1 - ramp(s, an - .05, ka + .3, 0, 1, E.inOut)), G = ropeGeo(OPEN + s, ex);
+    const S0 = G.strands[0], S2 = G.strands[2], W = G.wires(S0)[1];
     return {
-      macro: { kind: 'rope', tint: COOL, st: { open: ramp(u, .05, .45) } }, cam: keys(u, [[0, 1.0, 360, 640], [len, 1.15, 360, 560]]),
-      ov: cam => { label(u - .35, 'Steel wires', ...P.wire, 150, -230, cam); label(u - .65, 'Strand', ...P.strand, -170, -240, cam); label(u - .9, 'Core', ...P.core, 170, 250, cam); },
+      macro: { kind: 'rope', tint: COOL, st: { open: ramp(u, .05, .4), ex } },
+      cam: keys(s, [[t0, 1.0, 360, 640], [a - .25, 1.0, 360, 620], [a, 2.3, W[0], W[1]], [b - .1, 2.3, W[0], W[1]], [b + .15, 1.8, S2.x, S2.y], [c - .1, 1.8, S2.x, S2.y], [c + .15, 2.0, 360, RP_Y], [an - .1, 2.0, 360, RP_Y], [ka + .3, 1.0, 360, 620]]),
+      ov: cam => {
+        label(s - a, 'Steel wire', ...W, 120, -130, cam);
+        label(s - b, 'Strand: wires twisted together', S2.x, S2.y, -60, 190, cam);
+        label(s - c, 'Core', 360, RP_Y, 130, -150, cam);
+      },
     };
   });
 }
-// "anni kalisi lift baruvu kanna chaala retlu ekkuva mostayi.": all of them together; the strength bar grows on "chaala retlu"
+// "lift baruvu kanna chaala retlu ekkuva mostayi.": all eight together; the strength bar grows on "chaala retlu"
 {
-  const t0 = cutAt(4, 'anni'), bw = wd(4, 'baruvu'), ch = wd(4, 'chaala');
+  const t0 = cutAt(4, 'lift'), bw = wd(4, 'baruvu'), ch = wd(4, 'chaala');
   shot(t0, 'hard', (u, len, s) => ({
-    cam: keys(s, [[t0, 2.2, 360, 820], [wd(4, 'lift'), 1.45, 360, 870], [cutAt(5, 'Rendodhi'), 1.55, 360, 860]]),
+    cam: keys(s, [[t0, 1.45, 360, 870], [cutAt(5, 'Rendodhi'), 1.55, 360, 860]]),
     S: base(s, { ropes: 8, glow: ramp(s, ch, ch + .35) }),
     ov: () => { card(s - bw, [{ size: 44, runs: [['3–8 '], ['steel ropes', ORANGE]] }, { size: 28, weight: 500, op: .7, runs: [["together: many times the lift's weight"]] }], 330); strength(s - bw - .25, ramp(s, ch, ch + .6)); },
   }));
@@ -1340,18 +1403,32 @@ shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len
   }, { stamp: [2, 'Governor'] });
   cue(pa, 'whoosh1', .35); punch(gv, .06); cue(gv, 'click', .4);
 }
-// close-up, "Idhi lift speed ni eppudu choosthune untundhi.": inside the governor; a speed dial comes up on "speed",
-// the flyweights are named on "eppudu", the spring that holds them in on "choosthune"
+// close-up, "Idhi lift speed ni eppudu choosthune untundhi.": the governor opened up. Its parts come apart and the camera goes to each
+// as it is named (the wheel, the flyweights on "speed", the spring on "eppudu", the trip lever and ratchet on "choosthune", the rope
+// jaws); on "untundhi" it closes up and spins, watching the speed
 {
-  const t0 = cutAt(6, 'Idhi'), sp = wd(6, 'speed'), ep = wd(6, 'eppudu'), ch = wd(6, 'choosthune');
+  const t0 = cutAt(6, 'Idhi'), sp = wd(6, 'speed'), ep = wd(6, 'eppudu'), ch = wd(6, 'choosthune'), un = wd(6, 'untundhi');
+  const ang = s => 2.4 * (Math.min(s, t0 + .15) + Math.max(0, s - (un + .35)));   // it holds still while it is apart
   shot(t0, 'zoom', (u, len, s) => {
-    const st = { ang: s * 2.4, k: .3 + .04 * Math.sin(s * 3), trip: 0, clamp: 0, rope: s * 2.4 * GV.R }, fl = govFly(st);
+    const ex = ramp(s, t0 + .1, t0 + .55, 0, 1, E.inOut) * (1 - ramp(s, un - .1, un + .35, 0, 1, E.inOut));
+    const st = { ang: ang(s), k: .3, trip: 0, clamp: 0, ex }; st.rope = st.ang * GV.R;
+    const fl = govFly(st), P = govParts(st), sp2 = govSpring(st), sm = lerpPt(sp2[0], sp2[1], .5), spY = sm[1];
+    const wt = lerpPt(fl[0].pin, fl[0].tip, .6), lv = [P.lever[0] - 150, P.lever[1] + 10], ratch = [GV.x - 60, GV.y - GV.R + 28], jaw = P.jaw;
     return {
-      macro: { kind: 'gov', tint: COOL, st }, cam: keys(u, [[0, 1.0, 360, 640], [len, 1.1, 360, 680]]),
-      ov: cam => { gauge(s - sp, 1.0, -1); label(s - ep, 'Flyweights', ...fl[0].tip, 120, 70, cam); label(s - ch, 'Spring holds them in', ...lerpPt(lerpPt(fl[0].pin, fl[0].tip, .5), lerpPt(fl[1].pin, fl[1].tip, .5), .5), -60, 230, cam); },
+      macro: { kind: 'gov', tint: COOL, st },
+      cam: keys(s, [[t0, 1.0, 360, 640], [sp - .15, 1.0, 360, 620], [sp + .1, 1.6, ...wt], [ep - .1, 1.6, ...wt], [ep + .15, 1.7, sm[0], spY + 40], [ch - .15, 1.7, sm[0], spY + 40], [ch + .1, 1.6, lv[0] + 40, lv[1] + 60], [ch + .45, 1.6, lv[0] + 40, lv[1] + 60], [ch + .7, 1.5, 480, jaw[1] - 40], [un - .1, 1.5, 480, jaw[1] - 40], [un + .35, 1.0, 360, 640]]),
+      ov: cam => {
+        if (ex < .5) return;                             // part names only while it is apart
+        label(s - t0 - .45, 'Wheel: its rope runs with the lift', GV.x - GV.R + 20, GV.y + 80, 40, 200, cam);
+        label(s - sp, 'Flyweight', ...wt, 60, 120, cam);
+        label(s - ep, 'Spring holds them in', sm[0], spY, -60, -90, cam);
+        label(s - ch, 'Trip lever + pawl', ...lv, -40, -110, cam);
+        label(s - ch - .15, 'Ratchet teeth', ...ratch, -150, 70, cam);
+        label(s - ch - .5, 'Rope jaws', ...jaw, -60, 140, cam);
+      },
     };
   });
-  cue(sp, 'click', .45);
+  cue(sp, 'click', .3); cue(ep, 'click', .25); cue(ch, 'click', .25); cue(un, 'latch', .25);
 }
 // "Lift speed limit kanna ekkuva aithe…": the cabin speeds up; the red limit appears on "limit", the needle crosses it on "ekkuva"; hold on the faces
 {
@@ -1402,22 +1479,25 @@ shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len
   });
   cue(jk, 'slam', .4); shake(jk, 9, .5); punch(jk, .06); cue(jk + .2, 'whoosh2', .4);
 }
-// close-up from "safety brakes pani chesthayi" through "Ivi steel rails ni gattiga pattukuni": the safety gear in section.
-// The rail slides up past it as the cabin falls; on "pani" the lift rod pulls the wedges up the taper; on "gattiga pattukuni" they bite
+// close-up from "cabin kinda unna safety brakes pani chesthayi" through "Ivi steel rails ni gattiga pattukuni": the safety gear,
+// opened up under the cabin: the housings and wedges slide out and the rod drops away while each is named, then it closes up on
+// "safety brakes". The rail slides up past it as the cabin falls; on "pani" the rod pulls the wedges up the taper; on
+// "gattiga pattukuni" they bite
 {
-  const t0 = cutAt(9, 'safety'), br = wd(9, 'brakes'), ra = wd(10, 'rails'), gt = wd(10, 'pattukuni'), t1 = cutAt(10, 'lift');
+  const t0 = cutAt(9, 'cabin'), ki = wd(9, 'kinda'), un = wd(9, 'unna'), sf = wd(9, 'safety'), br = wd(9, 'brakes'), ra = wd(10, 'rails'), gt = wd(10, 'pattukuni'), t1 = cutAt(10, 'lift');
   shot(t0, 'zoom', (u, len, s) => {
+    const ex = ramp(s, t0 + .1, t0 + .45, 0, 1, E.inOut) * (1 - ramp(s, sf - .05, sf + .3, 0, 1, E.inOut));
     const v = runV(s) / 85, wedge = ramp(s, BRAKE - .04, BRAKE + .35), bite = smooth(gt - .1, gt + .2, s);
-    const st = { wedge, rail: -(runY(s) - runY(t0)) * 2.2, heat: wedge * (.35 + .65 * bite), v };
-    const wy = gearWedgeY(st), side = GR.x + GR.w / 2;
+    const st = { wedge, rail: -(runY(s) - runY(t0)) * 2.2, heat: wedge * (.35 + .65 * bite), v, ex };
+    const wy = gearWedgeY(st), side = GR.x + GR.w / 2, wedgeX = side + 30 + 70 * ex, houseX = GR.x + 150 + 130 * ex, rodY = 420 + 110 * ex;
     return {
       macro: { kind: 'gear', tint: COOL, st },
-      cam: keys(s, [[t0, 1.0, 360, 640], [BRAKE, 1.05, 360, 640], [gt - .1, 1.1, 360, 620], [gt + .25, 1.7, 410, 600], [t1, 1.8, 410, 600]]),
+      cam: keys(s, [[t0, 1.0, 360, 640], [ki - .1, 1.0, 360, 640], [ki + .15, 1.5, wedgeX, wy - 95], [un - .05, 1.5, wedgeX, wy - 95], [un + .2, 1.4, GR.x + 200, rodY], [sf - .05, 1.4, GR.x + 200, rodY], [sf + .3, 1.0, 360, 640], [BRAKE, 1.05, 360, 640], [gt - .1, 1.1, 360, 620], [gt + .25, 1.7, 410, 600], [t1, 1.8, 410, 600]]),
       ov: cam => {
-        if (s < BRAKE) label(s - t0 - .25, 'Cabin falling', 640, 380, -40, 130, cam);
-        label(s - br, 'Wedges', side + 30, wy - 75, 160, 40, cam);
-        if (s < gt - .1) label(s - BRAKE - .1, 'Governor rope pulls the rod up', GR.x + 230, 440, -60, -90, cam);
-        label(s - ra, 'Steel rail', GR.x, 1000, -90, -60, cam);
+        label(s - t0 - .3, 'Guide rail', GR.x, 980, -90, -60, cam);
+        if (ex > .5) { label(s - t0 - .5, 'Housing, bolted under the cabin', houseX, 300, -20, -110, cam); label(s - ki, 'Wedge', wedgeX, wy - 95, 130, 50, cam); }
+        if (ex > .5 || (s > BRAKE - .15 && s < gt - .1)) label(s - un, 'Lift rod: the governor rope pulls it up', GR.x + 230, rodY, -60, -90, cam);
+        if (s > sf + .3 && s < BRAKE) label(s - sf - .3, 'Cabin falling', 640, 380, -40, 130, cam);
         label(s - gt, 'Wedges pinch the rail', side + 4, wy - 120, 150, -90, cam, 'red');
       },
     };
@@ -1474,18 +1554,26 @@ shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len
     };
   });
 }
-// close-up from "ivi smooth ga aaputhayi": an oil buffer cut open; the cabin lands on "smooth", oil squeezes through the holes, it settles on "aaputhayi"
+// close-up from "kindhaki vellina, ivi smooth ga aaputhayi": an oil buffer opened up. The plunger and piston lift out and the spring
+// moves aside while each is named; on "ivi" it closes up; the cabin lands on "smooth", oil squeezes through the holes, it settles on "aaputhayi"
 {
-  const t0 = cutAt(13, 'ivi'), sm = wd(13, 'smooth'), aa = wd(13, 'aaputhayi');
+  const t0 = cutAt(13, 'kindhaki'), ve = wd(13, 'vellina'), iv = wd(13, 'ivi'), sm = wd(13, 'smooth'), aa = wd(13, 'aaputhayi');
+  const a = t0 + .5, b = ve, c = ve + .35, d = ve + .65;
   shot(t0, 'zoom', (u, len, s) => {
+    const ex = ramp(s, t0 + .1, t0 + .45, 0, 1, E.inOut) * (1 - ramp(s, iv - .1, iv + .25, 0, 1, E.inOut));
     const sq = ramp(s, sm, aa + .5, 0, 1, E.out), flow = s > sm && s < aa + .7 ? 1 - ramp(s, aa + .2, aa + .7) : 0;
-    const st = { sq, flow, cab: lerp(150, 416, ramp(s, t0, sm, 0, 1, E.inOut)) }, pist = bufPist(st);
+    const st = { sq, flow, cab: lerp(150, 416, ramp(s, iv + .1, sm, 0, 1, E.inOut)), ex }, pist = bufPist(st), padY = 440 + 230 * sq - 300 * ex;
     return {
-      macro: { kind: 'buffer', tint: WARM, st }, cam: keys(s, [[t0, 1.0, 360, 640], [sm, 1.0, 360, 640], [aa + .7, 1.2, 360, 720]]),
+      macro: { kind: 'buffer', tint: WARM, st },
+      cam: keys(s, [[t0, 1.0, 360, 640], [a - .1, 1.0, 360, 620], [a + .15, 1.5, 360, padY + 40], [b - .05, 1.5, 360, padY + 40], [b + .15, 1.6, 360, pist + 15], [c - .05, 1.6, 360, pist + 15], [c + .15, 1.4, 360, 900], [d + .25, 1.4, 250, 520], [iv + .25, 1.0, 360, 640], [aa + .7, 1.2, 360, 720]]),
       ov: cam => {
-        label(s - sm + .1, 'Plunger', 360 + 22, 520 + 230 * sq, 150, -40, cam);
-        label(s - sm - .3, 'Oil', 300, Math.min(880, pist + 120), -150, 20, cam);
-        label(s - aa, 'Oil squeezes through small holes', 360 + 80, pist, -20, -190, cam);
+        if (ex > .5) {
+          label(s - a, 'Plunger + rubber pad', 360 + 22, padY + 20, 150, -60, cam);
+          label(s - b, 'Piston with small holes', 360 + 80, pist + 15, -20, -130, cam);
+          label(s - c, 'Oil', 300, 940, -150, -20, cam);
+          label(s - d, 'Return spring', 360 - 230 * ex, BF_TOP - 170, 140, -40, cam);
+        }
+        label(s - aa, 'Oil squeezes through the holes', 360 + 80, pist, -20, -190, cam);
       },
     };
   });
@@ -1501,19 +1589,25 @@ shot(L(1) - LEAD, 'hard', (u, len) => ({ cam: keys(u, [[0, 1.0, 360, 1240], [len
   }), { stamp: [4, 'Motor brake'] });
   punch(mo, .04);
 }
-// close-up from "brake" through "Current lekapothe, lift ekkadi kakkada aagipothundhi.": the motor brake. Powered, the magnet holds the
-// shoes open; on "lekapothe" the power goes, the spring snaps them shut, and the drum stops dead on "aagipothundhi"
+// close-up from "dhaggara unna brake" through "Current lekapothe, lift ekkadi kakkada aagipothundhi.": the motor brake, opened up: the
+// arms and shoes swing out, the spring and magnet lift away while each is named, then it closes up on "Current". Powered, the magnet
+// holds the shoes open; on "lekapothe" the power goes, the spring snaps them shut, and the drum stops dead on "aagipothundhi"
 {
-  const t0 = cutAt(14, 'brake'), le = wd(15, 'lekapothe'), ag = wd(15, 'aagipothundhi'), sh = le + .3, D = ag - sh;
+  const t0 = cutAt(14, 'dhaggara'), un = wd(14, 'unna'), br = wd(14, 'brake'), cu = wd(15, 'Current'), le = wd(15, 'lekapothe'), ag = wd(15, 'aagipothundhi'), sh = le + .3, D = ag - sh;
   const ang = s => { const x = clamp(s - sh, 0, D); return 3 * Math.min(s, sh) + 3 * x - 1.5 * x * x / D; };   // full speed, braking, dead still
   shot(t0, 'zoom', (u, len, s) => {
-    const st = { ang: ang(s), open: 1 - ramp(s, le + .05, sh, 0, 1, E.inOut), power: s < le ? 1 : 0 };
+    const ex = ramp(s, t0 + .1, t0 + .45, 0, 1, E.inOut) * (1 - ramp(s, cu - .15, cu + .2, 0, 1, E.inOut));
+    const st = { ang: ang(s), open: 1 - ramp(s, le + .05, sh, 0, 1, E.inOut), power: s < le ? 1 : 0, ex };
+    const shoe = [BK.x - BK.R - 22 - 120 * ex, BK.y], spY = 225 - 150 * ex, magY = 315 - 75 * ex;
     return {
-      macro: { kind: 'brake', tint: WARM, st }, cam: keys(s, [[t0, 1.0, 360, 640], [le, 1.05, 360, 640], [ag + .3, 1.15, 360, 660], [cutAt(16, 'Mari'), 1.2, 360, 660]]),
+      macro: { kind: 'brake', tint: WARM, st },
+      cam: keys(s, [[t0, 1.0, 360, 640], [un - .1, 1.0, 360, 640], [un + .15, 1.5, shoe[0] + 60, shoe[1]], [br - .05, 1.5, shoe[0] + 60, shoe[1]], [br + .15, 1.5, 360, spY + 60], [br + .5, 1.5, 360, spY + 60], [cu + .2, 1.0, 360, 640], [le, 1.05, 360, 640], [ag + .3, 1.15, 360, 660], [cutAt(16, 'Mari'), 1.2, 360, 660]]),
       fx: { dim: s >= le ? .22 : 0 },
       ov: cam => {
-        label(s - t0 - .2, 'Brake drum on the motor shaft', BK.x + 60, BK.y + 100, -40, 200, cam);
-        if (s < le) label(s - t0 - .8, 'Magnet holds the shoes open', BK.x, 315, 140, -150, cam);
+        label(s - t0 - .3, 'Brake drum on the motor shaft', BK.x + 60, BK.y + 100, -40, 200, cam);
+        if (ex > .5) label(s - un, 'Shoes with friction linings', ...shoe, 40, 170, cam);
+        if (s < le) label(s - br, 'Spring: always pulls them shut', BK.x - 150, spY, 40, 90, cam);
+        if (s < le) label(s - br - .35, 'Electromagnet: holds them open', BK.x, magY, -60, 110, cam);
         label(s - le - .15, 'No power: spring snaps them shut', BK.x, 225, -40, -110, cam, 'red');
         label(s - ag, 'Stopped', BK.x - BK.R - 10, BK.y, -70, 160, cam);
       },
@@ -1759,16 +1853,12 @@ function glitch(k, t) {
 function frame(t) {
   BF = Math.floor(t * 8); SC = cv.width / 1080;
   const s = t - OPEN;
-  let shot, u = 0, len = 1, si = -1;
-  if (t < OPEN) shot = coldOpen(t);
-  else {
-    for (let k = 0; k < SHOTS.length; k++) if (s >= SHOTS[k].at) si = k;
-    const from = SHOTS[si].at, to = si + 1 < SHOTS.length ? SHOTS[si + 1].at : DUR - OPEN;
-    u = s - from; len = to - from; shot = SHOTS[si].f(u, len, s);
-  }
+  let si = 0;
+  for (let k = 0; k < SHOTS.length; k++) if (s >= SHOTS[k].at) si = k;
+  const from = SHOTS[si].at, to = si + 1 < SHOTS.length ? SHOTS[si + 1].at : DUR - OPEN, u = s - from, len = to - from, shot = SHOTS[si].f(u, len, s);
   const S = shot.S || {}, M = shot.macro, fx = shot.fx || {}, cur = SHOTS[si], nxt = SHOTS[si + 1], c = { ...shot.cam };
   let blur = fx.blur || null, zb = 0;
-  if (t >= OPEN) {
+  {
     // the edit on top of the shot's own camera: punch-ins, shakes, and the whip pans in and out of a cut
     c.s *= 1 + punchAt(s);
     const [sx, sy] = shakeAt(s); c.x += sx / c.s; c.y += sy / c.s;
@@ -1780,6 +1870,7 @@ function frame(t) {
   }
   const cam = M ? fillCamM(c) : fillCam(c);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';   // every frame starts from a clean text state, so nothing drawn earlier can shift it
   ctx.drawImage(paperTex, 0, 0, cv.width, cv.height);
   worldXf(cam);
   if (M) { ctx.drawImage(macroBg(M.tint), 0, 0, MW, MH); MACROS[M.kind](M.st, t); }
@@ -1798,7 +1889,7 @@ function frame(t) {
   if (fx.dim) { ctx.fillStyle = `rgba(16,18,32,${fx.dim})`; ctx.fillRect(0, 0, cv.width, cv.height); }
   if (fx.desat) { ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(128,128,128,${.88 * fx.desat})`; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); }
   worldXf(cam);
-  if (S.fall) fallSparks(t);
+  if (S.fall) fallSparks(S.ct ?? t);
   for (const [x, y, bt] of (S.bursts || [])) burst(x, y, bt);
   if (S.sensor && S.bypassed) burst(SH.l - 7, FL[2] - 200, t, 16, .6);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1814,7 +1905,7 @@ function frame(t) {
   if (blur && blur.amt > 1) motionBlur(blur);
   if (zb > .02) zoomBlur(zb);
   if (fx.glitch > 0) glitch(fx.glitch, t);
-  if (t >= OPEN) {
+  {
     // the cut itself: a white flash for a smash, a dip through dark for a change of tone
     let white = flashAt(s), dark = 0;
     if (cur.cut === 'smash') white = Math.max(white, .5 * (1 - clamp(u / .1)));
@@ -1824,7 +1915,7 @@ function frame(t) {
     if (white > 0) { ctx.fillStyle = `rgba(255,252,244,${white})`; ctx.fillRect(0, 0, cv.width, cv.height); }
   }
   if (shot.ov) shot.ov(cam);
-  if (t >= OPEN) {
+  {
     drawStamps(s);
     subtitle(s);
     const end = ramp(s, VO_END + .8, VO_END + 2, 0, 1, x => x);
@@ -1834,11 +1925,11 @@ function frame(t) {
 
 // ---------- ⑬ sound: the narration, two tracks made in code (the mechanism's own noises, and a music bed), and the edit's cues ----------
 // the cold open's library effects, rebuilt here so the snap can be a real cable snap (the old track's "line break" read as distortion)
-cue(SNAP - OPEN, 'riser', .35);
-cue(SNAP + .02 - OPEN, 'slam', .35);
-cue(SNAP + .1 - OPEN, 'crash', .45, { align: 'start', fromPeak: FREEZE - SNAP - .1, len: FREEZE - SNAP - .1, fadeOut: .01 });   // the rush peaks on the freeze, cut dead
-cue(1.25 - OPEN, 'whoosh2', .3); cue(2.15 - OPEN, 'whoosh1', .3); cue(3.45 - OPEN, 'whoosh3', .35);
-cue(FREEZE + .02 - OPEN, 'suspense', .55); cue(FREEZE + .02 - OPEN, 'subdrop', .6);
+cue(SNAP_S, 'riser', .35);
+cue(SNAP_S + .02, 'slam', .35);
+cue(SNAP_S + .1, 'crash', .45, { align: 'start', fromPeak: FREEZE_S - SNAP_S - .1, len: FREEZE_S - SNAP_S - .1, fadeOut: .01 });   // the rush peaks on the freeze, cut dead
+cue(OPEN_KEYS[2][0], 'whoosh2', .3); cue(OPEN_KEYS[4][0], 'whoosh1', .3); cue(OPEN_KEYS[5][0], 'whoosh3', .35);   // the fall's camera cuts
+cue(FREEZE_S + .02, 'suspense', .55); cue(FREEZE_S + .02, 'subdrop', .6);
 cue(PK, 'latch', .55);                                   // the governor's trip: a real mechanical clack
 
 // ⑬a · the mechanism's noises, synthesised: one helper per sound, all scheduled on an OfflineAudioContext
@@ -1925,13 +2016,12 @@ function synthKit(c, out) {
 function scoreFoley(X) {
   const F = s => OPEN + s;
   // cold open: the ropes strain and groan, snap one after another, the cabin roars down past the rail brackets with sparks… cut dead at the freeze
-  X.whir(.1, SNAP, 48, 78, .12, true);
-  [0, .035, .075, .11].forEach((d, i) => X.twang(SNAP + d, [1, .7, .55, .45][i], i ? .3 : 1));
-  X.rumble(SNAP + .05, FREEZE, .9, t => .3 + .7 * cabV(t) / cabV(FREEZE - .01));
-  for (let t = SNAP, last = -1; t < FREEZE; t += 1 / 400) { const k = Math.floor((cabY(t) - ROOF - 40) / 90); if (k !== last && last >= 0) X.clack(t, .2, .7); last = k; }
-  X.crackle(SNAP + .3, FREEZE, .25, 60);
-  // "cable": a ringing echo of the snap, no crack
-  X.twang(F(wd(0, 'cable')), .3, 0);
+  const sn = F(SNAP_S), fz = F(FREEZE_S), tauF = t => tauAt(t - OPEN);
+  X.whir(.05, sn, 48, 78, .12, true);
+  [0, .035, .075, .11].forEach((d, i) => X.twang(sn + d, [1, .7, .55, .45][i], i ? .3 : 1));
+  X.rumble(sn + .05, fz, .9, t => .3 + .7 * cabV(tauF(t)) / cabV(FREEZE - .01));
+  for (let t = sn, last = -1; t < fz; t += 1 / 400) { const k = Math.floor((cabY(tauF(t)) - ROOF - 40) / 90); if (k !== last && last >= 0) X.clack(t, .2, .7); last = k; }
+  X.crackle(sn + .4, fz, .25, 60);
   // the governor turning in the machine room; it winds up as the cabin overspeeds and stops dead on the grab
   X.whir(F(wd(5, 'paina')), F(RUN0), 70, 70, .05);
   X.whir(F(RUN0), F(PK), 70, 160, .1, true);
@@ -1986,8 +2076,8 @@ function musicKit(c, out) {
 // after the stop), dark for the accidents, warm for what to do, resolving on the last line
 function scoreMusic(M) {
   const F = s => OPEN + s, turn = F(wd(2, 'Kaani') - .05), dark = F(cutAt(16, 'Mari')), warm = F(cutAt(24, 'Mari')), end = DUR;
-  M.pad(FREEZE, turn + .15, [38, 45, 51], .05, 420, .6, .25);                  // the hook: a low uneasy drone and a slow pulse
-  for (let t = OPEN; t < turn - .3; t += .9) M.thump(t, .35);
+  M.pad(0, turn + .15, [38, 45, 51], .05, 420, .6, .25);                       // the hook: a low uneasy drone, a pulse from the snap
+  for (let t = F(SNAP_S); t < turn - .3; t += .9) M.thump(t, .35);
   const beat = 60 / 92, bar = beat * 4, CH = [[50, 53, 57], [46, 50, 53], [45, 48, 53], [48, 52, 55]];   // D minor: i–VI–III–VII
   const fast0 = F(OVER), fast1 = F(STOP), rest1 = F(STOP) + bar;
   for (let i = 0, t = turn + .5; t < dark - .2; i++, t += bar) {
