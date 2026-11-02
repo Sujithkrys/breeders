@@ -1,0 +1,2254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lift Film Recut</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#d8d0c0}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+       font:12px/1.4 ui-monospace,Consolas,monospace;color:#5a5048}
+  canvas{display:block;border-radius:6px;box-shadow:0 12px 40px rgba(40,30,20,.22);background:#efe7d6}
+  .bar{display:flex;gap:14px;align-items:center}
+  button{font:inherit;padding:4px 10px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+  body.still{display:block;background:#efe7d6} body.still canvas{border-radius:0;box-shadow:none} body.still .bar{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bar"><button id="snd">sound: off</button><input id="scrub" type="range" min="0" max="1" step="0.0005" value="0" style="width:340px"><span>space: pause · ← →: 5 s · R: restart</span></div>
+<script>
+// The lift explainer in watercolour, re-cut (v2): the same painting, people and machinery as lift-film.html, with a new edit.
+// Every cut, action and sound is keyed to the moment a word is spoken (lift/words.json, measured from the narration), and each
+// cut's style follows the tone: smash cuts and stamps for the hook, whip pans between the four safety layers, red hits for the
+// causes, a dip back to warm for the habits.
+// The voice starts at 0.3 s, over the fall: the ropes strain, snap on "tegipothe", the riders panic on "emavuthundhi?", the cabin
+// rushes at the buffers on "lift kindhaki paduthundhi" and freezes, stamped MYTH, on "ani" (tauAt maps story time onto the fall).
+// The mechanism close-ups come apart into exploded views while each inner part is named, then close up and work.
+// Every value is a pure function of time t.
+
+// ---------- ① canvas ----------
+const W = 720, H = 1280;                                // the view (9:16)
+const WW = 720, WH = 1900;                              // the painted world, y down
+const OPEN = .3, SNAP = .85, FREEZE = 4.05;            // OPEN: the narration starts .3 s in; SNAP and FREEZE are on the fall's own clock (see tauAt)
+const LIGHT = { x: -.7, y: -.7 };
+const GRADE = { warm: '255,226,176', cool: '30,40,80', vig: '40,36,58', amt: .22, vigA: .26 };
+const PAPER = '#efe7d6', PAPER_RGB = '239,231,214', INK = '30,28,34', ORANGE = '#FF7A1A';
+const STILL = new URLSearchParams(location.search).has('still');
+if (STILL) document.body.classList.add('still');
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let K = 1, BF = 0;
+function setPixelWidth(px) { cv.width = Math.round(px); cv.height = Math.round(px * H / W); K = cv.width / W; }
+function fit() {
+  const dpr = STILL ? 1 : Math.min(devicePixelRatio || 1, 2);
+  const h = STILL ? innerHeight : Math.min(innerHeight - 52, (innerWidth - 32) * H / W), w = h * W / H;
+  cv.style.width = w + 'px'; cv.style.height = h + 'px'; setPixelWidth(w * dpr);
+}
+addEventListener('resize', fit); fit();
+
+// ---------- ② math ----------
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+function rng(seed) {
+  return () => {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- ③ the building (world units, y down) ----------
+const FL = [680, 980, 1280, 1580];                      // floor surfaces: floor 4 (top) … floor 1 (ground)
+const ROOF = 380, MR = { l: 230, r: 560, top: 210 }, PIT_B = 1700;
+const BLD = { l: 100, r: 620 }, SH = { l: 245, r: 500 };
+const CX = 360, CABW = 190, CABH = 230;
+const SHEAVE = { x: 420, y: 300, r: 60 };
+const BUF_TOP = PIT_B - 64;
+const Y0 = FL[0], YF = BUF_TOP - 30 - 16;               // the cabin floor at the start, and where it freezes
+// The fall: slow to start, then faster and faster; it stops dead at the freeze.
+const fallK = t => Math.pow(clamp((Math.min(t, FREEZE) - SNAP) / (FREEZE - SNAP)), 2.3);
+const cabY = t => t < SNAP ? Y0 : Y0 + (YF - Y0) * fallK(t);
+const cabV = t => (t <= SNAP || t >= FREEZE) ? 0 : (YF - Y0) * 2.3 * Math.pow((t - SNAP) / (FREEZE - SNAP), 1.3) / (FREEZE - SNAP);
+const floorAt = y => clamp(4 - Math.round((y - FL[0]) / 300), 1, 4);
+
+// ---------- ④ watercolour helpers ----------
+function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function blot(g, x, y, r, rgb, a) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+}
+function specks(g, n, x0, y0, w, h, cols, r) {
+  for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${cols[i % cols.length]},${r() * .13})`; g.fillRect(x0 + r() * w, y0 + r() * h, .8 + r() * 1.6, .8 + r() * 1.6); }
+}
+// a hand-cut polygon: every edge split into short steps, each nudged a little off the line
+function handPoly(pts, amp, r) {
+  const p = new Path2D();
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length], L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(L / 14));
+    const nx = -(by - ay) / (L || 1), ny = (bx - ax) / (L || 1);
+    for (let k = 0; k < n; k++) {
+      const u = k / n, d = k ? (r() - .5) * amp : 0, x = lerp(ax, bx, u) + nx * d, y = lerp(ay, by, u) + ny * d;
+      i || k ? p.lineTo(x, y) : p.moveTo(x, y);
+    }
+  }
+  p.closePath(); return p;
+}
+const rect = (x, y, w, h, amp, r) => handPoly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], amp, r);
+// fill a shape as a wash: base colour, wet-in-wet blots, granulation, pigment pooled at the edge
+function wash(g, path, base, { dark, light, box, n = 30, r0 = 8, r1 = 50, pool, a = .93, r }) {
+  g.save(); g.globalAlpha = a; g.fillStyle = base; g.fill(path); g.globalAlpha = 1; g.clip(path);
+  const [bx, by, bw, bh] = box;
+  for (let i = 0; i < n; i++) blot(g, bx + r() * bw, by + r() * bh, r0 + (r1 - r0) * r() ** 1.5, r() < .55 ? dark : light, .06 + r() * .14);
+  specks(g, Math.round(bw * bh / 60), bx, by, bw, bh, [dark, dark, PAPER_RGB], r);
+  if (pool) { g.filter = `blur(${1.2 * g.TS}px)`; g.strokeStyle = `rgba(${pool},.36)`; g.lineWidth = 5; g.stroke(path); g.filter = 'none'; }
+  g.restore();
+}
+function ink(g, path, lw = 1.8, a = .85) { g.strokeStyle = `rgba(${INK},${a})`; g.lineWidth = lw; g.lineJoin = g.lineCap = 'round'; g.stroke(path); }
+function inkLine(g, pts, lw, a, r, amp = 1) {
+  const p = new Path2D();
+  pts.forEach(([x, y], i) => i ? p.lineTo(x + (r() - .5) * amp, y + (r() - .5) * amp) : p.moveTo(x, y));
+  ink(g, p, lw, a);
+}
+
+// ---------- ⑤ the world painting (built once) ----------
+const WORLD = (() => {
+  const TS = 4, c = makeCanvas(WW * TS, WH * TS), g = c.getContext('2d'), r = rng(7);
+  g.TS = TS; g.scale(TS, TS);
+  g.fillStyle = PAPER; g.fillRect(0, 0, WW, WH);
+  for (let i = 0; i < 260; i++) blot(g, r() * WW, r() * WH, 40 + r() * 200, r() < .5 ? '214,200,172' : '255,252,242', .05 + r() * .07);
+  // sky: a wet wash with a deckled edge, blue above, warm near the ground; the sun left as paper
+  const sky = handPoly([[-20, -20], [740, -20], [740, 1590], [-20, 1594]], 9, r);
+  g.save(); g.clip(sky);
+  const sg = g.createLinearGradient(0, 0, 0, 1580); sg.addColorStop(0, '#93b6d6'); sg.addColorStop(.55, '#c9d7df'); sg.addColorStop(1, '#efdcc0');
+  g.fillStyle = sg; g.fillRect(0, 0, WW, 1600);
+  for (let i = 0; i < 120; i++) blot(g, r() * WW, r() * 1580, 40 + r() * 160, r() < .5 ? '110,150,196' : '250,236,214', .05 + r() * .1);
+  for (let k = 0; k < 5; k++) {                         // clouds, lit from the sun's side
+    const cx = 60 + r() * 600, cy = 70 + r() * 220;
+    for (let j = 0; j < 7; j++) { const x = cx + (r() - .5) * 120, y = cy + (r() - .5) * 18, rr = 18 + r() * 26; blot(g, x, y + 5, rr * 1.4, '150,160,196', .14); blot(g, x - 6, y - 5, rr * 1.2, '255,250,240', .3); }
+  }
+  blot(g, 92, 150, 120, '255,220,160', .5);
+  g.fillStyle = 'rgba(250,245,232,.95)'; g.beginPath(); g.arc(92, 150, 30, 0, TAU); g.fill();
+  specks(g, 9000, 0, 0, WW, 1590, ['80,110,150', '255,250,240'], r);
+  g.filter = `blur(${1.2 * TS}px)`; g.strokeStyle = 'rgba(70,96,140,.3)'; g.lineWidth = 6; g.stroke(sky); g.filter = 'none';
+  g.restore();
+  // earth below the street, with hatching
+  const earth = handPoly([[-20, 1590], [740, 1586], [740, 1920], [-20, 1920]], 8, r);
+  wash(g, earth, '#b9946a', { dark: '120,84,52', light: '220,190,140', box: [0, 1580, WW, 320], n: 60, r0: 14, r1: 70, pool: '96,66,40', r });
+  g.save(); g.clip(earth);
+  for (let i = 0; i < 140; i++) { const x = r() * WW, y = 1610 + r() * 270; inkLine(g, [[x, y], [x + 10 + r() * 14, y + 6 + r() * 4]], .8, .25, r, .4); }
+  for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(110,80,52,${.3 + r() * .3})`; g.beginPath(); g.ellipse(r() * WW, 1620 + r() * 250, 3 + r() * 6, 2 + r() * 4, r() * 3, 0, TAU); g.fill(); }
+  g.restore();
+  // grass and a bush either side of the building
+  for (const [x0, x1] of [[12, BLD.l], [BLD.r, 708]]) {
+    g.strokeStyle = 'rgba(70,110,52,.7)'; g.lineWidth = 1.2;
+    for (let x = x0 + 4; x < x1 - 2; x += 5) { const h = 5 + r() * 9; g.beginPath(); g.moveTo(x, 1588); g.quadraticCurveTo(x + 1, 1588 - h * .6, x + (r() - .5) * 6, 1588 - h); g.stroke(); }
+    const bx = (x0 + x1) / 2, by = 1572;
+    for (let j = 0; j < 9; j++) { g.fillStyle = `rgba(${j % 3 ? '74,120,66' : '110,150,80'},${.55 + r() * .3})`; g.beginPath(); g.ellipse(bx + (r() - .5) * 46, by - r() * 34, 12 + r() * 10, 10 + r() * 8, 0, 0, TAU); g.fill(); }
+  }
+  // building shell
+  const shell = handPoly([[BLD.l, ROOF - 22], [BLD.r, ROOF - 22], [BLD.r, FL[3] + 22], [BLD.l, FL[3] + 22]], 1.2, r);
+  wash(g, shell, '#ead9bc', { dark: '196,170,130', light: '252,242,222', box: [BLD.l, ROOF - 22, BLD.r - BLD.l, FL[3] - ROOF + 44], n: 60, r });
+  // rooms either side of the shaft, one colour per room, a few things in each
+  const ROOMS = ['250,214,190', '214,226,196', '226,214,236', '246,230,176', '208,224,232', '244,206,206', '232,222,196', '214,226,196'];
+  for (let i = 0; i < 4; i++) {
+    const fy = FL[i], top = fy - 300 + 22;
+    [[BLD.l + 10, SH.l], [SH.r, BLD.r - 10]].forEach(([x0, x1], side) => {
+      const col = ROOMS[i * 2 + side], room = rect(x0, top, x1 - x0, fy - top, 1, r);
+      wash(g, room, `rgb(${col})`, { dark: col.split(',').map(v => Math.round(v * .82)).join(','), light: '255,250,240', box: [x0, top, x1 - x0, fy - top], n: 18, r0: 10, r1: 40, pool: col.split(',').map(v => Math.round(v * .6)).join(','), r });
+      const outer = side ? x1 - 12 : x0 + 2;                // a window on the outer wall
+      wash(g, rect(outer, top + 50, 10, 150, .6, r), '#a9c8de', { dark: '120,160,196', light: '240,248,252', box: [outer, top + 50, 10, 150], n: 4, r });
+      const mid = (x0 + x1) / 2, kind = (i + side * 3) % 4;
+      if (kind === 0) {                                     // a potted plant
+        wash(g, handPoly([[mid - 14, fy - 30], [mid + 14, fy - 30], [mid + 10, fy], [mid - 10, fy]], .6, r), '#c46a44', { dark: '140,70,40', light: '230,150,110', box: [mid - 14, fy - 30, 28, 30], n: 4, r });
+        for (let j = 0; j < 8; j++) { g.fillStyle = `rgba(${j % 2 ? '70,120,60' : '110,160,80'},.75)`; g.beginPath(); g.ellipse(mid + (r() - .5) * 30, fy - 44 - r() * 34, 6 + r() * 6, 11 + r() * 6, (r() - .5) * 1.4, 0, TAU); g.fill(); }
+      } else if (kind === 1) {                              // a framed picture
+        wash(g, rect(mid - 18, top + 70, 36, 28, .5, r), '#7fa0b8', { dark: '70,100,130', light: '230,236,240', box: [mid - 18, top + 70, 36, 28], n: 4, r });
+        ink(g, rect(mid - 18, top + 70, 36, 28, .5, r), 1.4, .8);
+      } else if (kind === 2) {                              // a lamp
+        inkLine(g, [[mid, fy], [mid, fy - 90]], 1.4, .8, r, .4);
+        wash(g, handPoly([[mid - 14, fy - 112], [mid + 14, fy - 112], [mid + 20, fy - 88], [mid - 20, fy - 88]], .5, r), '#f2c66a', { dark: '214,160,70', light: '255,240,190', box: [mid - 20, fy - 112, 40, 24], n: 4, r });
+        blot(g, mid, fy - 90, 50, '255,220,140', .25);
+      } else {                                              // a small sofa
+        wash(g, rect(mid - 34, fy - 28, 68, 28, .8, r), '#8a9ac6', { dark: '90,100,150', light: '210,216,236', box: [mid - 34, fy - 28, 68, 28], n: 6, r });
+        ink(g, rect(mid - 34, fy - 28, 68, 28, .8, r), 1.2, .7);
+      }
+      ink(g, room, 1.4, .55);
+    });
+  }
+  // floor slabs (they stop at the shaft) and the roof
+  for (const fy of [...FL, ROOF - 22]) for (const [x0, x1] of [[BLD.l - 8, SH.l], [SH.r, BLD.r + 8]]) {
+    const s = rect(x0, fy, x1 - x0, 22, .8, r);
+    wash(g, s, '#c4ab86', { dark: '150,120,84', light: '230,210,176', box: [x0, fy, x1 - x0, 22], n: 6, r }); ink(g, s, 1.6, .85);
+  }
+  // the shaft: cool and darker toward the pit
+  const shaft = rect(SH.l, ROOF - 22, SH.r - SH.l, PIT_B - ROOF + 22, 1, r);
+  g.save(); g.clip(shaft);
+  const shg = g.createLinearGradient(0, ROOF, 0, PIT_B); shg.addColorStop(0, '#9aa6ba'); shg.addColorStop(1, '#5d6880');
+  g.fillStyle = shg; g.fillRect(SH.l, ROOF - 22, SH.r - SH.l, PIT_B - ROOF + 22);
+  for (let i = 0; i < 90; i++) blot(g, SH.l + r() * (SH.r - SH.l), ROOF + r() * (PIT_B - ROOF), 14 + r() * 50, r() < .6 ? '60,70,96' : '190,200,214', .06 + r() * .12);
+  specks(g, 6000, SH.l, ROOF, SH.r - SH.l, PIT_B - ROOF, ['40,48,70', '40,48,70', PAPER_RGB], r);
+  g.filter = `blur(${1.5 * TS}px)`; g.strokeStyle = 'rgba(40,48,70,.4)'; g.lineWidth = 8; g.stroke(shaft); g.filter = 'none';
+  g.restore();
+  ink(g, shaft, 2, .85);
+  g.save(); g.clip(shaft); g.strokeStyle = 'rgba(30,38,60,.12)'; g.lineWidth = .8;   // concrete block courses
+  for (let y = ROOF, row = 0; y < PIT_B; y += 26, row++) {
+    g.beginPath(); g.moveTo(SH.l, y + (r() - .5)); g.lineTo(SH.r, y + (r() - .5)); g.stroke();
+    for (let x = SH.l + (row % 2 ? 0 : 26); x < SH.r; x += 52) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5), y + 26); g.stroke(); }
+  }
+  for (let i = 0; i < 40; i++) blot(g, SH.l + r() * (SH.r - SH.l), ROOF + r() * (PIT_B - ROOF), 6 + r() * 14, '30,36,54', .08);   // damp stains
+  g.restore();
+  // landing doors, floor numbers and call buttons at every floor
+  FL.forEach((fy, i) => {
+    for (const x of [SH.l, SH.r]) { g.fillStyle = 'rgba(150,158,172,.9)'; g.fillRect(x - 3, fy - 200, 6, 200); inkLine(g, [[x - 3, fy - 200], [x - 3, fy]], 1, .6, r, .3); }
+    for (const x of [SH.l, SH.r]) {                             // door header (the door motor) and the sill
+      g.fillStyle = 'rgba(90,96,108,.95)'; g.fillRect(x - 9, fy - 212, 18, 12); ink(g, rect(x - 9, fy - 212, 18, 12, .2, r), 1, .75);
+      g.fillStyle = 'rgba(200,204,212,.95)'; g.fillRect(x - 9, fy - 3, 18, 5);
+    }
+    g.fillStyle = ORANGE; g.beginPath(); g.arc(SH.l - 20, fy - 176, 11, 0, TAU); g.fill();
+    g.fillStyle = '#fff'; g.font = '600 14px Geist, Inter, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(4 - i), SH.l - 20, fy - 175.5);
+    g.fillStyle = 'rgba(46,48,56,.9)'; g.fillRect(SH.l - 26, fy - 120, 12, 22); g.fillStyle = 'rgba(255,160,70,.95)'; g.beginPath(); g.arc(SH.l - 20, fy - 109, 2.6, 0, TAU); g.fill();
+  });
+  // guide rails with brackets
+  for (const x of [258, 462]) {
+    inkLine(g, [[x, ROOF], [x, PIT_B]], 3.2, .8, r, .2);
+    g.strokeStyle = 'rgba(232,238,248,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 2, ROOF); g.lineTo(x - 2, PIT_B); g.stroke();   // lit edge of the rail
+    for (let y = ROOF + 40; y < PIT_B; y += 90) {
+      inkLine(g, [[x, y], [x < CX ? SH.l : SH.r, y]], 1.6, .6, r, .3);
+      g.fillStyle = 'rgba(70,74,84,.9)'; g.fillRect(x - 4, y - 5, 8, 10);
+      g.fillStyle = 'rgba(30,32,38,.9)'; for (const dy of [-2.5, 2.5]) { g.beginPath(); g.arc(x, y + dy, 1.2, 0, TAU); g.fill(); }
+    }
+  }
+  // the pit: concrete, two oil buffers under the cabin, a small one under the counterweight
+  const pit = rect(SH.l, FL[3] + 22, SH.r - SH.l, PIT_B - FL[3] - 22, .8, r);
+  wash(g, pit, '#8d8f96', { dark: '70,72,80', light: '170,172,178', box: [SH.l, FL[3], SH.r - SH.l, PIT_B - FL[3]], n: 16, r, a: .55 });
+  const pitFloor = rect(SH.l - 6, PIT_B, SH.r - SH.l + 12, 22, .8, r);
+  wash(g, pitFloor, '#9a948a', { dark: '110,104,96', light: '200,196,186', box: [SH.l - 6, PIT_B, SH.r - SH.l + 12, 22], n: 6, r }); ink(g, pitFloor, 1.6, .85);
+  // machine room on the roof
+  const mr = rect(MR.l, MR.top, MR.r - MR.l, ROOF - 22 - MR.top, 1.2, r);
+  wash(g, mr, '#dccbb0', { dark: '170,150,120', light: '246,236,216', box: [MR.l, MR.top, MR.r - MR.l, ROOF - MR.top], n: 30, pool: '130,110,84', r });
+  ink(g, mr, 2, .85);
+  wash(g, rect(MR.l - 6, MR.top - 12, MR.r - MR.l + 12, 12, .6, r), '#b8a080', { dark: '140,120,90', light: '220,200,170', box: [MR.l - 6, MR.top - 12, MR.r - MR.l + 12, 12], n: 4, r });
+  const motor = rect(505, 276, 50, 62, 1, r);                  // motor, coupled to the rope wheel
+  wash(g, motor, '#3f73b8', { dark: '30,60,110', light: '120,160,214', box: [505, 276, 50, 62], n: 8, r }); ink(g, motor, 1.6, .85);
+  inkLine(g, [[SHEAVE.x, 300], [505, 300]], 4, .55, r, .2);
+  inkLine(g, [[268, 300], [268, 358]], 3, .8, r, .3);          // governor stand (the wheel is drawn live)
+  for (let k = 0; k < 6; k++) inkLine(g, [[509 + k * 8, 280], [509 + k * 8, 334]], .8, .35, r, .2);   // motor cooling fins
+  const cab = rect(296, 254, 46, 104, .8, r);                  // control cabinet (its lights blink live)
+  wash(g, cab, '#9aa2ac', { dark: '90,96,108', light: '220,224,230', box: [296, 254, 46, 104], n: 8, r }); ink(g, cab, 1.5, .85);
+  inkLine(g, [[319, 260], [319, 352]], .8, .5, r, .2); g.fillStyle = 'rgba(40,40,46,.8)'; g.fillRect(313, 300, 3, 10); g.fillRect(322, 300, 3, 10);
+  const vent = rect(MR.r - 62, MR.top + 18, 42, 24, .4, r);    // vent with slats
+  wash(g, vent, '#b7c6d6', { dark: '120,140,160', light: '230,238,246', box: [MR.r - 62, MR.top + 18, 42, 24], n: 3, r }); ink(g, vent, 1.2, .8);
+  for (let k = 1; k < 5; k++) inkLine(g, [[MR.r - 62, MR.top + 18 + k * 4.8], [MR.r - 20, MR.top + 18 + k * 4.8]], .8, .55, r, .2);
+  inkLine(g, [[MR.l + 6, MR.top + 10], [MR.r - 6, MR.top + 10]], 3, .7, r, .3);   // lifting beam with a hook over the wheel
+  inkLine(g, [[SHEAVE.x, MR.top + 10], [SHEAVE.x, MR.top + 22]], 1.4, .8, r, .1);
+  g.strokeStyle = `rgba(${INK},.85)`; g.lineWidth = 1.6; g.beginPath(); g.arc(SHEAVE.x - 3, MR.top + 25, 4, -Math.PI / 2, Math.PI * .8); g.stroke();
+  g.fillStyle = '#f2c230'; g.beginPath(); g.moveTo(MR.l + 30, MR.top + 22); g.lineTo(MR.l + 44, MR.top + 46); g.lineTo(MR.l + 16, MR.top + 46); g.closePath(); g.fill();   // warning sign
+  ink(g, (() => { const q = new Path2D(); q.moveTo(MR.l + 30, MR.top + 22); q.lineTo(MR.l + 44, MR.top + 46); q.lineTo(MR.l + 16, MR.top + 46); q.closePath(); return q; })(), 1.2, .9);
+  g.fillStyle = `rgba(${INK},.9)`; g.fillRect(MR.l + 29, MR.top + 30, 2, 9); g.fillRect(MR.l + 29, MR.top + 41, 2, 2);
+  g.fillStyle = '#e8b40c'; g.beginPath(); g.arc(268, 1668, 17, 0, TAU); g.fill();   // governor tension pulley in the pit
+  ink(g, (() => { const p = new Path2D(); p.arc(268, 1668, 17, 0, TAU); return p; })(), 1.4, .85);
+  const cwb = rect(472, 1660, 18, 40, .3, r); g.fillStyle = '#e6b93a'; g.fill(cwb); ink(g, cwb, 1.2, .85);   // counterweight buffer
+  // the building's outline last, so the ink sits on top of every wash
+  ink(g, shell, 2.2, .9);
+  specks(g, 6000, 0, 0, WW, WH, ['120,100,80', PAPER_RGB], r);
+  return c;
+})();
+
+// ---------- ⑥ the cabin shell (built once; local origin = middle of the cabin floor). Safety gear is drawn live. ----------
+const CAB = (() => {
+  const TS = 8, OX = 120, OY = 270, CW = 240, CH = 320, c = makeCanvas(CW * TS, CH * TS), g = c.getContext('2d'), r = rng(31);
+  g.TS = TS; g.scale(TS, TS); g.translate(OX, OY);
+  const top = -CABH + 14, bot = -12;
+  // back wall: three brushed-steel panels with seams, a kick plate along the bottom
+  const back = rect(-90, top, 180, bot - top, .6, r);
+  wash(g, back, '#e9dfcc', { dark: '200,184,150', light: '255,250,238', box: [-90, top, 180, bot - top], n: 26, r0: 10, r1: 44, pool: '160,140,104', r });
+  g.save(); g.clip(back);
+  for (let i = 0; i < 120; i++) { const x = -90 + r() * 180; g.strokeStyle = `rgba(${r() < .5 ? '150,136,110' : '255,255,250'},${.06 + r() * .08})`; g.lineWidth = .5; g.beginPath(); g.moveTo(x, top); g.lineTo(x + (r() - .5), bot); g.stroke(); }
+  g.restore();
+  for (const x of [-30, 30]) inkLine(g, [[x, top + 2], [x, bot - 2]], .9, .4, r, .2);
+  const kick = rect(-90, bot - 18, 180, 18, .3, r);
+  wash(g, kick, '#a9b1bb', { dark: '120,128,140', light: '220,224,230', box: [-90, bot - 18, 180, 18], n: 6, r }); ink(g, kick, 1, .6);
+  for (let x = -80; x <= 80; x += 40) { g.fillStyle = 'rgba(60,64,72,.7)'; g.beginPath(); g.arc(x, bot - 9, 1.1, 0, TAU); g.fill(); }
+  // a mirror in the middle panel, catching the light
+  const mirror = rect(-24, -196, 48, 78, .3, r);
+  const mg = g.createLinearGradient(-24, -196, 24, -118); mg.addColorStop(0, '#c9d6e2'); mg.addColorStop(.5, '#e9f0f6'); mg.addColorStop(1, '#aebdcc');
+  g.fillStyle = mg; g.fill(mirror); g.save(); g.clip(mirror);
+  g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 5; g.beginPath(); g.moveTo(-14, -196); g.lineTo(-34, -150); g.stroke(); g.lineWidth = 2; g.beginPath(); g.moveTo(2, -196); g.lineTo(-18, -150); g.stroke();
+  g.restore(); ink(g, mirror, 1.2, .8);
+  // handrail on brackets
+  g.strokeStyle = 'rgba(205,210,216,.98)'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(-80, -95); g.lineTo(80, -95); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-80, -96.5); g.lineTo(80, -96.5); g.stroke();
+  for (const x of [-64, 0, 64]) { g.fillStyle = 'rgba(120,126,136,.95)'; g.fillRect(x - 1.5, -95, 3, 7); }
+  ink(g, (() => { const q = new Path2D(); q.moveTo(-80, -93); q.lineTo(80, -93); return q; })(), .9, .6);
+  // the panel: floor buttons, door buttons, a yellow alarm bell
+  const panel = rect(54, -166, 22, 66, .3, r); g.fillStyle = 'rgba(48,50,56,.97)'; g.fill(panel); ink(g, panel, 1, .85);
+  for (let k = 0; k < 4; k++) { g.fillStyle = 'rgba(255,160,70,.95)'; g.beginPath(); g.arc(61, -158 + k * 9, 2.4, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '600 3.4px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(4 - k), 69, -157.6 + k * 9); }
+  g.fillStyle = '#f2c230'; g.beginPath(); g.arc(65, -114, 3.6, 0, TAU); g.fill(); ink(g, (() => { const q = new Path2D(); q.arc(65, -114, 3.6, 0, TAU); return q; })(), .7, .9);
+  g.strokeStyle = `rgba(${INK},.9)`; g.lineWidth = .7; g.beginPath(); g.arc(65, -114.6, 1.6, Math.PI, TAU); g.lineTo(66.6, -113); g.lineTo(63.4, -113); g.closePath(); g.stroke();
+  for (const [x, d] of [[60, -1], [70, 1]]) { g.fillStyle = 'rgba(210,214,220,.9)'; g.beginPath(); g.arc(x, -104, 2.4, 0, TAU); g.fill(); g.fillStyle = `rgba(${INK},.9)`; g.beginPath(); g.moveTo(x - d * 1.2, -104); g.lineTo(x + d * 1.2, -105.4); g.lineTo(x + d * 1.2, -102.6); g.closePath(); g.fill(); }
+  // capacity plate and the inspection certificate (the habits shot points at it)
+  const plate = rect(-82, -186, 26, 15, .2, r); g.fillStyle = 'rgba(250,248,240,.97)'; g.fill(plate); ink(g, plate, .8, .8);
+  g.fillStyle = `rgba(${INK},.95)`; g.font = '700 4.4px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('MAX 4', -69, -181.5); g.font = '500 3.4px Arial'; g.fillText('300 kg', -69, -175.8);
+  const cert = rect(-82, -164, 22, 28, .2, r); g.fillStyle = 'rgba(252,250,244,.98)'; g.fill(cert); ink(g, cert, .8, .8);
+  for (let k = 0; k < 5; k++) inkLine(g, [[-79, -158 + k * 3.6], [-63 - (k % 2) * 4, -158 + k * 3.6]], .5, .5, r, .1);
+  g.fillStyle = 'rgba(200,40,30,.85)'; g.beginPath(); g.arc(-66, -141, 3.2, 0, TAU); g.fill();
+  g.fillStyle = `rgba(${INK},.9)`; g.font = '700 3.2px Arial'; g.fillText('INSPECTED', -71, -161.5);
+  // floor display with an arrow (digit drawn live) and a small camera dome in the corner
+  const disp = rect(-24, -214, 48, 22, .3, r); g.fillStyle = 'rgba(26,26,32,.97)'; g.fill(disp); ink(g, disp, 1, .85);
+  g.fillStyle = 'rgba(30,30,36,.9)'; g.beginPath(); g.arc(-80, -CABH + 20, 5, 0, Math.PI); g.fill();
+  // side walls seen edge-on, with a lit edge
+  for (const [x, w] of [[-97, 10], [87, 10]]) {
+    const sw = rect(x, -CABH + 8, w, CABH - 8, .4, r);
+    wash(g, sw, '#97a3b3', { dark: '80,92,110', light: '210,216,226', box: [x, -CABH, w, CABH], n: 6, r }); ink(g, sw, 1.6, .85);
+    g.strokeStyle = 'rgba(240,244,250,.6)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 2, -CABH + 10); g.lineTo(x + 2, -2); g.stroke();
+  }
+  // ceiling with a gridded light diffuser and vent slots
+  const ceil = rect(-100, -CABH, 200, 16, .5, r);
+  wash(g, ceil, '#8f9bab', { dark: '70,80,96', light: '200,206,216', box: [-100, -CABH, 200, 16], n: 6, r }); ink(g, ceil, 1.8, .9);
+  for (let x = -86; x < -66; x += 4) inkLine(g, [[x, -CABH + 5], [x + 2, -CABH + 11]], .7, .6, r, .1);
+  for (let x = 68; x < 88; x += 4) inkLine(g, [[x, -CABH + 5], [x + 2, -CABH + 11]], .7, .6, r, .1);
+  // floor: the front edge of a tiled floor, the steel sill
+  const floor = rect(-100, -12, 200, 14, .5, r);
+  wash(g, floor, '#4b4f58', { dark: '30,32,38', light: '110,114,122', box: [-100, -12, 200, 14], n: 6, r }); ink(g, floor, 1.8, .9);
+  for (let x = -90; x < 100; x += 20) inkLine(g, [[x, -12], [x, -5]], .6, .35, r, .1);
+  g.fillStyle = 'rgba(196,200,208,.95)'; g.fillRect(-100, -14, 200, 3);
+  // car top: crosshead, the door operator box, a safety railing and the rope shackles
+  const beam = rect(-104, -CABH - 18, 208, 12, .5, r);
+  wash(g, beam, '#5c636e', { dark: '40,44,52', light: '140,146,156', box: [-104, -CABH - 18, 208, 12], n: 4, r }); ink(g, beam, 1.6, .9);
+  const op = rect(-74, -CABH - 6, 40, 6, .2, r); g.fillStyle = 'rgba(70,76,88,.95)'; g.fill(op); ink(g, op, .8, .8);
+  for (const x of [-96, 96]) inkLine(g, [[x, -CABH - 18], [x, -CABH - 44]], 1.4, .8, r, .2);
+  inkLine(g, [[-96, -CABH - 44], [-60, -CABH - 44]], 1.4, .8, r, .2); inkLine(g, [[96, -CABH - 44], [60, -CABH - 44]], 1.4, .8, r, .2);
+  inkLine(g, [[-96, -CABH - 31], [-60, -CABH - 31]], 1, .6, r, .2); inkLine(g, [[96, -CABH - 31], [60, -CABH - 31]], 1, .6, r, .2);
+  const hitch = rect(-18, -CABH - 30, 36, 14, .3, r); g.fillStyle = '#4a505a'; g.fill(hitch); ink(g, hitch, 1.4, .9);
+  for (let k = 0; k < 4; k++) { const x = -10.5 + k * 7; g.strokeStyle = `rgba(${INK},.8)`; g.lineWidth = .8; for (let z = 0; z < 4; z++) { g.beginPath(); g.ellipse(x, -CABH - 22 + z * 2, 2.6, .9, 0, 0, TAU); g.stroke(); } }
+  inkLine(g, [[-100, -CABH - 6], [-100, -CABH + 8]], 3, .8, r, .2); inkLine(g, [[100, -CABH - 6], [100, -CABH + 8]], 3, .8, r, .2);
+  for (const sd of [-1, 1]) { const shoe = rect(sd * 100 - 5, -6, 10, 14, .3, r); g.fillStyle = '#3a3f48'; g.fill(shoe); ink(g, shoe, 1, .8); }
+  return { c, ox: OX, oy: OY, w: CW, h: CH };
+})();
+
+// ---------- ⑦ people: simple ink figures with a watercolour fill ----------
+const JOSH = { skin: '#d9a07a', hair: '#2a2420', shirt: '#3f8f8a', pants: '#34405a', long: false, ph: 0 };
+const LIZ = { skin: '#c98a62', hair: '#3a2418', shirt: '#e0a63a', pants: '#5a4a6a', long: true, ph: 1.7 };
+const MEGAN = { skin: '#e0b08a', hair: '#7a3a1c', shirt: '#c85a6a', pants: '#3a4a5a', long: true, ph: 2.6 };
+const LEWIS = { skin: '#b07850', hair: '#1c1a18', shirt: '#5a6fb0', pants: '#2e2e36', long: false, ph: .9 };
+const PETE = { skin: '#e2b48e', hair: '#9a7a50', shirt: '#7a9a4a', pants: '#4a3a2a', long: false, ph: 3.3 };
+const duo = (pose = 'idle', fear = 0, lift = 0) => [{ P: JOSH, x: -46, face: 1, pose, fear, lift }, { P: LIZ, x: 40, face: -1, pose, fear, lift }];
+function limb(ax, ay, bx, by, cx2, cy2, w, col) {
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [lw, c] of [[w + 3, `rgba(${INK},.9)`], [w, col]]) {
+    ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx2, cy2, bx, by); ctx.stroke();
+  }
+}
+// arm pose: [elbowX, elbowY, handX, handY] for side s (-1 left, 1 right)
+const ARMS = {
+  idle: (s) => [s * 25, -104, s * 22, -80],
+  fear: (s) => [s * 38, -150, s * 16, -186],
+  nervous: (s) => [s * 24, -100, s * 4, -110],
+  phone: (s, fc) => s === fc ? [s * 24, -116, s * 12, -150] : [s * 25, -104, s * 22, -80],
+};
+function drawPerson(o, tf) {
+  const { P, face: fc, pose = 'idle', fear = 0, lift = 0, sc = 1 } = o;
+  const calm = 1 - fear, j = fear * Math.sin(tf * 70 + P.ph) * 1.1, f = lift + calm * Math.sin(tf * 2 + P.ph) * .6;
+  const sway = calm * Math.sin(tf * .8 + P.ph) * 1.6, br = Math.sin(tf * 2.3 + P.ph) * .7;
+  const blink = fear < .4 && ((tf + P.ph * 3.1) % 3.7) < .13, tilt = calm * Math.sin(tf * .6 + P.ph * 2) * .05;
+  const INKA = a => `rgba(${INK},${a})`;
+  ctx.save(); ctx.translate(o.x + j, -f); ctx.scale(sc, sc);
+  ctx.save(); ctx.filter = 'blur(2px)'; ctx.fillStyle = `rgba(30,30,40,${.25 * (1 - smooth(0, 10, lift))})`; ctx.beginPath(); ctx.ellipse(-LIGHT.x * 6, f + 1, 22, 4, 0, 0, TAU); ctx.fill(); ctx.restore();
+  // legs: trousers with a crease, shoes with a pale sole
+  const kn = lift * .12, hipX = sway * .35;
+  for (const sd of [-1, 1]) {
+    limb(sd * 7 + hipX, -78, sd * 9, -7, sd * 7.5 + kn * 3 * fc + sway * .15, -40, 13, P.pants);
+    ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = .9; ctx.beginPath(); ctx.moveTo(sd * 7 + hipX + 1, -70); ctx.lineTo(sd * 9 + 1, -12); ctx.stroke();
+    const sx = sd * 9 + 3 * fc;
+    ctx.fillStyle = P.shoe || '#2b2729'; ctx.beginPath(); ctx.moveTo(sx - 8, -1); ctx.quadraticCurveTo(sx - 8, -9, sx - 1, -9); ctx.quadraticCurveTo(sx + 10 * fc, -7, sx + 11 * fc, -1); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = INKA(.9); ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = 'rgba(240,236,228,.95)'; ctx.fillRect(Math.min(sx - 8, sx + 11 * fc), -2.2, Math.abs(11 * fc + 8), 2);
+  }
+  // long hair hangs behind the body; it lifts in free fall
+  const hk = smooth(.2, 1, lift / 16), hy = -161 + br * .3;
+  ctx.save(); ctx.translate(0, hy); ctx.rotate(tilt); ctx.translate(0, -hy);
+  if (P.long) {
+    const hp = new Path2D(); hp.moveTo(-20, hy - 6); hp.quadraticCurveTo(-26, hy + 22 - 24 * hk, -18 - 4 * fc, hy + 34 - 30 * hk); hp.lineTo(14 - 4 * fc, hy + 34 - 30 * hk); hp.quadraticCurveTo(26, hy + 20 - 24 * hk, 20, hy - 6); hp.closePath();
+    ctx.fillStyle = P.hair; ctx.fill(hp); ctx.strokeStyle = INKA(.8); ctx.lineWidth = 1.4; ctx.stroke(hp);
+  }
+  ctx.restore();
+  // torso: shirt with a collar, folds at the waist, a belt; shaded away from the light
+  const sh = -135 - br * .5;
+  const torso = new Path2D(); torso.moveTo(-19, sh + 2); torso.quadraticCurveTo(-23, -102, -15 + hipX * .3, -74); torso.lineTo(15 + hipX * .3, -74); torso.quadraticCurveTo(23, -102, 19, sh + 2); torso.quadraticCurveTo(0, sh - 5, -19, sh + 2);
+  ctx.fillStyle = P.shirt; ctx.fill(torso);
+  ctx.save(); ctx.clip(torso);
+  blot(ctx, -10, -120, 24, '255,255,255', .25); blot(ctx, 16, -90, 26, '0,0,0', .18); blot(ctx, 0, -76, 18, '0,0,0', .12);
+  ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sd * 8, -84); ctx.quadraticCurveTo(sd * 5, -80, sd * 9, -76); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(30,26,30,.75)'; ctx.fillRect(-20, -79, 40, 4);
+  ctx.restore();
+  ctx.strokeStyle = INKA(.9); ctx.lineWidth = 1.8; ctx.stroke(torso);
+  ctx.fillStyle = P.skin; ctx.beginPath(); ctx.moveTo(-6, sh - 2); ctx.lineTo(6, sh - 2); ctx.lineTo(0, sh + 9); ctx.closePath(); ctx.fill();   // neckline
+  ctx.strokeStyle = INKA(.8); ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(-8, sh - 2); ctx.lineTo(0, sh + 10); ctx.lineTo(8, sh - 2); ctx.stroke();
+  // arms: sleeves with cuffs, hands with a thumb
+  for (const sd of [-1, 1]) {
+    const a = ARMS[pose](sd, fc), b = ARMS.fear(sd, fc), m = i => lerp(a[i], b[i], fear);
+    const ex = m(0) + (pose === 'idle' ? sway * .2 : 0), ey = m(1), hx = m(2) + (pose === 'idle' ? sway * .3 : 0), hy2 = m(3) + (pose === 'idle' ? br * .3 : 0);
+    limb(sd * 17, sh + 6, hx, hy2, ex, ey, 9, P.shirt);
+    const cx2 = lerp(ex, hx, .82), cy2 = lerp(ey, hy2, .82);
+    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(lerp(ex, hx, .78), lerp(ey, hy2, .78)); ctx.lineTo(cx2, cy2); ctx.stroke();
+    ctx.fillStyle = P.skin; ctx.beginPath(); ctx.ellipse(hx, hy2, 5.2, 6, Math.atan2(hy2 - ey, hx - ex) - Math.PI / 2, 0, TAU); ctx.fill();
+    ctx.strokeStyle = INKA(.85); ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(hx - sd * 4, hy2 - 2, 1.8, 3, sd * .5, 0, TAU); ctx.fillStyle = P.skin; ctx.fill(); ctx.stroke();
+    if (pose === 'phone' && sd === fc && fear < .5) {
+      ctx.save(); ctx.translate(hx + fc * 2, hy2 - 9); ctx.rotate(-fc * .15);
+      ctx.fillStyle = 'rgba(28,28,34,.97)'; rr(-4.5, -8, 9, 16, 2); ctx.fill(); ctx.fillStyle = 'rgba(150,205,255,.95)'; rr(-3.5, -7, 7, 13, 1.4); ctx.fill();
+      ctx.restore();
+    }
+  }
+  // head: neck, ears, face, hair; tilts a little as they shift their weight
+  ctx.save(); ctx.translate(0, hy); ctx.rotate(tilt); ctx.translate(0, -hy);
+  ctx.fillStyle = P.skin; ctx.fillRect(-5, hy + 12, 10, 12); ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fillRect(-5, hy + 12, 10, 4);
+  for (const sd of [-1, 1]) { ctx.fillStyle = P.skin; ctx.beginPath(); ctx.ellipse(sd * 18.5 + 3 * fc, hy + 2, 3.6, 5.2, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = INKA(.8); ctx.lineWidth = 1; ctx.stroke(); }
+  ctx.fillStyle = P.skin; ctx.beginPath(); ctx.ellipse(0, hy, 18.5, 20, 0, 0, TAU); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.ellipse(0, hy, 18.5, 20, 0, 0, TAU); ctx.clip();
+  blot(ctx, -7, hy - 8, 14, '255,236,214', .4); blot(ctx, 12, hy + 6, 16, '120,60,40', .16);
+  blot(ctx, 4 * fc - 9, hy + 6, 5, '240,120,110', .3); blot(ctx, 4 * fc + 11, hy + 6, 5, '240,120,110', .3);   // cheeks
+  if (pose === 'phone' && fear < .5) blot(ctx, 4 * fc, hy + 4, 18, '150,200,255', .18);   // screen glow on the face
+  ctx.restore();
+  ctx.strokeStyle = INKA(.9); ctx.lineWidth = 1.8; ctx.beginPath(); ctx.ellipse(0, hy, 18.5, 20, 0, 0, TAU); ctx.stroke();
+  const ex = 5.5 * fc, down = pose === 'phone' && fear < .5 ? 1.6 : 0, worry = pose === 'nervous' ? 1 : 0;
+  for (const sd of [-1, 1]) {
+    const px = ex + sd * 6.6, py = hy - 1, big = fear > .4;
+    if (blink) { ctx.strokeStyle = INKA(.9); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(px - 3, py); ctx.quadraticCurveTo(px, py + 1.5, px + 3, py); ctx.stroke(); }
+    else {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(px, py, big ? 4.6 : 3.4, big ? 4.8 : 3.2, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = INKA(.7); ctx.lineWidth = .8; ctx.stroke();
+      ctx.fillStyle = P.eye || '#3a2a20'; ctx.beginPath(); ctx.arc(px + fc * .9, py + down * .7, big ? 2 : 2.1, 0, TAU); ctx.fill();
+      ctx.fillStyle = INKA(1); ctx.beginPath(); ctx.arc(px + fc * .9, py + down * .7, 1, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px + fc * .9 - .7, py + down * .7 - .8, .55, 0, TAU); ctx.fill();
+    }
+    const bl = 3 * fear + 2 * worry;
+    ctx.strokeStyle = P.hair; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(px - 3.4, py - 6.5 - bl + (worry ? -sd * 1.5 : 0)); ctx.lineTo(px + 3.4, py - 6.5 - bl + sd * (fear * -1.5) + (worry ? sd * 1.5 : 0)); ctx.stroke();
+  }
+  ctx.strokeStyle = INKA(.7); ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(ex + 2 * fc, hy + 1); ctx.quadraticCurveTo(ex + 4.5 * fc, hy + 6, ex + 1 * fc, hy + 7); ctx.stroke();   // nose
+  if (fear > .4) { ctx.fillStyle = 'rgba(70,24,28,.95)'; ctx.beginPath(); ctx.ellipse(ex, hy + 12, 4.4, 5.6 * fear, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(ex - 3, hy + 12 - 5.6 * fear + 1, 6, 1.6); }
+  else { ctx.strokeStyle = INKA(.8); ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(ex - 4, hy + 11); ctx.quadraticCurveTo(ex, worry ? hy + 9 : hy + 13, ex + 4, hy + 11); ctx.stroke(); }
+  // hair on top: a cap of colour with a few ink strands
+  ctx.fillStyle = P.hair; ctx.beginPath();
+  if (P.long) { ctx.moveTo(-20, hy - 2); ctx.quadraticCurveTo(-21, hy - 26 - 6 * hk, 0, hy - 24 - 6 * hk); ctx.quadraticCurveTo(21, hy - 26 - 6 * hk, 20, hy - 2); ctx.quadraticCurveTo(10 * fc, hy - 14, -4 * fc, hy - 10); ctx.closePath(); }
+  else { ctx.moveTo(-19, hy - 3); ctx.quadraticCurveTo(-19, hy - 24 - 3 * hk, 2, hy - 23 - 3 * hk); ctx.quadraticCurveTo(20, hy - 22, 19, hy - 5); ctx.quadraticCurveTo(6 * fc, hy - 15, -10 * fc, hy - 11); ctx.closePath(); }
+  ctx.fill(); ctx.strokeStyle = INKA(.85); ctx.lineWidth = 1.3; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(-10 + k * 7, hy - 20); ctx.quadraticCurveTo(-6 + k * 7, hy - 16, -8 + k * 7, hy - 11); ctx.stroke(); }
+  ctx.restore();
+  ctx.restore();
+}
+
+// ---------- ⑧ the machinery, drawn live from a state S ----------
+const GOV = { x: 268, y: 292, r: 17 }, TPUL = { x: 268, y: 1668 };
+const MIDY = 1180;                                      // a cabin between floors 2 and 3
+const cwNormal = y => 1440 - (y - 680) * .967;
+function drawSheave(S) {
+  const ang = S.sheave ?? (S.y - 680) / SHEAVE.r;
+  ctx.save(); ctx.translate(SHEAVE.x, SHEAVE.y);
+  ctx.fillStyle = '#8f98a4'; ctx.beginPath(); ctx.arc(0, 0, SHEAVE.r, 0, TAU); ctx.fill();
+  blot(ctx, LIGHT.x * 20, LIGHT.y * 20, 40, '230,236,242', .45);
+  ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 2; ctx.stroke();
+  ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, SHEAVE.r - 7, 0, TAU); ctx.stroke();
+  ctx.rotate(ang); ctx.lineWidth = 3.2; ctx.strokeStyle = `rgba(${INK},.75)`;
+  for (let k = 0; k < 6; k++) { ctx.rotate(TAU / 6); ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(SHEAVE.r - 9, 0); ctx.stroke(); }
+  ctx.fillStyle = '#3a3f48'; ctx.beginPath(); ctx.arc(0, 0, 9, 0, TAU); ctx.fill();
+  ctx.restore();
+  // the motor brake: two red shoes on a drum; open while it runs, clamped when power goes
+  const gap = 7 * (1 - (S.mBrake ?? 1));
+  ctx.fillStyle = '#a7aeb6'; ctx.beginPath(); ctx.arc(492, 300, 12, 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 1.4; ctx.stroke();
+  for (const s of [-1, 1]) { ctx.fillStyle = '#d9452b'; ctx.fillRect(482, 300 + s * (13 + gap) - (s < 0 ? 7 : 0), 20, 7); ctx.strokeRect(482, 300 + s * (13 + gap) - (s < 0 ? 7 : 0), 20, 7); }
+}
+function drawGovernor(S, t) {
+  const g = S.gov || {}, spin = g.spin ?? 0, trip = g.trip ?? 0, glow = g.glow ?? 0;
+  ctx.save(); ctx.translate(GOV.x, GOV.y);
+  if (glow > 0) blot(ctx, 0, 0, 40, '255,140,40', .5 * Math.min(1, glow));
+  ctx.fillStyle = '#e8b40c'; ctx.beginPath(); ctx.arc(0, 0, GOV.r, 0, TAU); ctx.fill();
+  ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.rotate(spin * 1.6);
+  for (let k = 0; k < 2; k++) { ctx.rotate(Math.PI); ctx.fillStyle = '#c42f1f'; ctx.fillRect(-3, 4 + 6 * trip, 6, 8); ctx.strokeRect(-3, 4 + 6 * trip, 6, 8); }
+  ctx.fillStyle = '#3a3f48'; ctx.beginPath(); ctx.arc(0, 0, 3, 0, TAU); ctx.fill();
+  ctx.restore();
+  if ((g.watch ?? -1) >= 0) for (let k = 0; k < 2; k++) {   // "it watches the speed": rings pulse out from the governor
+    const p = ((g.watch + k * .35) % .7) / .7;
+    ctx.strokeStyle = `rgba(255,122,26,${.7 * (1 - p)})`; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(GOV.x, GOV.y, GOV.r + 4 + p * 30, 0, TAU); ctx.stroke();
+  }
+  if (g.clamp > 0) { ctx.fillStyle = 'rgba(40,42,50,.95)'; ctx.fillRect(GOV.x - GOV.r - 9 + 4 * (1 - g.clamp), GOV.y + 26, 7, 12); ctx.fillRect(GOV.x - GOV.r + 2 - 4 * (1 - g.clamp), GOV.y + 26, 7, 12); }
+}
+function drawGovRope(S) {
+  const glow = (S.gov?.glow ?? 0) > 0, y = S.y;
+  ctx.lineCap = 'round';
+  const seg = (x, a, b) => {
+    if (glow) { ctx.strokeStyle = 'rgba(255,150,60,.5)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, a); ctx.lineTo(x, b); ctx.stroke(); }
+    ctx.strokeStyle = glow ? '#ff7a2a' : 'rgba(196,56,42,.9)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, a); ctx.lineTo(x, b); ctx.stroke();
+  };
+  seg(GOV.x - GOV.r, GOV.y, TPUL.y);
+  seg(GOV.x + GOV.r, GOV.y, y - CABH - 12);
+  seg(GOV.x + GOV.r, y + 22, TPUL.y);
+}
+function drawCW(S) {
+  const top = S.cwTop ?? cwNormal(S.y);
+  ctx.strokeStyle = 'rgba(52,56,64,.8)'; ctx.lineWidth = 1.6;
+  for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(474 + i * 4, SHEAVE.y); ctx.lineTo(474 + i * 4, top); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(74,78,88,.95)'; ctx.fillRect(466, top, 30, 150);
+  ctx.fillStyle = 'rgba(150,156,166,.5)'; ctx.fillRect(467, top + 1, 4, 148);
+  ctx.strokeStyle = `rgba(${INK},.8)`; ctx.lineWidth = 1.4; ctx.strokeRect(466, top, 30, 150);
+  for (let k = 1; k < 7; k++) { ctx.beginPath(); ctx.moveTo(466, top + k * 21); ctx.lineTo(496, top + k * 21); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(40,42,48,.95)'; ctx.fillRect(463, top - 6, 36, 7); ctx.fillRect(463, top + 149, 36, 7);
+  for (const yy of [top + 40, top + 110]) { ctx.beginPath(); ctx.arc(481, yy, 1.8, 0, TAU); ctx.fill(); }
+}
+function ropeXs(n) { return Array.from({ length: n }, (_, i) => CX + (i - (n - 1) / 2) * 7); }
+function drawRopes(S, t) {
+  ctx.lineCap = 'round';
+  const top = SHEAVE.y, hitch = S.y - CABH - 30, xs = ropeXs(S.ropes ?? 4);
+  const col = S.rust ? '#8a4b2a' : '#3c4049';
+  xs.forEach(x => { ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(SHEAVE.x, SHEAVE.y, SHEAVE.r + (CX - x) * .5 - 1, Math.PI, TAU); ctx.stroke(); });   // over the wheel
+  if (!S.cut) {
+    xs.forEach((x, i) => {
+      const w = (S.strain ?? 0) * Math.sin(t * 95 + i * 1.9);
+      if (S.glow) { ctx.strokeStyle = `rgba(255,140,50,${.3 * S.glow})`; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, hitch); ctx.stroke(); }
+      ctx.strokeStyle = S.glow ? '#ff9a4a' : col; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.quadraticCurveTo(x + w, (top + hitch) / 2, x, hitch); ctx.stroke();
+      ctx.setLineDash([2.2, 2.6]); ctx.lineDashOffset = -S.y * .8; ctx.strokeStyle = S.rust ? 'rgba(220,150,100,.5)' : 'rgba(225,230,238,.55)'; ctx.lineWidth = 1;   // twisted strands, moving with the rope
+      ctx.beginPath(); ctx.moveTo(x - .6, top); ctx.quadraticCurveTo(x + w - .6, (top + hitch) / 2, x - .6, hitch); ctx.stroke(); ctx.setLineDash([]);
+      if (S.rust) for (let k = 0; k < 14; k++) { const yy = lerp(top, hitch, hash(i * 31 + k)); ctx.fillStyle = `rgba(${k % 2 ? '160,80,40' : '110,52,24'},.85)`; ctx.fillRect(x - 2 + hash(k + i) * 3, yy, 2.6, 4); }
+    });
+    return;
+  }
+  const tau = S.tau ?? 1, rec = 100 * (1 - Math.exp(-6 * tau)), end0 = S.cutHitch ?? hitch;
+  xs.forEach((x, i) => {
+    const e = end0 - rec, sw = 22 * Math.exp(-2.5 * tau) * Math.sin(tau * 22 + i * 1.3);
+    ctx.strokeStyle = col; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(x, top); ctx.quadraticCurveTo(x + sw * .3, (top + e) / 2, x + sw, e); ctx.stroke();
+    ctx.lineWidth = 1;
+    for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(x + sw, e); ctx.lineTo(x + sw + k * 4, e + 7); ctx.stroke(); }
+    ctx.lineWidth = 1.2;
+    for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(x, hitch); ctx.quadraticCurveTo(x + k * 3, hitch - 6, x + k * 6, hitch - 10 - (i % 2) * 3); ctx.stroke(); }
+  });
+}
+function drawBuffers(S) {
+  const sq = S.squash ?? 0;
+  for (const bx of [CX - 45, CX + 45]) {
+    const top = BUF_TOP + 12 * sq;
+    ctx.fillStyle = '#e6b93a'; ctx.fillRect(bx - 13, BUF_TOP + 24, 26, PIT_B - BUF_TOP - 24);
+    blot(ctx, bx - 5, BUF_TOP + 34, 12, '255,236,160', .5);
+    ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 1.4; ctx.strokeRect(bx - 13, BUF_TOP + 24, 26, PIT_B - BUF_TOP - 24);
+    for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(bx - 13, BUF_TOP + 34 + k * 10); ctx.lineTo(bx + 13, BUF_TOP + 34 + k * 10); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(200,206,212,.95)'; ctx.fillRect(bx - 5, top + 6, 10, BUF_TOP + 24 - top - 6); ctx.strokeRect(bx - 5, top + 6, 10, BUF_TOP + 24 - top - 6);
+    ctx.fillStyle = 'rgba(44,46,52,.95)'; ctx.fillRect(bx - 16, top, 32, 7);
+  }
+}
+function drawDoor(S, t) {                               // a landing door open with no cabin behind it
+  const fy = FL[S.door], x = SH.l;
+  ctx.save();
+  const g = ctx.createLinearGradient(x - 10, 0, x + 40, 0); g.addColorStop(0, 'rgba(255,70,40,.0)'); g.addColorStop(.3, 'rgba(255,70,40,.5)'); g.addColorStop(1, 'rgba(255,70,40,0)');
+  ctx.fillStyle = PAPER; ctx.fillRect(x - 4, fy - 200, 8, 200);
+  ctx.fillStyle = g; ctx.fillRect(x - 10, fy - 200, 50, 200);
+  ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(220,40,30,.9)'; ctx.lineWidth = 2; ctx.strokeRect(x - 4, fy - 200, 8, 200); ctx.setLineDash([]);
+  blot(ctx, x - 20, fy - 214, 14 + 4 * Math.sin(t * 8), '255,60,30', .7);
+  ctx.restore();
+}
+function drawSensor(S, t) {                             // a door sensor: wired in, until someone bypasses it (cut wires, sparks)
+  const x = SH.l - 18, y = FL[2] - 214, cut = S.bypassed;
+  ctx.fillStyle = 'rgba(43,47,51,.95)'; ctx.fillRect(x, y, 22, 14); ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 1.2; ctx.strokeRect(x, y, 22, 14);
+  ctx.fillStyle = cut ? 'rgba(255,60,40,.9)' : 'rgba(90,230,120,.95)'; ctx.beginPath(); ctx.arc(x + 17, y + 7, 2.4, 0, TAU); ctx.fill();
+  ctx.lineWidth = 1.4;
+  if (!cut) {
+    for (const [dx, col] of [[4, '#c4382a'], [9, '#2e6fd0']]) { ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(x + dx, y + 14); ctx.lineTo(x + dx, y + 52); ctx.stroke(); }
+    return;
+  }
+  ctx.strokeStyle = '#c4382a'; ctx.beginPath(); ctx.moveTo(x + 4, y + 14); ctx.quadraticCurveTo(x - 2, y + 26, x + 3, y + 34); ctx.stroke();
+  ctx.strokeStyle = '#2e6fd0'; ctx.beginPath(); ctx.moveTo(x + 9, y + 14); ctx.quadraticCurveTo(x + 14, y + 28, x + 8, y + 36); ctx.stroke();
+}
+function drawFire(t) {                                  // a fire in the room left of the shaft on floor 3, smoke rising past the floors above
+  const x0 = BLD.l + 10, x1 = SH.l, fy = FL[1];
+  ctx.save(); ctx.globalCompositeOperation = 'screen';
+  blot(ctx, (x0 + x1) / 2, fy - 60, 150 + 10 * Math.sin(t * 9), '255,120,40', .55);
+  ctx.restore();
+  for (let i = 0; i < 9; i++) {                         // flames: teardrops that flicker
+    const x = x0 + 12 + i * (x1 - x0 - 24) / 8, h = 40 + 34 * (.5 + .5 * Math.sin(t * (7 + i) + i * 2.1)), w = 12;
+    ctx.fillStyle = i % 2 ? 'rgba(255,150,40,.9)' : 'rgba(255,200,70,.9)';
+    ctx.beginPath(); ctx.moveTo(x - w, fy); ctx.quadraticCurveTo(x - w * .8, fy - h * .6, x + Math.sin(t * 11 + i) * 4, fy - h); ctx.quadraticCurveTo(x + w * .8, fy - h * .6, x + w, fy); ctx.closePath(); ctx.fill();
+  }
+  for (let i = 0; i < 14; i++) {                        // smoke drifting up
+    const k = (t * .25 + hash(i)) % 1, x = lerp(x0, x1, hash(i + 4)) + Math.sin(t + i) * 10, y = fy - 120 - k * 520;
+    blot(ctx, x, y, 30 + k * 50, '70,66,70', .28 * (1 - k));
+  }
+}
+function drawGear(S) {                                  // safety gear under the cabin: red housings, yellow wedges that bite the rails
+  if (S.noGear) return;
+  const b = S.brake ?? 0;
+  ctx.save(); ctx.rotate(0);
+  ctx.strokeStyle = `rgba(${INK},.8)`; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-88, 18 - 6 * b); ctx.lineTo(88, 18 - 6 * b); ctx.stroke();   // the lever
+  ctx.beginPath(); ctx.moveTo(-75, 18 - 6 * b); ctx.lineTo(-75, 22); ctx.stroke();
+  for (const s of [-1, 1]) {
+    if (b > .6) blot(ctx, s * 100, 10, 26, '255,140,40', .6 * b);
+    ctx.fillStyle = '#d9452b'; ctx.fillRect(s * 88 - 9, 2, 18, 28); ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 1.3; ctx.strokeRect(s * 88 - 9, 2, 18, 28);
+    ctx.fillStyle = b > .6 ? '#ffd24a' : '#f2c24a'; const wx = s * (96 - 2 * b) - 3, wy = 26 - 18 * b;
+    ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 6, wy); ctx.lineTo(wx + 6 * (s > 0 ? 1 : 0), wy - 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawExtras(S, t) {
+  const y = S.y;
+  // the travelling cable: power and signals to the cabin, hanging in a loop from the shaft wall
+  const ay = 1130, yb = Math.max(ay, y + 22) + 70 + Math.abs(ay - y) * .15;
+  ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 4.4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(SH.r - 6, ay); ctx.bezierCurveTo(SH.r - 6, yb, CX + 82, yb, CX + 82, y + 22); ctx.stroke();
+  ctx.strokeStyle = '#3d4250'; ctx.lineWidth = 2.6; ctx.stroke();
+  // control cabinet lights (dark once the power goes)
+  for (let k = 0; k < 4; k++) { const on = S.power !== false && hash(Math.floor(t * 2.5) * 7 + k) > .4; ctx.fillStyle = on ? (k % 2 ? 'rgba(90,230,120,.95)' : 'rgba(255,170,60,.95)') : 'rgba(60,60,64,.8)'; ctx.beginPath(); ctx.arc(303 + k * 9.5, 268, 2, 0, TAU); ctx.fill(); if (on) blot(ctx, 303 + k * 9.5, 268, 6, k % 2 ? '90,230,120' : '255,170,60', .35); }
+  // warm light spilling from the cabin onto the shaft walls
+  const L = S.light ?? 1;
+  ctx.save(); ctx.globalCompositeOperation = 'screen';
+  const g = ctx.createRadialGradient(CX, y - 110, 30, CX, y - 110, 300); g.addColorStop(0, `rgba(255,214,150,${.22 * L})`); g.addColorStop(1, 'rgba(255,214,150,0)');
+  ctx.fillStyle = g; ctx.fillRect(SH.l, y - 420, SH.r - SH.l, 620); ctx.restore();
+}
+function drawDust(S, t) {                               // dust drifting in the lit shaft
+  const L = S.light ?? 1, y = S.y;
+  for (let i = 0; i < 46; i++) {
+    const x = SH.l + 8 + hash(i) * (SH.r - SH.l - 16) + Math.sin(t * .7 + i) * 4;
+    const yy = y - 380 + ((hash(i + 3) * 640 + t * (6 + 10 * hash(i + 5))) % 640);
+    if (x > CX - 92 && x < CX + 92 && yy > y - CABH && yy < y) continue;
+    const near = 1 - clamp(Math.hypot(x - CX, yy - (y - 110)) / 320);
+    ctx.fillStyle = `rgba(255,240,214,${.55 * near * L})`; ctx.beginPath(); ctx.arc(x, yy, .7 + hash(i + 9) * 1.1, 0, TAU); ctx.fill();
+  }
+}
+function drawCabin(S, t) {
+  const tf = S.tf ?? t, y = S.y;
+  ctx.save(); ctx.translate(CX, y);
+  ctx.drawImage(CAB.c, -CAB.ox, -CAB.oy, CAB.w, CAB.h);
+  const L = S.light ?? 1;
+  ctx.save(); ctx.globalCompositeOperation = 'screen';
+  const lg = ctx.createRadialGradient(0, -CABH + 20, 4, 0, -CABH + 60, 190);
+  lg.addColorStop(0, `rgba(255,226,170,${.55 * L})`); lg.addColorStop(1, 'rgba(255,226,170,0)');
+  ctx.fillStyle = lg; ctx.fillRect(-90, -CABH + 14, 180, CABH - 26); ctx.restore();
+  if (L < .7) { ctx.fillStyle = `rgba(20,22,34,${.45 * (1 - L)})`; ctx.fillRect(-90, -CABH + 14, 180, CABH - 26); }
+  ctx.fillStyle = `rgba(255,248,226,${.3 + .7 * L})`; ctx.fillRect(-50, -CABH + 14, 100, 4);
+  ctx.fillStyle = S.alarm ? `rgba(255,${hash(Math.floor(tf * 9)) > .5 ? 80 : 60},50,.95)` : 'rgba(255,170,80,.95)';
+  ctx.font = '600 15px Geist, Inter, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(floorAt(y)), 6, -202.5);
+  ctx.beginPath(); if (S.alarm) { ctx.moveTo(-15, -207); ctx.lineTo(-9, -207); ctx.lineTo(-12, -199); } else { ctx.moveTo(-15, -200); ctx.lineTo(-9, -200); ctx.lineTo(-12, -207); } ctx.closePath(); ctx.fill();
+  if (S.plate) blot(ctx, -69, -178, 22, '255,60,40', .6 * S.plate);   // the capacity plate flashes red on "overload"
+  for (const o of (S.people || [])) drawPerson(o, tf);
+  if (S.bell) {                                         // the alarm bell glows and rings
+    blot(ctx, 65, -114, 16, '255,214,70', .8 * S.bell);
+    ctx.strokeStyle = `rgba(255,200,60,${.9 * S.bell})`; ctx.lineWidth = 1;
+    for (const r of [7, 10]) for (const a of [0, Math.PI]) { ctx.beginPath(); ctx.arc(65, -114, r + Math.sin(tf * 30) * .8, a - .9, a + .9); ctx.stroke(); }
+  }
+  drawGear(S);
+  ctx.restore();
+}
+// sparks: a looping burst at a point (rails, sensor) — t drives it, so a frozen t freezes it
+function burst(x, y, t, n = 22, spread = 1) {
+  ctx.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + i * 1.7, v = .4 + ((i * 37) % 10) / 10, u = (t * 2.2 + i * .13) % 1;
+    const px = x + Math.cos(a) * u * v * 46 * spread, py = y - u * u * -70 + Math.sin(a) * 12 * u, k = 1 - u;
+    ctx.strokeStyle = `rgba(255,${200 + (i * 13) % 50},120,${.95 * k})`; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - Math.cos(a) * 5, py - 4); ctx.stroke();
+    blot(ctx, px, py, 5, '255,170,70', .3 * k);
+  }
+}
+// the cold-open sparks: each leaves the falling cabin and flies on its own, so they trail above it
+function fallSparks(t) {
+  const tt = Math.min(t, FREEZE);
+  ctx.lineCap = 'round';
+  for (let i = 0; ; i++) {
+    const te = SNAP + .3 + i * .016; if (te > FREEZE) break;
+    const age = tt - te; if (age < 0 || age > .34) continue;
+    const side = i % 2 ? 1 : -1, ey = cabY(te) + (i % 4 < 2 ? 2 : -CABH);
+    const vx = side * (50 + 150 * hash(i)), vy = -(60 + 260 * hash(i + 7)) + cabV(te) * .25;
+    const x = CX + side * 100 + vx * age, y = ey + vy * age + 500 * age * age, k = 1 - age / .34;
+    ctx.strokeStyle = `rgba(255,${200 + 40 * hash(i + 3) | 0},120,${.95 * k})`; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - vx * .025, y - (vy + 1000 * age) * .025); ctx.stroke();
+    blot(ctx, x, y, 7, '255,170,70', .35 * k);
+  }
+}
+
+// ---------- ⑧b mechanism close-ups: technical sketches in their own 720 × 1280 space, in the same ink and wash ----------
+// Each draws one moment from a state. frame() shows one instead of the building when a shot returns `macro`.
+const MW = 720, MH = 1280, MBG = {}, COOL = '150,170,200', WARM = '214,184,140';
+function macroBg(tint) {                                 // paper, a big soft wash and a faint drafting grid, baked once per tint
+  if (!MBG[tint]) {
+    const TS = 2, c = makeCanvas(MW * TS, MH * TS), g = c.getContext('2d'), r = rng(tint.length * 17 + 3);
+    g.TS = TS; g.scale(TS, TS);
+    g.fillStyle = PAPER; g.fillRect(0, 0, MW, MH);
+    for (let i = 0; i < 140; i++) blot(g, r() * MW, r() * MH, 60 + r() * 240, r() < .6 ? tint : '255,252,242', .05 + r() * .09);
+    g.strokeStyle = `rgba(${INK},.07)`; g.lineWidth = 1;
+    for (let x = 0; x <= MW; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, MH); g.stroke(); }
+    for (let y = 0; y <= MH; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(MW, y); g.stroke(); }
+    specks(g, 6000, 0, 0, MW, MH, ['120,100,80', PAPER_RGB], r);
+    MBG[tint] = c;
+  }
+  return MBG[tint];
+}
+const circ = (x, y, r) => { const p = new Path2D(); p.arc(x, y, r, 0, TAU); return p; };
+const rectP = (x, y, w, h) => { const p = new Path2D(); p.rect(x, y, w, h); return p; };
+const polyP = pts => { const p = new Path2D(); pts.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); return p; };
+const lerpPt = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
+// a solid part: a flat wash, lit from the top left and shaded away from it, then inked
+function part(path, fill, [x, y, w, h], lw = 2.4) {
+  const m = Math.max(w, h);
+  ctx.fillStyle = fill; ctx.fill(path);
+  ctx.save(); ctx.clip(path); blot(ctx, x + w * .25, y + h * .2, m * .75, '255,255,255', .32); blot(ctx, x + w * .9, y + h * .95, m * .8, '20,22,34', .26); ctx.restore();
+  ink(ctx, path, lw, .9);
+}
+function spring(x0, y0, x1, y1, n, amp, col = '#5a6270', lw = 5) {   // a coil spring, as a zigzag between two points
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, p = new Path2D();
+  p.moveTo(x0, y0);
+  for (let i = 1; i < n * 2; i++) { const k = i / (n * 2), s = i % 2 ? amp : -amp; p.lineTo(x0 + dx * k - uy * s, y0 + dy * k + ux * s); }
+  p.lineTo(x1, y1);
+  ctx.lineJoin = 'round'; ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = lw + 3; ctx.stroke(p); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(p);
+}
+function arrow(x0, y0, x1, y1, a = 1, col = ORANGE, w = 6) {
+  if (a <= 0) return;
+  const ang = Math.atan2(y1 - y0, x1 - x0), h = 22;
+  ctx.save(); ctx.globalAlpha *= a; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - Math.cos(ang) * h * .6, y1 - Math.sin(ang) * h * .6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - Math.cos(ang - .45) * h, y1 - Math.sin(ang - .45) * h); ctx.lineTo(x1 - Math.cos(ang + .45) * h, y1 - Math.sin(ang + .45) * h); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function ropeV(x, y0, y1, off, w = 16, glow = 0) {      // a steel rope running vertically; its lay (the twist marks) travels with it
+  if (glow > 0) { ctx.strokeStyle = `rgba(255,140,50,${.4 * glow})`; ctx.lineWidth = w + 16; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); }
+  ctx.fillStyle = '#4a505c'; ctx.fillRect(x - w / 2, y0, w, y1 - y0);
+  ctx.save(); ctx.beginPath(); ctx.rect(x - w / 2, y0, w, y1 - y0); ctx.clip();
+  ctx.strokeStyle = 'rgba(225,230,238,.5)'; ctx.lineWidth = 2.2;
+  for (let y = y0 - 20 + ((off % 14) + 14) % 14; y < y1 + 20; y += 14) { ctx.beginPath(); ctx.moveTo(x - w / 2, y); ctx.lineTo(x + w / 2, y - 9); ctx.stroke(); }
+  ctx.restore();
+  ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 2; ctx.strokeRect(x - w / 2, y0, w, y1 - y0);
+}
+const mText = (txt, x, y, size, col, w = 600) => { ctx.save(); ctx.font = `${w} ${size}px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(txt, x, y); ctx.restore(); };
+
+// Exploded views: each close-up first comes apart along its own axes (st.ex = 1) so every inner part can be seen and named,
+// then goes back together (st.ex = 0) and works. guide() draws the dashed line from a part back to where it fits.
+function guide(ax, ay, bx, by, ex) {
+  if (ex < .05) return;
+  ctx.save(); ctx.globalAlpha *= clamp(ex * 2); ctx.setLineDash([7, 7]); ctx.strokeStyle = `rgba(${INK},.45)`; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.restore();
+}
+function wire(x, y, r = 25) {                            // one steel wire, seen end-on
+  const gr = ctx.createRadialGradient(x - r * .32, y - r * .36, 1, x, y, r + 1); gr.addColorStop(0, '#f4f6f9'); gr.addColorStop(.6, '#9aa4b2'); gr.addColorStop(1, '#5c6572');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.7)`; ctx.lineWidth = 1.4; ctx.stroke();
+}
+
+// 1 · a steel wire rope. Top: a length of it, strands laid in a twist, one strand pulled out of the cut end with its wires splayed.
+// Below: the cut end magnified. Exploded, the six strands move out from the core and each strand's wires open up.  st: open, ex
+const RP_Y = 620;
+function ropeGeo(t, ex) {                                // where the parts are, for the drawing and the labels
+  const a0 = t * .1, ds = 148 + 96 * ex, dw = 52 + 20 * ex;
+  const strands = [...Array(6)].map((_, i) => { const a = a0 + i * TAU / 6; return { a, x: 360 + Math.cos(a) * ds, y: RP_Y + Math.sin(a) * ds }; });
+  const wires = s => [...Array(7)].map((_, j) => { const wa = a0 * 1.6 + j * TAU / 6; return j ? [s.x + Math.cos(wa) * dw, s.y + Math.sin(wa) * dw] : [s.x, s.y]; });
+  return { strands, wires, core: [360, RP_Y] };
+}
+function mRope(st, t) {
+  const y = 140, hw = 58, lay = t * 30, ex = clamp(st.ex);
+  const body = rectP(-10, y - hw, 560, hw * 2);
+  ctx.fillStyle = '#6d7684'; ctx.fill(body);
+  ctx.save(); ctx.clip(body);
+  for (let x = -120 + (lay % 44); x < 600; x += 44) {     // strands laid at an angle, each a band of wires
+    ctx.fillStyle = 'rgba(200,208,220,.55)'; ctx.beginPath(); ctx.moveTo(x, y - hw); ctx.lineTo(x + 22, y - hw); ctx.lineTo(x + 92, y + hw); ctx.lineTo(x + 70, y + hw); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(40,44,54,.55)'; ctx.lineWidth = 1.4;
+    for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x + 22 + k * 5.5, y - hw); ctx.lineTo(x + 92 + k * 5.5, y + hw); ctx.stroke(); }
+  }
+  blot(ctx, 200, y - hw * .6, 160, '255,255,255', .25); blot(ctx, 300, y + hw, 200, '20,22,34', .3);
+  ctx.restore(); ink(ctx, body, 2.6, .9);
+  // one strand pulled out of the end, its wires splaying apart as the view explodes
+  for (let k = 0; k < 7; k++) {
+    const a = (k - 3) * .09 * (.3 + ex), p = new Path2D(); p.moveTo(548, y + 20); p.quadraticCurveTo(600, y + 30, 600 + Math.cos(a) * 110, y + 40 + Math.sin(a) * 140);
+    ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 7; ctx.stroke(p); ctx.strokeStyle = k % 2 ? '#c9d0da' : '#aeb6c2'; ctx.lineWidth = 4.5; ctx.stroke(p);
+  }
+  const face = new Path2D(); face.ellipse(550, y, 20, hw, 0, 0, TAU); ctx.fillStyle = '#9aa3b0'; ctx.fill(face); ink(ctx, face, 2.2, .9);
+  ctx.setLineDash([8, 7]); ctx.strokeStyle = `rgba(${INK},.45)`; ctx.lineWidth = 2;   // the magnifier lines down to the cross-section
+  ctx.beginPath(); ctx.moveTo(550, y - hw); ctx.lineTo(120, RP_Y - 250); ctx.moveTo(550, y + hw); ctx.lineTo(600, RP_Y - 250); ctx.stroke(); ctx.setLineDash([]);
+  const G = ropeGeo(t, ex), grow = E.out(clamp(st.open));
+  ctx.save(); ctx.translate(360, RP_Y); ctx.scale(grow, grow); ctx.translate(-360, RP_Y * -1);
+  ctx.globalAlpha = 1 - ex; part(circ(360, RP_Y, 250), '#d9dde3', [110, RP_Y - 250, 500, 500], 3); ctx.globalAlpha = 1;   // the rope's outer edge (gone when exploded)
+  part(circ(360, RP_Y, 66), '#b98a5a', [294, RP_Y - 66, 132, 132]);                                  // the core
+  ctx.strokeStyle = 'rgba(90,60,30,.5)'; ctx.lineWidth = 1.2;
+  for (let k = 0; k < 9; k++) { ctx.beginPath(); ctx.arc(360, RP_Y, 10 + k * 6.3, k, k + 4); ctx.stroke(); }
+  for (const s of G.strands) {
+    guide(360 + Math.cos(s.a) * 70, RP_Y + Math.sin(s.a) * 70, s.x - Math.cos(s.a) * 80, s.y - Math.sin(s.a) * 80, ex);
+    const r = 80 + 20 * ex; ctx.globalAlpha = 1 - .5 * ex; part(circ(s.x, s.y, r), '#aeb6c2', [s.x - r, s.y - r, 2 * r, 2 * r], 2.4); ctx.globalAlpha = 1;
+    for (const [wx, wy] of G.wires(s)) wire(wx, wy);
+  }
+  ctx.restore();
+}
+
+// 2 · the governor, opened up. A wheel driven by its own rope loop, a ring of ratchet teeth on its face. Two flyweights on pins
+// swing out against a spring as it spins faster; past the limit they knock the trip lever down, its pawl drops into the ratchet
+// (the wheel stops), and the linkage closes the jaws on the rope.  st: ang, k (speed ÷ trip speed), trip, clamp, rope, ex
+const GV = { x: 360, y: 640, R: 190 };
+const GOV_LEVER = [GV.x + 150, GV.y - GV.R - 70], GOV_JAW = [GV.x + GV.R + 4, GV.y + 230];
+const GOV_SHOW = [[70, 330], [420, 1010]];              // where the two flyweights lie, flat, in the exploded view: clear of the wheel
+function govFly(st) {                                    // each flyweight: its pin, its tip and its angle (laid out flat when exploded)
+  const sw = .12 + .62 * clamp(st.k, 0, 1.15), ex = E.inOut(clamp(st.ex ?? 0));
+  return [0, 1].map(i => {
+    const a = st.ang + i * Math.PI, dx = -Math.sin(a), dy = Math.cos(a), home = [GV.x + dx * 60, GV.y + dy * 60];
+    const pin = lerpPt(home, GOV_SHOW[i], ex), b = lerp(a + sw, 0, ex);
+    return { pin, tip: [pin[0] + Math.cos(b) * 132, pin[1] + Math.sin(b) * 132], b, home };
+  });
+}
+const govLeverAng = st => Math.PI + .2 - .34 * clamp(st.trip);   // up and clear, then down onto the ratchet
+function govParts(st) {                                  // where the separate parts sit (they lift away when exploded)
+  const ex = clamp(st.ex ?? 0);
+  return { lever: [GOV_LEVER[0], GOV_LEVER[1] - 110 * ex], jaw: [GOV_JAW[0] + 50 * ex, GOV_JAW[1]], spring: [[80, 190], [300, 190]] };
+}
+function govSpring(st) {                                 // the spring's two ends: between the weights, or laid out flat above the wheel
+  const fl = govFly({ ...st, ex: 0 }), P = govParts(st), ex = E.inOut(clamp(st.ex ?? 0));
+  return [lerpPt(lerpPt(fl[0].pin, fl[0].tip, .5), P.spring[0], ex), lerpPt(lerpPt(fl[1].pin, fl[1].tip, .5), P.spring[1], ex)];
+}
+function mGov(st, t) {
+  const { x: cx, y: cy, R } = GV, ex = clamp(st.ex ?? 0), P = govParts(st);
+  ropeV(cx - R - 4, cy, MH + 10, st.rope, 18);
+  ropeV(cx + R + 4, cy, MH + 10, -st.rope, 18, st.clamp);
+  part(rectP(cx - 40, cy, 80, 330), '#7d8794', [cx - 40, cy, 80, 330]);
+  part(rectP(cx - 270, cy + 320, 540, 50), '#6f7884', [cx - 270, cy + 320, 540, 50]);
+  ctx.save(); ctx.translate(cx, cy);
+  part(circ(0, 0, R + 16), '#8a94a2', [-R, -R, 2 * R, 2 * R], 2.6);
+  ctx.strokeStyle = '#3f4652'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, R + 4, 0, TAU); ctx.stroke();   // the rope groove
+  ctx.rotate(st.ang);
+  part(circ(0, 0, R - 14), '#c3cad4', [-R, -R, 2 * R, 2 * R]);
+  ctx.fillStyle = '#5c6572'; ctx.strokeStyle = `rgba(${INK},.8)`; ctx.lineWidth = 1.2;   // the ratchet: saw teeth round the face
+  for (let k = 0; k < 28; k++) { const a = k * TAU / 28, b = a + TAU / 28; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (R - 16), Math.sin(a) * (R - 16)); ctx.lineTo(Math.cos(a + .03) * (R - 40), Math.sin(a + .03) * (R - 40)); ctx.lineTo(Math.cos(b) * (R - 16), Math.sin(b) * (R - 16)); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  part(circ(0, 0, R - 44), '#d3d9e1', [-R, -R, 2 * R, 2 * R], 1.6);
+  ctx.restore();
+  const fl = govFly(st);
+  // the spring between the weights (laid out above the wheel when exploded)
+  const sa = govSpring(st)[0], sb = govSpring(st)[1];
+  guide(cx, cy, (sa[0] + sb[0]) / 2, sa[1], ex);
+  spring(sa[0], sa[1], sb[0], sb[1], 9, 10);
+  for (const { pin, b, home } of fl) {
+    guide(...home, ...pin, ex);
+    part(circ(...home, 9), '#3a3f48', [home[0] - 9, home[1] - 9, 18, 18], 1.6);
+    ctx.save(); ctx.translate(...pin); ctx.rotate(b);
+    part(polyP([[-10, -12], [100, -14], [124, -28], [150, 0], [124, 28], [100, 14], [-10, 12]]), '#d9452b', [-10, -28, 160, 56], 2.4);
+    ctx.restore();
+    part(circ(...pin, 8), '#3a3f48', [pin[0] - 8, pin[1] - 8, 16, 16], 1.4);
+  }
+  part(circ(cx, cy, 26), '#3a3f48', [cx - 26, cy - 26, 52, 52]);
+  // the trip lever and its pawl
+  const [lx, ly] = P.lever, la = govLeverAng(st);
+  guide(...GOV_LEVER, lx, ly, ex);
+  ctx.save(); ctx.translate(lx, ly); ctx.rotate(la);
+  part(polyP([[0, -9], [205, -7], [215, 0], [205, 7], [0, 9]]), '#e8b40c', [0, -9, 215, 18], 2.2);
+  part(polyP([[196, 4], [222, 4], [212, 34]]), '#3a3f48', [196, 4, 26, 30], 1.6);   // the pawl
+  ctx.restore(); part(circ(lx, ly, 13), '#3a3f48', [lx - 13, ly - 13, 26, 26], 1.6);
+  // the linkage round to the jaws on the right-hand rope; they close on the clamp
+  const [jx, jy] = P.jaw, gap = 48 - 30 * st.clamp;
+  guide(...GOV_JAW, jx, jy, ex);
+  if (ex < .5) { ctx.save(); ctx.globalAlpha *= 1 - ex * 2; ctx.strokeStyle = `rgba(${INK},.75)`; ctx.lineWidth = 4; ctx.setLineDash([12, 8]); ctx.beginPath(); ctx.moveTo(lx + 14, ly); ctx.lineTo(jx + 110, ly); ctx.lineTo(jx + 110, jy); ctx.lineTo(jx + gap + 40, jy); ctx.stroke(); ctx.restore(); }
+  for (const sd of [-1, 1]) { const x = sd < 0 ? jx - gap - 40 : jx + gap; part(rectP(x, jy - 55, 40, 110), '#3a3f48', [x, jy - 55, 40, 110], 2.2); ctx.fillStyle = 'rgba(200,206,214,.6)'; for (let k = 0; k < 5; k++) ctx.fillRect(sd < 0 ? x + 34 : x + 2, jy - 45 + k * 20, 4, 10); }
+  if (st.clamp > .5) blot(ctx, GOV_JAW[0], jy, 80, '255,140,40', .55 * st.clamp);
+}
+
+// 3 · the safety gear, in section and opened up: a guide rail; either side of it a housing bolted under the cabin with a tapered
+// pocket; a wedge in each pocket; under them a crossbar on the lift rod that the governor rope pulls. Exploded, the housings
+// and wedges slide out sideways and the rod drops away. Working, the rod lifts the wedges up the taper and they pinch the rail.
+// st: wedge 0..1, rail (travel), heat, v, ex
+const GR = { x: 360, w: 44 };
+const gearWedgeY = st => 800 - 240 * E.inOut(clamp(st.wedge)) + 60 * clamp(st.ex ?? 0);   // the bottom of the wedges
+function mGear(st, t) {
+  const { x: rx, w: rw } = GR, ex = clamp(st.ex ?? 0), wy = gearWedgeY(st), gap = 16 * (1 - clamp(st.wedge)), face = rx + rw / 2, drop = 110 * ex;
+  const taper = y => face + 40 + clamp((y - 400) / 420) * 50;
+  // the lift rod and the crossbar under both wedges (behind the rail); they drop away when exploded
+  part(rectP(rx - 236, wy + 8 + drop, 472, 22), '#7d8794', [rx - 236, wy + 8 + drop, 472, 22], 2);
+  part(rectP(rx + 220, 140 + drop, 20, wy - 112), '#8f98a4', [rx + 220, 140 + drop, 20, wy - 112], 2);
+  arrow(rx + 285, wy - 60, rx + 285, wy - 200, clamp(st.wedge * 3) * (1 - clamp((st.wedge - .9) * 10)));
+  const rail = rectP(rx - rw / 2, -10, rw, MH + 20);
+  part(rail, '#9aa3ae', [rx - rw / 2, 0, rw, MH]);
+  ctx.save(); ctx.clip(rail);
+  for (let y = ((st.rail % 160) + 160) % 160 - 160; y < MH; y += 160) { ctx.fillStyle = 'rgba(40,44,52,.5)'; ctx.fillRect(rx - rw / 2, y, rw, 3); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(rx - 6, y + 40, 3, 60); }
+  if (st.heat > 0) { const g = ctx.createLinearGradient(0, wy - 300, 0, wy + 300); g.addColorStop(0, 'rgba(255,110,30,0)'); g.addColorStop(.5, `rgba(255,110,30,${.75 * st.heat})`); g.addColorStop(1, 'rgba(255,110,30,0)'); ctx.fillStyle = g; ctx.fillRect(rx - rw / 2, wy - 300, rw, 600); }
+  ctx.restore();
+  part(rectP(-10, 40, MW + 20, 110), '#5c636e', [0, 40, MW, 110]);                        // the cabin floor
+  for (const sd of [-1, 1]) {                                                              // the left side is the right side mirrored
+    ctx.save(); ctx.translate(rx, 0); ctx.scale(sd, 1); ctx.translate(-rx, 0);
+    const hx = 130 * ex, wx = 70 * ex;
+    guide(face + 120, 150, face + 120 + hx, 150, ex);
+    ctx.save(); ctx.translate(hx, 0);
+    part(polyP([[face + 40, 150], [rx + 190, 150], [rx + 190, 830], [face + 90, 830], [face + 40, 400]]), '#7d8794', [face + 40, 150, 150, 680], 2.6);
+    ctx.fillStyle = 'rgba(30,32,40,.35)'; ctx.beginPath(); ctx.moveTo(face + 40, 400); ctx.lineTo(face + 90, 830); ctx.lineTo(face + 60, 830); ctx.lineTo(face + 28, 400); ctx.closePath(); ctx.fill();
+    for (const by of [190, 250]) part(circ(rx + 160, by, 9), '#3a3f48', [rx + 151, by - 9, 18, 18], 1.2);   // bolts to the cabin
+    ctx.restore();
+    guide(face + 20, wy - 95, face + 20 + wx, wy - 95, ex);
+    ctx.save(); ctx.translate(wx, 0);
+    part(polyP([[face + gap, wy - 190], [taper(wy - 190) + gap * .4, wy - 190], [taper(wy) + gap * .4, wy], [face + gap, wy]]), '#f2c230', [face, wy - 190, 70, 190], 2.4);
+    ctx.fillStyle = 'rgba(30,28,34,.55)'; for (let k = 0; k < 6; k++) ctx.fillRect(face + gap + 3, wy - 178 + k * 30, 7, 15);   // the gripping teeth
+    part(rectP(face + 10, wy, 26, 10), '#3a3f48', [face + 10, wy, 26, 10], 1.4);
+    ctx.restore();
+    ctx.restore();
+  }
+  arrow(640, 220, 640, 380, st.v > .05 ? 1 : 0, '#5a6fb0', 7);   // the cabin falling
+  if (st.wedge > .7 && st.v > .02) { burst(rx - rw / 2, wy - 90, t, 20, 2.2); burst(rx + rw / 2, wy - 90, t + .4, 20, 2.2); }
+}
+
+// 4 · an oil buffer, cut open: the cabin lands on a pad on a plunger; the plunger drives a piston down into oil, and the oil can
+// only escape up through small holes in the piston, so it stops softly. A spring pushes it back up after. Exploded, the plunger
+// and piston lift out of the cylinder (the holes in view) and the spring moves aside.  st: sq, flow, cab, ex
+const BF_TOP = 620, BF_W = 250;
+const bufPist = st => BF_TOP + 70 + 230 * st.sq - 300 * clamp(st.ex ?? 0);
+function mBuffer(st, t) {
+  const cx = 360, bot = 1200, ex = clamp(st.ex ?? 0), lift = 300 * ex, travel = 230 * st.sq, padY = 440 + travel - lift, pist = bufPist(st), cabB = Math.min(440 + travel - 24, st.cab);
+  part(rectP(70, cabB - 170 - lift * .6, 580, 170), '#5c636e', [70, cabB - 170, 580, 170]);   // the cabin's underside (out of the way when exploded)
+  part(rectP(cx - BF_W / 2 - 18, BF_TOP, BF_W + 36, bot - BF_TOP + 18), '#8f98a4', [cx - BF_W / 2, BF_TOP, BF_W, bot - BF_TOP]);
+  const inner = rectP(cx - BF_W / 2, BF_TOP + 14, BF_W, bot - BF_TOP - 14);
+  ctx.fillStyle = '#e9e3d6'; ctx.fill(inner);
+  ctx.save(); ctx.clip(inner);
+  const oilTop = Math.max(BF_TOP + 14, pist + 30);
+  part(rectP(cx - BF_W / 2, oilTop, BF_W, bot - oilTop), '#d79a2e', [cx - BF_W / 2, oilTop, BF_W, bot - oilTop], 0);
+  const up = 150 * st.sq;
+  if (up > 1) { ctx.fillStyle = 'rgba(226,170,64,.9)'; ctx.fillRect(cx - BF_W / 2, pist - up, BF_W, up); }
+  for (let i = 0; i < 18 * st.flow; i++) {                 // jets through the holes
+    const k = (t * 2.6 + hash(i)) % 1, hx = cx + [-80, 0, 80][i % 3] + (hash(i + 3) - .5) * 10;
+    ctx.fillStyle = `rgba(200,130,30,${.9 * (1 - k)})`; ctx.beginPath(); ctx.ellipse(hx, pist - k * 110, 5, 9, 0, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+  ink(ctx, inner, 2, .8);
+  // the piston: three gaps in it are the holes
+  guide(cx, BF_TOP + 70, cx, pist, ex);
+  ctx.fillStyle = '#3a3f48';
+  for (const [a, b] of [[-BF_W / 2, -92], [-68, -12], [12, 68], [92, BF_W / 2]]) ctx.fillRect(cx + a, pist, b - a, 30);
+  ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 2; ctx.strokeRect(cx - BF_W / 2, pist, BF_W, 30);
+  if (ex > .3) { ctx.save(); ctx.globalAlpha = clamp((ex - .3) * 2); for (const hx of [-80, 0, 80]) { ctx.fillStyle = '#e9e3d6'; ctx.beginPath(); ctx.ellipse(cx + hx, pist + 15, 10, 6, 0, 0, TAU); ctx.fill(); ink(ctx, (() => { const p = new Path2D(); p.ellipse(cx + hx, pist + 15, 10, 6, 0, 0, TAU); return p; })(), 1.4, .8); } ctx.restore(); }
+  part(rectP(cx - 22, padY, 44, pist - padY), '#b5bec9', [cx - 22, padY, 44, pist - padY], 2);   // the plunger rod
+  part(rectP(cx - 80, padY - 24, 160, 26), '#2b2729', [cx - 80, padY - 24, 160, 26], 2);           // the rubber pad
+  const sx = cx - 230 * ex, y0 = lerp(440 + travel - 18, BF_TOP - 280, ex), y1 = lerp(BF_TOP - 2, BF_TOP - 60, ex);   // the return spring, moved aside when exploded
+  guide(cx - 60, BF_TOP - 60, sx + 60, (y0 + y1) / 2, ex);
+  spring(sx, y0, sx, y1, 7, 52, '#6f7884', 6);
+}
+
+// 5 · the motor brake, opened up: a drum on the motor shaft; two shoes with friction linings on arms pivoted at the bottom; a spring
+// across the arm tops always pulling them shut; an electromagnet between them that pushes them open only while it has power.
+// Exploded, the arms swing out, the spring and magnet lift away. Power off → the spring wins → the drum stops.  st: ang, open, power, ex
+const BK = { x: 360, y: 700, R: 160, pivY: 1080, top: 200, arm: 230 };
+const bkTopX = (sd, open) => BK.x + sd * (BK.arm + open * 26 * (BK.pivY - BK.top) / 700);
+function mBrake(st, t) {
+  const { x: cx, y: cy, R } = BK, ex = clamp(st.ex ?? 0), open = clamp(st.open), pw = clamp(st.power), out = 120 * ex, up = 150 * ex;
+  ctx.save(); ctx.translate(cx, cy);                       // the drum, turning with the motor
+  part(circ(0, 0, R), '#a7aeb6', [-R, -R, 2 * R, 2 * R], 3);
+  ctx.rotate(st.ang);
+  for (let k = 0; k < 6; k++) { ctx.rotate(TAU / 6); ctx.fillStyle = 'rgba(60,64,72,.7)'; ctx.beginPath(); ctx.arc(100, 0, 13, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(-R + 10, -4, 40, 8);
+  ctx.restore();
+  part(circ(cx, cy, 44), '#3a3f48', [cx - 44, cy - 44, 88, 88]);
+  for (const sd of [-1, 1]) {                              // an arm on a pivot at the bottom, its shoe and lining against the drum
+    const px = cx + sd * (BK.arm + out), tilt = sd * open * 26 / 700;
+    guide(cx + sd * (R + 20), cy, cx + sd * (R + 20 + out), cy, ex);
+    ctx.save(); ctx.translate(px, BK.pivY); ctx.rotate(tilt);
+    part(rectP(-14, BK.top - BK.pivY, 28, BK.pivY - BK.top), '#8f98a4', [-14, BK.top - BK.pivY, 28, BK.pivY - BK.top], 2.2);
+    const dx = cx + sd * out - px, dy = cy - BK.pivY;
+    part(rectP(sd < 0 ? 0 : -48, dy - 18, 48, 36), '#7d8794', [-48, dy - 18, 96, 36], 1.6);
+    const a0 = sd < 0 ? Math.PI - .7 : -.7;
+    const shoe = new Path2D(); shoe.arc(dx, dy, R + 32, a0, a0 + 1.4); shoe.arc(dx, dy, R + 12, a0 + 1.4, a0, true); shoe.closePath();
+    part(shoe, '#d9452b', [dx - R, dy - R, 2 * R, 2 * R], 2.2);
+    const lining = new Path2D(); lining.arc(dx, dy, R + 12, a0 + .05, a0 + 1.35); lining.arc(dx, dy, R + 3, a0 + 1.35, a0 + .05, true); lining.closePath();
+    ctx.fillStyle = '#4a3a30'; ctx.fill(lining); ink(ctx, lining, 1.2, .8);                         // the friction lining
+    ctx.restore();
+    part(circ(px, BK.pivY, 14), '#3a3f48', [px - 14, BK.pivY - 14, 28, 28], 1.6);
+  }
+  const xl = bkTopX(-1, open) - out, xr = bkTopX(1, open) + out;
+  // the electromagnet: lit while powered, its plungers pushing the arms apart (lifted clear when exploded)
+  const my = 260 - up * .5;
+  guide(cx, 315, cx, my + 55, ex);
+  if (pw > 0) blot(ctx, cx, my + 55, 150, '90,160,255', .5 * pw);
+  part(rectP(cx - 80, my, 160, 110), pw > .5 ? '#5a7fd0' : '#7d8794', [cx - 80, my, 160, 110], 2.4);
+  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 3; for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.moveTo(cx - 60 + k * 24, my + 8); ctx.lineTo(cx - 60 + k * 24, my + 102); ctx.stroke(); }
+  if (ex < .5) for (const [x0, x1] of [[cx - 80, xl + 14], [cx + 80, xr - 14]]) part(rectP(Math.min(x0, x1), my + 45, Math.abs(x1 - x0), 18), '#b5bec9', [Math.min(x0, x1), my + 45, Math.abs(x1 - x0), 18], 1.6);
+  ctx.strokeStyle = pw > .5 ? '#2e6fd0' : 'rgba(30,28,34,.5)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx, my); ctx.lineTo(cx, 120 - up * .3); ctx.lineTo(cx + 150, 120 - up * .3); ctx.stroke();   // the power lead
+  if (pw > .5) { const ly = 92 - up * .3; ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.moveTo(cx + 170, ly); ctx.lineTo(cx + 150, ly + 34); ctx.lineTo(cx + 166, ly + 34); ctx.lineTo(cx + 152, ly + 64); ctx.lineTo(cx + 186, ly + 24); ctx.lineTo(cx + 170, ly + 24); ctx.closePath(); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 2; ctx.stroke(); }
+  const sy = 225 - up;                                     // the spring across the top, always pulling the arms in
+  guide(xl + 14, 225, xl + 14, sy, ex); guide(xr - 14, 225, xr - 14, sy, ex);
+  spring(xl + 14, sy, xr - 14, sy, 12, 16, '#5a6270', 6);
+}
+
+// 6 · the door interlock: a contact in the landing door's lock. Door shut → contact closed → the controller lets the lift move.
+// Door open → contact open → STOP. A bypass wire across the contact tells it "shut" while the door is open.  st: bypass 0..1
+function mLock(st, t) {
+  const on = st.bypass > .5;
+  // the doorway: the empty shaft behind, the door panel slid open to the right
+  const hole = rectP(110, 140, 300, 420);
+  const g = ctx.createLinearGradient(0, 140, 0, 560); g.addColorStop(0, '#4a5266'); g.addColorStop(1, '#232838');
+  ctx.fillStyle = g; ctx.fill(hole); ink(ctx, hole, 3, .9);
+  part(rectP(410, 150, 200, 410), '#b5bec9', [410, 150, 200, 410], 2.6);
+  part(rectP(90, 110, 540, 30), '#6f7884', [90, 110, 540, 30], 2.2);                     // the door track and header
+  // the lock's contact: two terminals on a switch block; the door's bridge piece is away with the door
+  part(rectP(130, 170, 170, 80), '#2f343c', [130, 170, 170, 80], 2);
+  for (const x of [170, 260]) part(circ(x, 210, 16), '#c9a046', [x - 16, 194, 32, 32], 1.6);
+  part(rectP(440, 196, 100, 26), '#c9a046', [440, 196, 100, 26], 1.6);                   // the bridge, on the open door
+  // wires from the terminals down to the controller
+  ctx.lineWidth = 6; ctx.lineCap = 'round';
+  for (const [x, col] of [[170, '#c4382a'], [260, '#2e6fd0']]) { ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(x, 226); ctx.lineTo(x, 680); ctx.stroke(); }
+  // the bypass wire, clipped across the two terminals
+  if (st.bypass > 0) {
+    const k = clamp(st.bypass), p = new Path2D(); p.moveTo(170, 196); p.bezierCurveTo(170, 120 - 30 * k, 260, 120 - 30 * k, 260, 196);
+    ctx.save(); ctx.setLineDash([400 * k, 400]); ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 10; ctx.stroke(p); ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 6; ctx.stroke(p); ctx.restore();
+    for (const x of [170, 260]) part(rectP(x - 10, 186, 20, 22), '#d9452b', [x - 10, 186, 20, 22], 1.4);
+  }
+  // the controller: STOP while the contact is open, GO once it reads "closed"
+  part(rectP(110, 680, 500, 190), '#3a3f48', [110, 680, 500, 190], 2.6);
+  if (!on || hash(Math.floor(t * 8)) > .2) blot(ctx, 470, 775, 80, on ? '90,230,120' : '255,70,50', .7);
+  part(circ(470, 775, 44), on ? '#2fbf6a' : '#e5432b', [426, 731, 88, 88], 2);
+  mText('LIFT CONTROLLER', 260, 720, 22, 'rgba(255,255,255,.8)', 600);
+  mText(on ? 'GO' : 'STOP', 260, 790, 54, on ? '#7dffb0' : '#ff8a70', 600);
+  if (on && st.spark) { burst(170, 196, t, 14, 1.2); burst(260, 196, t + .3, 14, 1.2); }
+}
+const MACROS = { rope: mRope, gov: mGov, gear: mGear, buffer: mBuffer, brake: mBrake, lock: mLock };
+
+// ---------- ⑨ overlays in film space (1080 × 1920, scaled to the canvas) ----------
+const SANS = 'Geist, Inter, sans-serif';
+const E = { out: x => 1 - Math.pow(1 - clamp(x), 3), inOut: x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; } };
+const ramp = (t, a, b, v0 = 0, v1 = 1, e = E.out) => lerp(v0, v1, e(clamp((t - a) / (b - a))));
+let SC = 1;                                              // canvas px per film px
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function icon(kind, x, y, size) {
+  ctx.fillStyle = kind === 'no' ? '#E5432B' : '#1E9E5A'; ctx.beginPath(); ctx.arc(x + size / 2, y + size / 2, size * .44, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = size * .1; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath();
+  const q = v => v * size / 48;
+  if (kind === 'no') { ctx.moveTo(x + q(15), y + q(15)); ctx.lineTo(x + q(33), y + q(33)); ctx.moveTo(x + q(33), y + q(15)); ctx.lineTo(x + q(15), y + q(33)); }
+  else { ctx.moveTo(x + q(13), y + q(25)); ctx.lineTo(x + q(21), y + q(33)); ctx.lineTo(x + q(35), y + q(16)); }
+  ctx.stroke();
+}
+// a card: lines = [{ size, weight, runs: [[text, colour?]], icon?, op? }]
+function card(t, lines, y = 330, tone = 'light') {
+  if (t <= 0) return;
+  const k = E.out(t / .35), s = SC;
+  ctx.save(); ctx.globalAlpha = k; ctx.textAlign = 'left';
+  let w = 0, h = 0; const dims = lines.map(L => {
+    ctx.font = `${L.weight || 600} ${L.size * s}px ${SANS}`;
+    const tw = L.runs.reduce((a, [tx]) => a + ctx.measureText(tx).width, 0) + (L.icon ? (L.size * 1.15 + 18) * s : 0);
+    w = Math.max(w, tw); const lh = (L.icon ? L.size * 1.25 : L.size * 1.25) * s; h += lh + (L.gap || 0) * s; return lh;
+  });
+  const pw = 34 * s, ph = 26 * s, bw = w + pw * 2, bh = h + ph * 2, bx = (cv.width - bw) / 2, by = (y + (1 - k) * 24) * s;
+  ctx.translate(cv.width / 2, by + bh / 2); ctx.scale(.96 + .04 * k, .96 + .04 * k); ctx.translate(-cv.width / 2, -(by + bh / 2));
+  ctx.shadowColor = 'rgba(0,0,0,.22)'; ctx.shadowBlur = 50 * s; ctx.shadowOffsetY = 18 * s;
+  ctx.fillStyle = tone === 'red' ? 'rgba(70,14,10,.88)' : 'rgba(255,255,255,.94)'; rr(bx, by, bw, bh, 30 * s); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  let yy = by + ph;
+  lines.forEach((L, i) => {
+    ctx.font = `${L.weight || 600} ${L.size * s}px ${SANS}`; ctx.textBaseline = 'middle';
+    let x = bx + pw; const cy = yy + dims[i] / 2;
+    if (L.icon) {
+      // iconT: seconds since the tick or cross is due (it stamps in on its word); before that an empty ring holds its place
+      const isz = L.size * 1.15 * s, ix = x + isz / 2, iy = cy - L.size * .58 * s + isz / 2, it = L.iconT ?? 1;
+      if (it > 0) { const z = lerp(1.9, 1, E.out(it / .16)); ctx.save(); ctx.globalAlpha = k * clamp(it / .06); ctx.translate(ix, iy); ctx.scale(z, z); icon(L.icon, -isz / 2, -isz / 2, isz); ctx.restore(); }
+      else { ctx.strokeStyle = tone === 'red' ? 'rgba(255,233,226,.35)' : 'rgba(20,19,18,.22)'; ctx.lineWidth = 2.5 * s; ctx.beginPath(); ctx.arc(ix, iy, isz * .42, 0, TAU); ctx.stroke(); }
+      x += (L.size * 1.15 + 18) * s;
+    }
+    ctx.globalAlpha = k * (L.op ?? 1);
+    for (const [tx, col] of L.runs) { ctx.fillStyle = col || (tone === 'red' ? '#FFE9E2' : '#141312'); ctx.fillText(tx, x, cy); x += ctx.measureText(tx).width; }
+    ctx.globalAlpha = k; yy += dims[i] + (L.gap || 0) * s;
+  });
+  ctx.restore();
+}
+// the four safety layers as a centred stack of numbered chips; markers with the same numbers sit on the painting.
+// Each chip pops in at its own time (narration seconds), so they land on the words; `broken` cracks on brokenAt.
+const LAYERS = ['Ropes', 'Governor + brakes', 'Buffers', 'Motor brake'];
+const LAYER_AT = [[CX, 760], [CX - 88, MIDY + 16], [CX, BUF_TOP], [492, 300]];
+function chipsAt(t, times, cam, broken = -1, brokenAt = Infinity) {
+  const s = SC;
+  LAYERS.forEach((l, i) => {
+    const k = ramp(t, times[i], times[i] + .3), bad = broken === i ? ramp(t, brokenAt, brokenAt + .25) : 0;
+    if (k <= 0) return;
+    const w = 560 * s, h = 86 * s, x = (1080 * s - w) / 2, y = (250 + i * 102) * s, red = bad > .5;
+    ctx.save(); ctx.globalAlpha = k * (1 - .3 * bad); ctx.translate(x + (1 - k) * -40 * s + w / 2, y + h / 2); ctx.rotate(bad * -.04); ctx.translate(-w / 2, -h / 2);
+    ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 30 * s; ctx.shadowOffsetY = 10 * s;
+    ctx.fillStyle = red ? 'rgba(120,20,12,.92)' : 'rgba(255,255,255,.94)'; rr(0, 0, w, h, 22 * s); ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.fillStyle = red ? '#FF6B4A' : ORANGE; ctx.beginPath(); ctx.arc(24 * s + 23 * s, h / 2, 23 * s, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `600 ${25 * s}px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), 47 * s, h / 2 + 1 * s);
+    ctx.textAlign = 'left'; ctx.fillStyle = red ? '#FFE9E2' : '#141312'; ctx.font = `500 ${31 * s}px ${SANS}`; ctx.fillText(l, 86 * s, h / 2 + 1 * s);
+    if (red) { const tw = ctx.measureText(l).width; ctx.strokeStyle = '#FFE9E2'; ctx.lineWidth = 2.5 * s; ctx.beginPath(); ctx.moveTo(84 * s, h / 2); ctx.lineTo(88 * s + tw, h / 2); ctx.stroke(); }
+    ctx.restore();
+    // matching marker on the painting
+    const [wx, wy] = LAYER_AT[i], [px, py] = toScreen(wx, wy, cam);
+    ctx.save(); ctx.globalAlpha = k; const r2 = 22 * s * (.6 + .4 * E.out((t - times[i]) / .3));
+    ctx.fillStyle = red ? '#FF6B4A' : ORANGE; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.arc(px, py, r2, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = `600 ${24 * s}px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(red ? '✕' : String(i + 1), px, py + 1 * s);
+    ctx.restore();
+  });
+}
+// a hand-lettered label pointing at a part of the painting
+function label(t, text, wx, wy, dx, dy, cam, tone) {
+  if (t <= 0) return;
+  const k = E.out(t / .35), s = SC, [px, py] = toScreen(wx, wy, cam);
+  ctx.save(); ctx.globalAlpha = k; ctx.font = `500 ${27 * s}px ${SANS}`; ctx.textAlign = 'left';
+  const tw = ctx.measureText(text).width, w = tw + 30 * s, h = 46 * s, lx = px + dx * s * k, ly = py + dy * s * k;
+  ctx.strokeStyle = tone === 'red' ? '#d8321f' : `rgba(${INK},.9)`; ctx.lineWidth = 2 * s; ctx.setLineDash([5 * s, 4 * s]);
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(lx, ly); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = tone === 'red' ? '#d8321f' : `rgba(${INK},.95)`; ctx.beginPath(); ctx.arc(px, py, 5 * s, 0, TAU); ctx.fill();
+  const bx = dx < 0 ? lx - w : lx, by = ly - h / 2;
+  ctx.fillStyle = tone === 'red' ? 'rgba(216,50,31,.95)' : 'rgba(250,246,236,.96)'; rr(bx, by, w, h, h / 2); ctx.fill();
+  ctx.lineWidth = 2 * s; ctx.stroke();
+  ctx.fillStyle = tone === 'red' ? '#fff' : '#141312'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 15 * s, ly + 1 * s);
+  ctx.restore();
+}
+function toScreen(wx, wy, cam) { return [K * W / 2 + (wx - cam.x) * K * cam.s, K * H / 2 + (wy - cam.y) * K * cam.s]; }
+
+// ---------- ⑩ narration: subtitles and word times ----------
+const LINES = [
+  [0.0, 3.41, "Lift lo meeru unnappudu, *cable* tegipothe emavuthundhi?"], [4.36, 7.28, "Chaala mandi anukuntaru, lift *kindhaki* paduthundhi ani."],
+  [7.98, 11.51, "Kaani nijaniki, lift lo *naalugu* safety layers untayi."], [12.2, 15.01, "Modhatidhi: lift *okka* cable meedha undadhu."],
+  [15.55, 22.24, "3 nunchi 8 steel ropes untayi, anni kalisi lift *baruvu* kanna chaala retlu ekkuva mostayi."], [22.82, 26.0, "Rendodhi: paina machine room lo unna *governor*."],
+  [26.57, 29.37, "Idhi lift *speed* ni eppudu choosthune untundhi."], [29.88, 32.11, "Lift speed limit kanna *ekkuva* aithe…"],
+  [32.51, 34.44, "Governor thana rope ni *pattukuntundhi*."], [34.88, 38.24, "Aa jerk tho, cabin kinda unna *safety brakes* pani chesthayi."],
+  [38.73, 42.46, "Ivi steel *rails* ni gattiga pattukuni, lift ni aapesthayi."], [42.95, 48.26, "Current poyina, ropes anni tegina, idhi *mechanical* ga pani chesthundhi."],
+  [48.76, 50.47, "Moododhi: shaft kinda unna *buffers*."], [50.93, 54.26, "Lift ekkuva kindhaki vellina, ivi *smooth* ga aaputhayi."],
+  [54.7, 57.25, "Naalugodhi: motor dhaggara unna *brake*."], [57.69, 60.81, "Current lekapothe, lift ekkadi kakkada *aagipothundhi*."],
+  [61.27, 63.96, "Mari… lift *accidents* enduku jaruguthunnayi?"], [64.52, 67.74, "Endhukante, ee layers lo edho okati *missing*."],
+  [68.21, 70.87, "Okati: sariga *maintenance* cheyyakapovadam."], [71.33, 75.36, "Rendu: license leni, safety gear leni *cheap* lifts."],
+  [75.74, 77.21, "Moodu: *overload*."], [77.62, 81.17, "Naalugu: anni kanna dangerous, door *problems*."],
+  [81.61, 84.88, "Cabin lekunda door open aithe, shaft lo *padipothaaru*."], [85.3, 87.92, "Inka, safety sensors ni *bypass* cheyyadam."],
+  [88.34, 89.72, "Mari meeru *emi* cheyyali?"], [90.21, 92.66, "Lift lo *inspection* certificate unda choodandi."],
+  [93.07, 95.88, "Board meedha unna limit kanna *overload* cheyyakandi."], [96.26, 98.72, "Door ni eppudu *force* ga open cheyyakandi."],
+  [99.1, 101.95, "Fire time lo lift *vaadakandi*, stairs vaadandi."], [102.35, 106.41, "Lift lo stuck aithe, *alarm* nokki wait cheyyandi, bayataku ekkakandi."],
+  [106.81, 109.87, "Correct ga maintain chesina lift, *chaala* safe."],
+];
+// when each word starts (narration seconds), measured from vo.wav by scripts/lift-word-times.mjs (lift/words.json)
+const WT = [
+  'Lift@0.03 lo@0.20 meeru@0.31 unnappudu@0.70 cable@1.66 tegipothe@2.02 emavuthundhi@2.60',
+  'Chaala@4.36 mandi@4.59 anukuntaru@4.83 lift@5.81 kindhaki@5.96 paduthundhi@6.39 ani@6.88',
+  'Kaani@7.98 nijaniki@8.39 lift@9.32 lo@9.50 naalugu@9.60 safety@10.21 layers@10.50 untayi@10.92',
+  'Modhatidhi@12.20 lift@13.21 okka@13.36 cable@13.80 meedha@14.14 undadhu@14.47',
+  '3@15.55 nunchi@15.87 8@16.14 steel@16.85 ropes@17.00 untayi@17.40 anni@18.33 kalisi@18.73 lift@19.48 baruvu@19.74 kanna@20.13 chaala@20.60 retlu@20.90 ekkuva@21.20 mostayi@21.60',
+  'Rendodhi@22.82 paina@23.82 machine@24.27 room@24.74 lo@24.90 unna@25.05 governor@25.45',
+  'Idhi@26.57 lift@26.92 speed@27.13 ni@27.23 eppudu@27.46 choosthune@28.22 untundhi@28.73',
+  'Lift@29.88 speed@30.12 limit@30.32 kanna@30.75 ekkuva@31.01 aithe@31.73',
+  'Governor@32.50 thana@32.91 rope@33.25 ni@33.52 pattukuntundhi@33.61',
+  'Aa@34.88 jerk@35.11 tho@35.42 cabin@35.97 kinda@36.35 unna@36.50 safety@36.86 brakes@37.13 pani@37.49 chesthayi@37.82',
+  'Ivi@38.72 steel@39.11 rails@39.25 ni@39.57 gattiga@39.81 pattukuni@40.36 lift@41.39 ni@41.56 aapesthayi@41.67',
+  'Current@42.95 poyina@43.36 ropes@44.10 anni@44.50 tegina@44.91 idhi@45.72 mechanical@46.14 ga@46.69 pani@46.87 chesthundhi@47.78',
+  'Moododhi@48.76 shaft@49.22 kinda@49.39 unna@49.86 buffers@50.05',
+  'Lift@50.93 ekkuva@51.07 kindhaki@51.63 vellina@52.12 ivi@52.91 smooth@53.29 ga@53.39 aaputhayi@53.60',
+  'Naalugodhi@54.70 motor@55.70 dhaggara@55.95 unna@56.53 brake@56.80',
+  'Current@57.69 lekapothe@57.97 lift@58.99 ekkadi@59.13 kakkada@59.68 aagipothundhi@60.01',
+  'Mari@61.27 lift@62.01 accidents@62.16 enduku@62.58 jaruguthunnayi@63.06',
+  'Endhukante@64.51 ee@65.54 layers@65.76 lo@66.11 edho@66.31 okati@66.77 missing@67.31',
+  'Okati@68.20 sariga@69.01 maintenance@69.39 cheyyakapovadam@70.00',
+  'Rendu@71.33 license@72.14 leni@72.64 safety@73.24 gear@73.79 leni@74.02 cheap@74.81 lifts@75.02',
+  'Moodu@75.73 overload@76.56',
+  'Naalugu@77.62 anni@78.46 kanna@78.88 dangerous@79.24 door@80.12 problems@80.54',
+  'Cabin@81.61 lekunda@82.00 door@82.54 open@82.84 aithe@83.29 shaft@83.80 lo@83.95 padipothaaru@84.15',
+  'Inka@85.30 safety@85.91 sensors@86.25 ni@86.87 bypass@87.09 cheyyadam@87.29',
+  'Mari@88.34 meeru@88.55 emi@88.89 cheyyali@89.32',
+  'Lift@90.21 lo@90.37 inspection@90.53 certificate@91.07 unda@91.78 choodandi@92.23',
+  'Board@93.07 meedha@93.24 unna@93.58 limit@93.89 kanna@94.23 overload@94.72 cheyyakandi@95.04',
+  'Door@96.26 ni@96.46 eppudu@96.59 force@97.13 ga@97.45 open@97.65 cheyyakandi@98.11',
+  'Fire@99.11 time@99.45 lo@99.76 lift@99.90 vaadakandi@100.16 stairs@101.06 vaadandi@101.19',
+  'Lift@102.35 lo@102.60 stuck@102.85 aithe@103.10 alarm@103.87 nokki@104.20 wait@104.59 cheyyandi@104.81 bayataku@105.53 ekkakandi@105.90',
+  'Correct@106.81 ga@107.20 maintain@107.38 chesina@107.79 lift@108.42 chaala@108.81 safe@109.33',
+].map(l => l.split(' ').map(x => { const i = x.lastIndexOf('@'); return [x.slice(0, i), +x.slice(i + 1)]; }));
+// pauses added to the narration [narration seconds, extra seconds]: before the turn "Kaani", around "Mari… accidents",
+// before "Mari meeru emi cheyyali?" and before the last line. Story time = narration time + the pauses before it;
+// every cut and action below runs on story time, so they move with the pauses.
+const INSERTS = [[7.62, .6], [61.04, .8], [61.85, .5], [88.13, .7], [106.61, .4]];
+const story = a => a + INSERTS.reduce((k, [at, d]) => k + (a >= at ? d : 0), 0);
+for (const l of LINES) { l[0] = story(l[0]); l[1] = story(l[1]); }
+for (const l of WT) for (const w of l) w[1] = story(w[1]);
+const VO_END = story(109.87), L = i => LINES[i][0];
+// the narration in pieces, each starting at its story time: [narration from, narration to, story at]
+const VO_CUTS = [0, ...INSERTS.map(x => x[0])], VO_PIECES = VO_CUTS.map((a, i) => [a, VO_CUTS[i + 1] ?? Infinity, story(a)]);
+// the moment a word starts; n picks a repeated word
+function wd(i, word, n = 0) { for (const [w, a] of WT[i]) if (w === word && n-- === 0) return a; throw new Error(`no "${word}" in line ${i}`); }
+const LEAD = .08;                                         // cut two or three frames before the word: on screen that reads as on the word
+const cutAt = (i, word, n) => wd(i, word, n) - LEAD;
+const CHUNKS = LINES.flatMap(([a, b, sub], li) => {
+  const raw = []; let inKey = false;
+  for (const tok of sub.split(' ')) { const opens = tok.startsWith('*'), closes = tok.replace(/[.,?!…]+$/, '').endsWith('*'); if (opens) inKey = true; raw.push({ w: tok.replace(/\*/g, ''), key: inKey }); if (closes) inKey = false; }
+  if (raw.length !== WT[li].length) console.warn(`line ${li}: ${raw.length} words but ${WT[li].length} times`);
+  const words = raw.map((x, k) => ({ ...x, at: WT[li][Math.min(k, WT[li].length - 1)][1] }));
+  const total = raw.reduce((s, x) => s + x.w.length + 1, 0), n = Math.ceil(total / 34), per = total / n, chunks = [[]]; let used = 0;
+  for (const w of words) { if (used + w.w.length > per * chunks.length && chunks[chunks.length - 1].length && chunks.length < n) chunks.push([]); chunks[chunks.length - 1].push(w); used += w.w.length + 1; }
+  return chunks.map((c, i) => ({ words: c, from: c[0].at, to: i < chunks.length - 1 ? chunks[i + 1][0].at : b + .35 }));
+});
+function subtitle(s) {
+  const c = CHUNKS.find(x => s >= x.from - .05 && s < x.to); if (!c) return;
+  const k = E.out((s - c.from + .05) / .17), cw = cv.width, sc = SC, y = 1490 * sc;
+  const chars = c.words.reduce((a, b) => a + b.w.length + 1, 0), size = Math.min(54, Math.floor(940 / (chars * .5))) * sc;
+  ctx.save();
+  const band = ctx.createLinearGradient(0, y - 120 * sc, 0, y + 180 * sc);
+  band.addColorStop(0, 'rgba(10,10,12,0)'); band.addColorStop(.45, 'rgba(10,10,12,.34)'); band.addColorStop(.6, 'rgba(10,10,12,.34)'); band.addColorStop(1, 'rgba(10,10,12,0)');
+  ctx.fillStyle = band; ctx.fillRect(0, y - 120 * sc, cw, 300 * sc);
+  ctx.font = `500 ${size}px ${SANS}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  const gap = size * .28, ws = c.words.map(w => ctx.measureText(w.w).width), tot = ws.reduce((a, b) => a + b, 0) + gap * (c.words.length - 1);
+  let x = (cw - tot) / 2; ctx.globalAlpha = k; ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 12 * sc;
+  c.words.forEach((w, i) => { ctx.fillStyle = s >= w.at ? (w.key ? ORANGE : '#fff') : 'rgba(255,255,255,.42)'; ctx.fillText(w.w, x, y + (1 - k) * 14 * sc); x += ws[i] + gap; });
+  ctx.restore();
+}
+
+// ---------- ⑪ the edit: every cut, punch-in, shake, flash and sound is keyed to a spoken word ----------
+const PUNCH = [], SHAKE = [], FLASH = [], CUES = [], STAMPS = [], SHOTS = [];
+const punch = (s, a = .06) => PUNCH.push([s, a]);
+const shake = (s, amp = 6, d = .45) => SHAKE.push([s, amp, d]);
+const flash = (s, a = .4) => FLASH.push([s, a]);
+const cue = (s, name, gain = .4, o = {}) => CUES.push({ s, name, gain, ...o });      // a sound whose loudest moment lands on s (or starts there: align 'start')
+const WHIP = { 'whip-up': [0, -1], 'whip-down': [0, 1] };
+// a shot from narration time `at`, entered with a cut:
+// none · hard · smash (a white flash and a hit) · whip-up / whip-down (a fast pan with motion blur) · dip (through dark, for a change of tone)
+// · zoom (dives into a close-up: the shot before pushes in, the close-up settles out of a zoom blur)
+// o.stamp = [number, text, tone] puts a chapter stamp over the cut; o.sfx overrides the cut's own sound (null: silent)
+function shot(at, cut, f, o = {}) {
+  SHOTS.push({ at, cut, f });
+  const snd = 'sfx' in o ? o.sfx : { smash: ['impact', .3], dip: ['whoosh2', .22], zoom: ['zoomin', .35] }[cut] ?? (WHIP[cut] ? ['whip', .45] : null);
+  if (snd) cue(at + LEAD, snd[0], snd[1]);
+  if (cut === 'smash') punch(at, .05);
+  if (o.stamp) { STAMPS.push([at, ...o.stamp]); cue(at + .05, o.stamp[2] === 'red' ? 'boommetal' : 'hit', .45); }
+}
+function punchAt(s) { let k = 0; for (const [p, a] of PUNCH) { const x = s - p; if (x >= 0 && x < .8) k += a * (x < .05 ? x / .05 : Math.exp(-(x - .05) * 5)); } return k; }
+function shakeAt(s) { let x = 0, y = 0; for (const [p, amp, d] of SHAKE) { const u = s - p; if (u >= 0 && u < d) { const e = amp * (1 - u / d) ** 2; x += Math.sin(u * 83 + p * 5) * e; y += Math.sin(u * 67 + p * 9) * e; } } return [x, y]; }
+const flashAt = s => FLASH.reduce((m, [p, a]) => { const x = s - p; return x >= 0 && x < .14 ? Math.max(m, a * (1 - x / .14)) : m; }, 0);
+
+// a chapter stamp: the number slams in over a short dim, the name under it; red for the causes
+function stamp(dt, num, text, tone) {
+  if (dt < 0 || dt > 1.05) return;
+  const s = SC, k = E.out(clamp(dt / .14)), out = 1 - smooth(.8, 1.05, dt), red = tone === 'red';
+  ctx.save(); ctx.fillStyle = `rgba(10,10,14,${.3 * out})`; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.globalAlpha = out; ctx.translate(540 * s, 760 * s); const z = lerp(2.3, 1, k); ctx.scale(z, z); ctx.rotate(lerp(-.25, -.04, k));
+  ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 40 * s; ctx.shadowOffsetY = 14 * s;
+  ctx.fillStyle = red ? '#D8321F' : ORANGE; ctx.beginPath(); ctx.arc(0, 0, 118 * s, 0, TAU); ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 7 * s; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = `600 ${150 * s}px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(num), 0, 10 * s);
+  ctx.font = `600 ${50 * s}px ${SANS}`; const tw = ctx.measureText(text).width, pw = tw + 64 * s, ph = 84 * s;
+  ctx.fillStyle = red ? 'rgba(70,14,10,.92)' : 'rgba(255,255,255,.95)'; rr(-pw / 2, 160 * s, pw, ph, ph / 2); ctx.fill();
+  ctx.fillStyle = red ? '#FFE9E2' : '#141312'; ctx.fillText(text, 0, 160 * s + ph / 2 + 2 * s);
+  ctx.restore();
+}
+// "most people think it falls": a rubber stamp over the frozen crash
+function myth(dt, out) {
+  if (dt < 0 || out <= 0) return;
+  const s = SC, k = E.out(clamp(dt / .12));
+  ctx.save(); ctx.globalAlpha = out; ctx.translate(540 * s, 700 * s); const z = lerp(2.4, 1, k); ctx.scale(z, z); ctx.rotate(-.12);
+  ctx.font = `600 ${150 * s}px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText('MYTH').width + 110 * s, h = 210 * s;
+  ctx.fillStyle = 'rgba(255,250,244,.88)'; rr(-w / 2, -h / 2, w, h, 26 * s); ctx.fill();
+  ctx.strokeStyle = '#D8321F'; ctx.lineWidth = 12 * s; rr(-w / 2 + 16 * s, -h / 2 + 16 * s, w - 32 * s, h - 32 * s, 16 * s); ctx.stroke();
+  ctx.fillStyle = '#D8321F'; ctx.fillText('MYTH', 0, 8 * s);
+  ctx.restore();
+}
+function drawStamps(s) {
+  const kn = wd(2, 'Kaani');
+  for (const [at, num, text, tone] of STAMPS) {
+    if (num === 'myth') { if (s >= at && s < kn + .3) myth(s - at, 1 - smooth(kn, kn + .3, s)); }
+    else stamp(s - at, num, text, tone);
+  }
+}
+// the speed dial (lines 6–7): tA = seconds since it came up, val in m/s, limT = seconds since the limit was marked
+function gauge(tA, val, limT) {
+  if (tA <= 0) return;
+  const s = SC, k = E.out(tA / .3), lim = 1.4, alert = val > lim;
+  ctx.save(); ctx.globalAlpha = k; ctx.translate(540 * s, (330 + (1 - k) * 24) * s);
+  ctx.shadowColor = 'rgba(0,0,0,.22)'; ctx.shadowBlur = 50 * s; ctx.shadowOffsetY = 18 * s;
+  ctx.fillStyle = alert ? 'rgba(70,14,10,.9)' : 'rgba(255,255,255,.94)'; rr(-210 * s, -40 * s, 420 * s, 290 * s, 34 * s); ctx.fill(); ctx.shadowColor = 'transparent';
+  const cx = 0, cy = 190 * s, R = 150 * s, ang = v => Math.PI + clamp(v / 2) * Math.PI;
+  ctx.lineCap = 'round'; ctx.lineWidth = 22 * s;
+  ctx.strokeStyle = alert ? 'rgba(255,233,226,.25)' : 'rgba(20,19,18,.12)'; ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI, TAU); ctx.stroke();
+  if (limT > 0) { ctx.strokeStyle = `rgba(229,67,43,${E.out(limT / .3)})`; ctx.beginPath(); ctx.arc(cx, cy, R, ang(lim), TAU); ctx.stroke(); }
+  ctx.lineWidth = 3 * s; ctx.strokeStyle = alert ? '#FFE9E2' : '#141312';
+  for (let v = 0; v <= 2; v += .5) { const a = ang(v); ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * (R - 26 * s), cy + Math.sin(a) * (R - 26 * s)); ctx.lineTo(cx + Math.cos(a) * (R - 40 * s), cy + Math.sin(a) * (R - 40 * s)); ctx.stroke(); }
+  const a = ang(val); ctx.strokeStyle = alert ? '#FF6B4A' : ORANGE; ctx.lineWidth = 8 * s;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * (R - 18 * s), cy + Math.sin(a) * (R - 18 * s)); ctx.stroke();
+  ctx.fillStyle = alert ? '#FF6B4A' : ORANGE; ctx.beginPath(); ctx.arc(cx, cy, 14 * s, 0, TAU); ctx.fill();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = alert ? '#FFE9E2' : '#141312';
+  ctx.font = `600 ${44 * s}px ${SANS}`; ctx.fillText(`${val.toFixed(1)} m/s`, cx, cy - 66 * s);
+  ctx.font = `500 ${24 * s}px ${SANS}`; ctx.globalAlpha = k * .7; ctx.fillText(alert ? 'TOO FAST' : 'SPEED', cx, cy - 116 * s);
+  ctx.restore();
+}
+
+// the cold open (t < OPEN), unchanged from lift-film.html: returns { cam, S, fx } like a shot
+function coldOpen(t) {
+  const y = cabY(t), cut = t >= SNAP, tf = Math.min(t, FREEZE), flick = t < SNAP ? 1 : (hash(Math.floor(tf * 14)) > .32 ? 1 : .3);
+  const S = {
+    y, tf, ropes: 4, cut, tau: tf - SNAP, cutHitch: Y0 - CABH - 30, strain: t < SNAP ? 2.2 * smooth(.1, SNAP, t) : 0,
+    cwTop: 1440 + 70 * smooth(SNAP, SNAP + .45, tf), sheave: t < SNAP ? 0 : smooth(SNAP, SNAP + .5, tf) * 160 / SHEAVE.r,
+    light: flick, alarm: cut, people: duo('idle', smooth(SNAP + .08, SNAP + .38, t), 16 * smooth(SNAP + .3, SNAP + 1.1, tf)), fall: true,
+  };
+  let cam, amp;
+  if (t < 1.25) { cam = { s: 2.25 + .1 * t, x: 360, y: Y0 - 215 + (y - Y0) * .5 }; amp = t < SNAP ? .4 * smooth(.2, SNAP, t) : 7 * Math.exp(-5 * (t - SNAP)); }
+  else if (t < 1.7) { cam = { s: 3.6, x: 360, y: y - 160 }; amp = 2; }
+  else if (t < 2.15) { cam = { s: 1.85, x: 360, y: y - 125 }; amp = 3; }
+  else if (t < 3.45) { cam = { s: 1.0, x: 360, y: lerp(720, 1180, (t - 2.15) / 1.3) }; amp = 1.6; }
+  else if (t < FREEZE) { cam = { s: 1.75, x: 360, y: 1505 }; amp = 2.5; }
+  else { const k = smooth(FREEZE, OPEN, t); cam = { s: lerp(1.75, 1.7, k), x: 360, y: 1505 }; amp = 0; }
+  cam.x += Math.sin(t * 61) * amp; cam.y += Math.sin(t * 47 + 1) * amp;
+  const flash = Math.max(t >= SNAP ? .85 * (1 - smooth(SNAP, SNAP + .18, t)) : 0, t >= FREEZE ? .9 * (1 - smooth(FREEZE, FREEZE + .14, t)) : 0);
+  return { cam, S, fx: { speed: t < SNAP + .4 ? 0 : t < 2.15 ? .7 : t < 3.45 ? .3 : t < FREEZE ? .55 : 0, desat: smooth(FREEZE, FREEZE + .25, t), flash } };
+}
+const frozenS = () => coldOpen(FREEZE + 1).S;
+// two bars under the rope card: what the lift and its riders weigh, and what all its ropes can hold together
+function strength(tA, grow) {
+  if (tA <= 0) return;
+  const s = SC, k = E.out(tA / .3), x0 = 250 * s, y0 = 540 * s, W0 = 580 * s;
+  ctx.save(); ctx.globalAlpha = k;
+  ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 30 * s; ctx.shadowOffsetY = 10 * s;
+  ctx.fillStyle = 'rgba(255,255,255,.94)'; rr(x0 - 34 * s, y0 - 34 * s, W0 + 68 * s, 160 * s, 26 * s); ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.font = `500 ${25 * s}px ${SANS}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#141312';
+  ctx.fillText('Lift + people', x0, y0 + 9 * s); ctx.fillText('All ropes can hold', x0, y0 + 69 * s);
+  ctx.fillStyle = '#9aa3ae'; rr(x0 + 240 * s, y0, 46 * s, 18 * s, 9 * s); ctx.fill();
+  ctx.fillStyle = ORANGE; rr(x0 + 240 * s, y0 + 60 * s, Math.max(18, 330 * grow) * s, 18 * s, 9 * s); ctx.fill();
+  ctx.restore();
+}
+const base = (s, extra = {}) => ({ y: MIDY, ropes: 4, people: duo(), tf: OPEN + s, ...extra });   // tf runs on, so people keep moving across cuts
+const HABIT_ZOOM = [[6.2, CX - 71, MIDY - 150], [5.0, CX - 64, MIDY - 168], [3.4, CX - 70, MIDY - 110], [2.6, 330, MIDY - 120], [6.4, CX + 65, MIDY - 112]];   // certificate, MAX 4 plate, door edge, the riders, the alarm bell
+// the overspeed run (lines 7–10): faster past the limit on "ekkuva", the governor grabs its rope, the brakes fire on "pani",
+// and the cabin skids to a dead stop on "aapesthayi"
+const RUN0 = cutAt(7, 'Lift'), OVER = wd(7, 'ekkuva'), BRAKE = wd(9, 'pani'), STOP = wd(10, 'aapesthayi'), PK = wd(8, 'pattukuntundhi');
+const runV = s => s < OVER ? lerp(40, 85, clamp((s - RUN0) / (OVER - RUN0))) : s < BRAKE ? 85 : 85 * Math.pow(clamp(1 - (s - BRAKE) / (STOP - BRAKE)), 1.6);
+const RUN = (() => { const tab = []; let y = 700; for (let s = RUN0; s <= STOP + .5; s += 1 / 240) { tab.push(y); y += runV(s) / 240; } return tab; })();
+const runY = s => RUN[clamp(Math.round((s - RUN0) * 240), 0, RUN.length - 1)];
+const Y_STOP = runY(STOP + 1);
+const fearRun = s => clamp(.6 * smooth(OVER - .3, OVER + .3, s) + .4 * smooth(wd(9, 'jerk'), wd(9, 'jerk') + .2, s) - smooth(STOP + .2, STOP + 1.2, s));
+
+// ---------- the shots, in order ----------
+// The opening: the voice starts at once, over the fall itself. Story time s is mapped onto the cold open's own clock τ, so the
+// ropes strain under "Lift lo meeru unnappudu, cable…", snap on "tegipothe", we're inside with the riders on "emavuthundhi?",
+// see the whole shaft through the pause, rush at the buffers on "lift kindhaki paduthundhi", and freeze, stamped MYTH, on "ani"
+const SNAP_S = wd(0, 'tegipothe') - .06, FREEZE_S = wd(1, 'ani') - .02;
+const OPEN_KEYS = [[-OPEN, 0], [SNAP_S, SNAP], [cutAt(0, 'emavuthundhi'), 1.25], [wd(0, 'emavuthundhi') + .45, 1.7], [L(1) - .9, 2.15], [cutAt(1, 'lift'), 3.45], [FREEZE_S, FREEZE]];
+function tauAt(s) {
+  for (let i = 1; i < OPEN_KEYS.length; i++) { const [s0, t0] = OPEN_KEYS[i - 1], [s1, t1] = OPEN_KEYS[i]; if (s <= s1) return lerp(t0, t1, clamp((s - s0) / (s1 - s0))); }
+  return FREEZE + (s - FREEZE_S);
+}
+{
+  const cb = wd(0, 'cable'), an = wd(1, 'ani');
+  shot(-OPEN, 'none', (u, len, s) => {
+    const o = coldOpen(tauAt(s)); o.S.ct = tauAt(s);
+    return { ...o, ov: cam => { if (s < SNAP_S) label(s - cb, 'Steel cables', CX + 3, 330, 130, -70, cam); } };
+  });
+  punch(cb, .07);
+  STAMPS.push([an, 'myth']); cue(an + .02, 'hit', .5); punch(an, .08);
+}
+// "Kaani nijaniki,": on "Kaani" the fall rewinds back up the shaft and the colour comes back
+{
+  const r0 = wd(2, 'Kaani') - .05, r1 = wd(2, 'nijaniki') + .45, t1 = cutAt(2, 'naalugu');
+  shot(wd(2, 'Kaani') - .12, 'none', (u, len, s) => {
+    const back = ramp(s, r0, r1, 0, 1, E.inOut), S = frozenS();
+    S.y = lerp(YF, MIDY, back); S.cwTop = lerp(1510, cwNormal(MIDY), back); S.tau = (1 - back) * 3.2; S.cut = back < .97;
+    S.people = duo('idle', 1 - smooth(.55, .95, back), 16 * (1 - back)); S.alarm = back < .9; S.light = 1; S.tf = OPEN + s;
+    const cam = back < 1 ? { s: Math.exp(lerp(Math.log(1.7), 0, E.out(back))), x: 360, y: lerp(1505, S.y - 220, back) }
+      : { s: lerp(1, 1.1, ramp(s, r1, t1, 0, 1, x => x)), x: 360, y: MIDY - 220 };
+    return { cam, S, fx: { desat: .88 * (1 - ramp(s, r1 - .3, r1 + .1, 0, 1, x => x)), scan: back > 0 && back < .97 ? .22 : 0 } };
+  }, { sfx: null });
+  cue(r0, 'rewind', .45, { align: 'start', len: r1 - r0 + .05, fadeOut: .15 });   // the tape sound lasts exactly as long as the rewind
+}
+// "naalugu safety layers untayi.": the whole lift; the four layers count in on the four words
+{
+  const at = ['naalugu', 'safety', 'layers', 'untayi'].map(w => wd(2, w));
+  shot(cutAt(2, 'naalugu'), 'smash', (u, len, s) => ({ cam: keys(u, [[0, 1.0, 360, 1010], [len, 1.07, 360, 1000]]), S: base(s), ov: cam => chipsAt(s, at, cam) }), { sfx: ['hit', .35] });
+  at.forEach(a => cue(a, 'click', .5));
+}
+// layer 1, "Modhatidhi: lift okka cable meedha undadhu.": one lonely cable… no
+{
+  const t0 = cutAt(3, 'Modhatidhi'), ok = wd(3, 'okka'), cb = wd(3, 'cable'), un = wd(3, 'undadhu');
+  shot(t0, 'whip-up', (u, len, s) => ({
+    cam: keys(s, [[t0, 1.8, 360, 860], [ok - .1, 1.9, 360, 855], [ok + .15, 3.6, CX, 845], [un, 3.8, CX, 842], [un + .3, 3.3, CX, 850]]),
+    S: base(s, { ropes: 1 }),
+    ov: cam => label(s - cb, s < un ? 'One cable?' : 'Not just one', CX + 2, 800, 110, -60, cam, s < un ? undefined : 'red'),
+  }), { stamp: [1, 'Ropes'] });
+  punch(ok, .06); cue(un, 'wrong', .4); shake(un, 3, .35);
+}
+// "3 nunchi 8 steel ropes untayi,": the ropes multiply on the numbers
+{
+  const t0 = cutAt(4, '3'), e = wd(4, '8'), st = wd(4, 'steel'), t1 = cutAt(4, 'anni');
+  shot(t0, 'smash', (u, len, s) => {
+    const many = s >= e - LEAD;
+    return {
+      cam: keys(s, [[t0, 3.0, CX, 845], [e - .1, 3.1, CX, 842], [e + .1, 3.4, CX, 840], [st, 3.5, CX, 838], [st + .3, 5.0, CX, 812], [t1, 5.3, CX, 808]]),
+      S: base(s, { ropes: many ? 8 : 3 }), ov: cam => label(s - wd(4, '3'), many ? '3 to 8 steel ropes' : '3 steel ropes', CX + 2, 790, 120, -60, cam),
+    };
+  }, { sfx: ['click', .5] });
+  cue(e - LEAD, 'click', .5); punch(e - LEAD, .08);
+}
+// close-up from "steel ropes untayi" through "anni kalisi": inside one rope. It comes apart; the camera goes to a steel wire, then a
+// strand, then the core as each is named; on "anni kalisi" (all together) it closes back up
+{
+  const t0 = cutAt(4, 'steel'), an = wd(4, 'anni'), ka = wd(4, 'kalisi'), a = t0 + .75, b = t0 + 1.15, c = t0 + 1.5;
+  shot(t0, 'zoom', (u, len, s) => {
+    const ex = ramp(s, t0 + .3, t0 + .75, 0, 1, E.inOut) * (1 - ramp(s, an - .05, ka + .3, 0, 1, E.inOut)), G = ropeGeo(OPEN + s, ex);
+    const S0 = G.strands[0], S2 = G.strands[2], W = G.wires(S0)[1];
+    return {
+      macro: { kind: 'rope', tint: COOL, st: { open: ramp(u, .05, .4), ex } },
+      cam: keys(s, [[t0, 1.0, 360, 640], [a - .25, 1.0, 360, 620], [a, 2.3, W[0], W[1]], [b - .1, 2.3, W[0], W[1]], [b + .15, 1.8, S2.x, S2.y], [c - .1, 1.8, S2.x, S2.y], [c + .15, 2.0, 360, RP_Y], [an - .1, 2.0, 360, RP_Y], [ka + .3, 1.0, 360, 620]]),
+      ov: cam => {
+        label(s - a, 'Steel wire', ...W, 120, -130, cam);
+        label(s - b, 'Strand: wires twisted together', S2.x, S2.y, -60, 190, cam);
+        label(s - c, 'Core', 360, RP_Y, 130, -150, cam);
+      },
+    };
+  });
+}
+// "lift baruvu kanna chaala retlu ekkuva mostayi.": all eight together; the strength bar grows on "chaala retlu"
+{
+  const t0 = cutAt(4, 'lift'), bw = wd(4, 'baruvu'), ch = wd(4, 'chaala');
+  shot(t0, 'hard', (u, len, s) => ({
+    cam: keys(s, [[t0, 1.45, 360, 870], [cutAt(5, 'Rendodhi'), 1.55, 360, 860]]),
+    S: base(s, { ropes: 8, glow: ramp(s, ch, ch + .35) }),
+    ov: () => { card(s - bw, [{ size: 44, runs: [['3–8 '], ['steel ropes', ORANGE]] }, { size: 28, weight: 500, op: .7, runs: [["together: many times the lift's weight"]] }], 330); strength(s - bw - .25, ramp(s, ch, ch + .6)); },
+  }));
+  cue(bw, 'click', .4); cue(ch, 'whoosh3', .25); punch(ch, .04);
+}
+// layer 2, "Rendodhi: paina machine room lo unna governor.": tilt up on "paina", punch in on "governor"
+{
+  const t0 = cutAt(5, 'Rendodhi'), pa = wd(5, 'paina'), ro = wd(5, 'machine'), gv = wd(5, 'governor'), t1 = cutAt(6, 'Idhi');
+  shot(t0, 'whip-up', (u, len, s) => {
+    const tilt = s > pa && s < pa + .5;
+    return {
+      cam: keys(s, [[t0, 1.5, 360, 940], [pa - .05, 1.55, 360, 930], [pa + .5, 2.25, 400, 330], [gv - .1, 2.35, 395, 332], [gv + .15, 5.0, 272, 305], [t1, 5.3, 270, 302]]),
+      S: base(s, { gov: { spin: s * 2.4 }, sheave: s * 2 }), fx: { speed: tilt ? .45 : 0, blur: tilt ? { dx: 0, dy: 1, amt: 40 * Math.sin(Math.PI * (s - pa) / .5) } : null },
+      ov: cam => { label(s - ro, 'Machine room', 300, 254, 20, -80, cam); label(s - gv, 'Governor', GOV.x, GOV.y + 10, 30, 150, cam); },
+    };
+  }, { stamp: [2, 'Governor'] });
+  cue(pa, 'whoosh1', .35); punch(gv, .06); cue(gv, 'click', .4);
+}
+// close-up, "Idhi lift speed ni eppudu choosthune untundhi.": the governor opened up. Its parts come apart and the camera goes to each
+// as it is named (the wheel, the flyweights on "speed", the spring on "eppudu", the trip lever and ratchet on "choosthune", the rope
+// jaws); on "untundhi" it closes up and spins, watching the speed
+{
+  const t0 = cutAt(6, 'Idhi'), sp = wd(6, 'speed'), ep = wd(6, 'eppudu'), ch = wd(6, 'choosthune'), un = wd(6, 'untundhi');
+  const ang = s => 2.4 * (Math.min(s, t0 + .15) + Math.max(0, s - (un + .35)));   // it holds still while it is apart
+  shot(t0, 'zoom', (u, len, s) => {
+    const ex = ramp(s, t0 + .1, t0 + .55, 0, 1, E.inOut) * (1 - ramp(s, un - .1, un + .35, 0, 1, E.inOut));
+    const st = { ang: ang(s), k: .3, trip: 0, clamp: 0, ex }; st.rope = st.ang * GV.R;
+    const fl = govFly(st), P = govParts(st), sp2 = govSpring(st), sm = lerpPt(sp2[0], sp2[1], .5), spY = sm[1];
+    const wt = lerpPt(fl[0].pin, fl[0].tip, .6), lv = [P.lever[0] - 150, P.lever[1] + 10], ratch = [GV.x - 60, GV.y - GV.R + 28], jaw = P.jaw;
+    return {
+      macro: { kind: 'gov', tint: COOL, st },
+      cam: keys(s, [[t0, 1.0, 360, 640], [sp - .15, 1.0, 360, 620], [sp + .1, 1.6, ...wt], [ep - .1, 1.6, ...wt], [ep + .15, 1.7, sm[0], spY + 40], [ch - .15, 1.7, sm[0], spY + 40], [ch + .1, 1.6, lv[0] + 40, lv[1] + 60], [ch + .45, 1.6, lv[0] + 40, lv[1] + 60], [ch + .7, 1.5, 480, jaw[1] - 40], [un - .1, 1.5, 480, jaw[1] - 40], [un + .35, 1.0, 360, 640]]),
+      ov: cam => {
+        if (ex < .5) return;                             // part names only while it is apart
+        label(s - t0 - .45, 'Wheel: its rope runs with the lift', GV.x - GV.R + 20, GV.y + 80, 40, 200, cam);
+        label(s - sp, 'Flyweight', ...wt, 60, 120, cam);
+        label(s - ep, 'Spring holds them in', sm[0], spY, -60, -90, cam);
+        label(s - ch, 'Trip lever + pawl', ...lv, -40, -110, cam);
+        label(s - ch - .15, 'Ratchet teeth', ...ratch, -150, 70, cam);
+        label(s - ch - .5, 'Rope jaws', ...jaw, -60, 140, cam);
+      },
+    };
+  });
+  cue(sp, 'click', .3); cue(ep, 'click', .25); cue(ch, 'click', .25); cue(un, 'latch', .25);
+}
+// "Lift speed limit kanna ekkuva aithe…": the cabin speeds up; the red limit appears on "limit", the needle crosses it on "ekkuva"; hold on the faces
+{
+  const t0 = cutAt(7, 'Lift'), li = wd(7, 'limit'), ai = wd(7, 'aithe'), t1 = cutAt(8, 'Governor');
+  shot(t0, 'hard', (u, len, s) => {
+    const y = runY(s), over = s >= OVER;
+    return {
+      cam: keys(s, [[t0, 1.5, 360, y - 120], [OVER, 1.6, 360, y - 125], [ai, 2.3, 357, y - 165], [t1, 2.6, 357, y - 170]]),
+      S: base(s, { y, people: duo('idle', fearRun(s)), gov: { spin: s * 4 }, sheave: (y - 680) / SHEAVE.r }),
+      fx: { speed: .6 * ramp(s, OVER - .3, OVER + .2), red: over ? .18 + .14 * Math.sin((s - OVER) * 10) : 0 },
+      ov: () => gauge(9, 1.0 + .6 * smooth(t0, OVER + .1, s), s - li),
+    };
+  });
+  cue(li, 'click', .4); punch(OVER, .05); cue(cutAt(8, 'Governor'), 'riser', .5);
+}
+// close-up from "ekkuva aithe…" through "Governor thana rope ni pattukuntundhi.": the wheel spins faster, the flyweights swing out
+// past the limit; on "pattukuntundhi" one knocks the trip lever, the jaws grab the rope and the wheel stops dead
+{
+  const t0 = cutAt(7, 'ekkuva'), gl = cutAt(8, 'Governor'), t1 = cutAt(9, 'Aa');
+  const ang = s => 2.4 * Math.min(s, PK) + 2.2 * clamp(Math.min(s, PK) - t0, 0, 9) ** 2;   // speeding up, then stopped by the clamp
+  shot(t0, 'smash', (u, len, s) => {
+    const st = { ang: ang(s), k: s < PK ? lerp(.85, 1.1, ramp(s, t0, PK - .1, 0, 1, x => x)) : 1.1, trip: ramp(s, PK - .14, PK), clamp: ramp(s, PK - .04, PK + .06) };
+    st.rope = st.ang * GV.R; const fl = govFly(st);
+    return {
+      macro: { kind: 'gov', tint: COOL, st },
+      cam: keys(s, [[t0, 1.0, 360, 640], [gl, 1.08, 380, 650], [PK - .12, 1.25, 450, 720], [PK + .1, 1.7, 520, 800], [t1, 1.8, 530, 805]]),
+      fx: { red: s < PK ? .14 + .1 * Math.sin((s - t0) * 10) : 0, flash: s >= PK - .03 ? .4 * (1 - ramp(s, PK - .03, PK + .12, 0, 1, x => x)) : 0 },
+      ov: cam => {
+        if (s < gl) gauge(9, 1.0 + .6 * smooth(RUN0, OVER + .1, s), 9);
+        label(s - t0 - .25, 'Weights fly out', ...fl[0].tip, 120, 80, cam);
+        label(s - PK + .1, 'Trip lever', ...lerpPt(GOV_LEVER, [GOV_LEVER[0] - 200, GOV_LEVER[1]], .6), -40, -110, cam);
+        label(s - PK - .05, 'Jaws grab the rope', ...GOV_JAW, -70, 150, cam, 'red');
+      },
+    };
+  }, { sfx: ['impact', .25] });
+  shake(PK, 7, .5); punch(PK, .08);
+}
+// "Aa jerk tho, cabin kinda unna safety brakes pani chesthayi.": the jerk; the camera rides the rope down to the cabin; the wedges fire on "pani"
+{
+  const t0 = cutAt(9, 'Aa'), jk = wd(9, 'jerk'), cb = wd(9, 'cabin'), sb = wd(9, 'safety');
+  shot(t0, 'hard', (u, len, s) => {
+    const y = runY(s), k = ramp(s, jk + .08, cb, 0, 1, E.inOut), brake = ramp(s, BRAKE - .04, BRAKE + .3), ride = k > 0 && k < 1;
+    const A = { s: 4.4, x: 276, y: 400 }, B = { s: 4.6, x: CX - 92, y: y + 10 };
+    const cam = { s: Math.exp(lerp(Math.log(A.s), Math.log(B.s), k)) * (1 - .62 * Math.sin(Math.PI * k)), x: lerp(A.x, B.x, k), y: lerp(A.y, B.y, k) };
+    const S = base(s, { y, brake, people: duo('idle', fearRun(s)), gov: { spin: PK * 7, trip: 1, glow: 1, clamp: 1 } });
+    if (brake > .5) S.bursts = [[CX - 100, y + 6, s], [CX + 100, y + 6, s + .3]];
+    return { cam, S, fx: { speed: ride ? .6 : .3, blur: ride ? { dx: 0, dy: 1, amt: 60 * Math.sin(Math.PI * k) } : null }, ov: cam => label(s - sb, 'Safety brakes', CX - 88, y + 16, -40, 120, cam) };
+  });
+  cue(jk, 'slam', .4); shake(jk, 9, .5); punch(jk, .06); cue(jk + .2, 'whoosh2', .4);
+}
+// close-up from "cabin kinda unna safety brakes pani chesthayi" through "Ivi steel rails ni gattiga pattukuni": the safety gear,
+// opened up under the cabin: the housings and wedges slide out and the rod drops away while each is named, then it closes up on
+// "safety brakes". The rail slides up past it as the cabin falls; on "pani" the rod pulls the wedges up the taper; on
+// "gattiga pattukuni" they bite
+{
+  const t0 = cutAt(9, 'cabin'), ki = wd(9, 'kinda'), un = wd(9, 'unna'), sf = wd(9, 'safety'), br = wd(9, 'brakes'), ra = wd(10, 'rails'), gt = wd(10, 'pattukuni'), t1 = cutAt(10, 'lift');
+  shot(t0, 'zoom', (u, len, s) => {
+    const ex = ramp(s, t0 + .1, t0 + .45, 0, 1, E.inOut) * (1 - ramp(s, sf - .05, sf + .3, 0, 1, E.inOut));
+    const v = runV(s) / 85, wedge = ramp(s, BRAKE - .04, BRAKE + .35), bite = smooth(gt - .1, gt + .2, s);
+    const st = { wedge, rail: -(runY(s) - runY(t0)) * 2.2, heat: wedge * (.35 + .65 * bite), v, ex };
+    const wy = gearWedgeY(st), side = GR.x + GR.w / 2, wedgeX = side + 30 + 70 * ex, houseX = GR.x + 150 + 130 * ex, rodY = 420 + 110 * ex;
+    return {
+      macro: { kind: 'gear', tint: COOL, st },
+      cam: keys(s, [[t0, 1.0, 360, 640], [ki - .1, 1.0, 360, 640], [ki + .15, 1.5, wedgeX, wy - 95], [un - .05, 1.5, wedgeX, wy - 95], [un + .2, 1.4, GR.x + 200, rodY], [sf - .05, 1.4, GR.x + 200, rodY], [sf + .3, 1.0, 360, 640], [BRAKE, 1.05, 360, 640], [gt - .1, 1.1, 360, 620], [gt + .25, 1.7, 410, 600], [t1, 1.8, 410, 600]]),
+      ov: cam => {
+        label(s - t0 - .3, 'Guide rail', GR.x, 980, -90, -60, cam);
+        if (ex > .5) { label(s - t0 - .5, 'Housing, bolted under the cabin', houseX, 300, -20, -110, cam); label(s - ki, 'Wedge', wedgeX, wy - 95, 130, 50, cam); }
+        if (ex > .5 || (s > BRAKE - .15 && s < gt - .1)) label(s - un, 'Lift rod: the governor rope pulls it up', GR.x + 230, rodY, -60, -90, cam);
+        if (s > sf + .3 && s < BRAKE) label(s - sf - .3, 'Cabin falling', 640, 380, -40, 130, cam);
+        label(s - gt, 'Wedges pinch the rail', side + 4, wy - 120, 150, -90, cam, 'red');
+      },
+    };
+  });
+  shake(BRAKE, 6, .6); punch(BRAKE, .05); shake(gt, 7, .7); punch(gt, .06);
+}
+// "lift ni aapesthayi.": back out to the shaft; the cabin skids to a dead stop on "aapesthayi"
+{
+  const t0 = cutAt(10, 'lift'), t1 = cutAt(11, 'Current');
+  shot(t0, 'hard', (u, len, s) => {
+    const y = runY(s), moving = s < STOP;
+    const S = base(s, { y, brake: 1, people: duo('idle', fearRun(s)), gov: { spin: PK * 7, trip: 1, clamp: 1, glow: 1 - ramp(s, STOP, STOP + 1) } });
+    if (moving) S.bursts = [[CX - 100, y + 6, s], [CX + 100, y + 6, s + .3], [CX - 100, y + 14, s + .5], [CX + 100, y + 14, s + .7]];
+    const rel = keys(s, [[t0, 2.5, 330, -60], [STOP, 2.3, 340, -80], [STOP + .5, 1.9, 360, -135], [t1, 1.95, 360, -135]]);
+    return { cam: { s: rel.s, x: rel.x, y: y + rel.y }, S, fx: { speed: moving ? .25 : 0 } };
+  });
+  cue(STOP, 'slam', .45); shake(STOP, 10, .45); punch(STOP, .1);
+}
+// "Current poyina, ropes anni tegina, idhi mechanical ga pani chesthundhi.": the lights die on "poyina", every rope snaps on "tegina"; it still holds
+{
+  const t0 = cutAt(11, 'Current'), po = wd(11, 'poyina'), rp = wd(11, 'ropes'), tg = wd(11, 'tegina'), me = wd(11, 'mechanical'), t1 = cutAt(12, 'Moododhi'), y = Y_STOP;
+  shot(t0, 'hard', (u, len, s) => {
+    const light = s < po ? 1 : s < po + .3 ? (hash(Math.floor(s * 30)) > .5 ? .9 : .2) : .22, cut = s >= tg;
+    return {
+      cam: keys(s, [[t0, 1.95, 360, y - 135], [rp - .05, 1.95, 360, y - 145], [rp + .35, 3.6, CX, y - 300], [tg + .4, 3.8, CX, y - 305], [tg + 1.0, 1.35, 360, y - 200], [t1, 1.45, 360, y - 190]]),
+      S: base(s, { y, brake: 1, light, cut, tau: s - tg, cutHitch: y - CABH - 30, power: s < po, gov: { spin: PK * 7, trip: 1, clamp: 1 } }),
+      fx: { dim: .65 * (1 - light), flash: cut ? .5 * (1 - ramp(s, tg, tg + .15, 0, 1, x => x)) : 0 },
+      ov: () => card(s - me, [{ size: 42, runs: [['Works '], ['without power', ORANGE]] }, { size: 28, weight: 500, op: .75, runs: [['governor → rope → wedges: all mechanical']] }], 330),
+    };
+  });
+  cue(rp, 'whoosh3', .2); shake(tg, 8, .5); punch(tg, .06); cue(me, 'click', .35); punch(me, .04);
+}
+// layer 3, "Moododhi: shaft kinda unna buffers.": whip down; tilt to the pit on "shaft"; punch in on "buffers"
+{
+  const t0 = cutAt(12, 'Moododhi'), sh = wd(12, 'shaft'), bu = wd(12, 'buffers'), t1 = cutAt(13, 'Lift');
+  shot(t0, 'whip-down', (u, len, s) => {
+    const tilt = s > sh && s < sh + .55;
+    return {
+      cam: keys(s, [[t0, 1.5, 360, 1100], [sh, 1.55, 360, 1110], [sh + .55, 2.0, 360, 1530], [bu - .1, 2.05, 360, 1535], [bu + .15, 3.8, CX + 45, BUF_TOP + 10], [t1, 4.0, CX + 45, BUF_TOP + 12]]),
+      S: base(s, { y: 1300 }), fx: { speed: tilt ? .45 : 0, blur: tilt ? { dx: 0, dy: 1, amt: 40 * Math.sin(Math.PI * (s - sh) / .55) } : null },
+      ov: cam => label(s - bu, 'Buffers', CX + 45, BUF_TOP + 30, 70, 30, cam),
+    };
+  }, { stamp: [3, 'Buffers'] });
+  cue(sh, 'whoosh1', .35); punch(bu, .06); cue(bu, 'click', .4);
+}
+// "Lift ekkuva kindhaki vellina, ivi smooth ga aaputhayi.": the cabin overruns, meets the buffers on "smooth", settles on "aaputhayi": slow and soft, no hits
+{
+  const t0 = cutAt(13, 'Lift'), sm = wd(13, 'smooth'), aa = wd(13, 'aaputhayi'), contact = BUF_TOP - 30;
+  shot(t0, 'hard', (u, len, s) => {
+    const sq = ramp(s, sm, aa + .5, 0, .65), y = s < sm ? lerp(1300, contact, ramp(s, t0, sm, 0, 1, E.inOut)) : contact + 12 * sq;
+    return {
+      cam: keys(s, [[t0, 1.75, 360, 1450], [sm - .3, 2.0, 360, 1500], [sm + .1, 3.4, CX + 40, BUF_TOP - 4], [aa + .7, 4.3, CX + 45, BUF_TOP + 4]]),
+      S: base(s, { y, squash: sq }), ov: cam => label(s - sm, 'Buffers', CX + 45, BUF_TOP + 30, 70, 30, cam),
+    };
+  });
+}
+// close-up from "kindhaki vellina, ivi smooth ga aaputhayi": an oil buffer opened up. The plunger and piston lift out and the spring
+// moves aside while each is named; on "ivi" it closes up; the cabin lands on "smooth", oil squeezes through the holes, it settles on "aaputhayi"
+{
+  const t0 = cutAt(13, 'kindhaki'), ve = wd(13, 'vellina'), iv = wd(13, 'ivi'), sm = wd(13, 'smooth'), aa = wd(13, 'aaputhayi');
+  const a = t0 + .5, b = ve, c = ve + .35, d = ve + .65;
+  shot(t0, 'zoom', (u, len, s) => {
+    const ex = ramp(s, t0 + .1, t0 + .45, 0, 1, E.inOut) * (1 - ramp(s, iv - .1, iv + .25, 0, 1, E.inOut));
+    const sq = ramp(s, sm, aa + .5, 0, 1, E.out), flow = s > sm && s < aa + .7 ? 1 - ramp(s, aa + .2, aa + .7) : 0;
+    const st = { sq, flow, cab: lerp(150, 416, ramp(s, iv + .1, sm, 0, 1, E.inOut)), ex }, pist = bufPist(st), padY = 440 + 230 * sq - 300 * ex;
+    return {
+      macro: { kind: 'buffer', tint: WARM, st },
+      cam: keys(s, [[t0, 1.0, 360, 640], [a - .1, 1.0, 360, 620], [a + .15, 1.5, 360, padY + 40], [b - .05, 1.5, 360, padY + 40], [b + .15, 1.6, 360, pist + 15], [c - .05, 1.6, 360, pist + 15], [c + .15, 1.4, 360, 900], [d + .25, 1.4, 250, 520], [iv + .25, 1.0, 360, 640], [aa + .7, 1.2, 360, 720]]),
+      ov: cam => {
+        if (ex > .5) {
+          label(s - a, 'Plunger + rubber pad', 360 + 22, padY + 20, 150, -60, cam);
+          label(s - b, 'Piston with small holes', 360 + 80, pist + 15, -20, -130, cam);
+          label(s - c, 'Oil', 300, 940, -150, -20, cam);
+          label(s - d, 'Return spring', 360 - 230 * ex, BF_TOP - 170, 140, -40, cam);
+        }
+        label(s - aa, 'Oil squeezes through the holes', 360 + 80, pist, -20, -190, cam);
+      },
+    };
+  });
+  cue(sm, 'click', .2);
+}
+// layer 4, "Naalugodhi: motor dhaggara unna brake.": whip up to the machine room; the motor, then a punch in on the brake
+{
+  const t0 = cutAt(14, 'Naalugodhi'), mo = wd(14, 'motor'), br = wd(14, 'brake'), t1 = cutAt(15, 'Current');
+  shot(t0, 'whip-up', (u, len, s) => ({
+    cam: keys(s, [[t0, 2.25, 400, 330], [mo - .05, 2.3, 405, 328], [mo + .3, 3.4, 505, 310], [br - .05, 3.5, 500, 306], [br + .15, 6.2, 492, 300], [t1, 6.4, 492, 300]]),
+    S: base(s, { sheave: s * 2, mBrake: 0 }),
+    ov: cam => { label(s - mo, 'Motor', 530, 280, -20, -120, cam); label(s - br, 'Motor brake', 492, 312, -60, 110, cam); },
+  }), { stamp: [4, 'Motor brake'] });
+  punch(mo, .04);
+}
+// close-up from "dhaggara unna brake" through "Current lekapothe, lift ekkadi kakkada aagipothundhi.": the motor brake, opened up: the
+// arms and shoes swing out, the spring and magnet lift away while each is named, then it closes up on "Current". Powered, the magnet
+// holds the shoes open; on "lekapothe" the power goes, the spring snaps them shut, and the drum stops dead on "aagipothundhi"
+{
+  const t0 = cutAt(14, 'dhaggara'), un = wd(14, 'unna'), br = wd(14, 'brake'), cu = wd(15, 'Current'), le = wd(15, 'lekapothe'), ag = wd(15, 'aagipothundhi'), sh = le + .3, D = ag - sh;
+  const ang = s => { const x = clamp(s - sh, 0, D); return 3 * Math.min(s, sh) + 3 * x - 1.5 * x * x / D; };   // full speed, braking, dead still
+  shot(t0, 'zoom', (u, len, s) => {
+    const ex = ramp(s, t0 + .1, t0 + .45, 0, 1, E.inOut) * (1 - ramp(s, cu - .15, cu + .2, 0, 1, E.inOut));
+    const st = { ang: ang(s), open: 1 - ramp(s, le + .05, sh, 0, 1, E.inOut), power: s < le ? 1 : 0, ex };
+    const shoe = [BK.x - BK.R - 22 - 120 * ex, BK.y], spY = 225 - 150 * ex, magY = 315 - 75 * ex;
+    return {
+      macro: { kind: 'brake', tint: WARM, st },
+      cam: keys(s, [[t0, 1.0, 360, 640], [un - .1, 1.0, 360, 640], [un + .15, 1.5, shoe[0] + 60, shoe[1]], [br - .05, 1.5, shoe[0] + 60, shoe[1]], [br + .15, 1.5, 360, spY + 60], [br + .5, 1.5, 360, spY + 60], [cu + .2, 1.0, 360, 640], [le, 1.05, 360, 640], [ag + .3, 1.15, 360, 660], [cutAt(16, 'Mari'), 1.2, 360, 660]]),
+      fx: { dim: s >= le ? .22 : 0 },
+      ov: cam => {
+        label(s - t0 - .3, 'Brake drum on the motor shaft', BK.x + 60, BK.y + 100, -40, 200, cam);
+        if (ex > .5) label(s - un, 'Shoes with friction linings', ...shoe, 40, 170, cam);
+        if (s < le) label(s - br, 'Spring: always pulls them shut', BK.x - 150, spY, 40, 90, cam);
+        if (s < le) label(s - br - .35, 'Electromagnet: holds them open', BK.x, magY, -60, 110, cam);
+        label(s - le - .15, 'No power: spring snaps them shut', BK.x, 225, -40, -110, cam, 'red');
+        label(s - ag, 'Stopped', BK.x - BK.R - 10, BK.y, -70, 160, cam);
+      },
+    };
+  });
+  shake(sh, 5, .3); cue(ag, 'slam', .35); shake(ag, 7, .4); punch(ag, .08);
+}
+// "Mari… lift accidents enduku jaruguthunnayi?": the tone turns: a slow, quiet push under a heartbeat… then red on "accidents"
+{
+  const t0 = cutAt(16, 'Mari'), ac = wd(16, 'accidents'), t1 = cutAt(17, 'Endhukante');
+  shot(t0, 'dip', (u, len, s) => {
+    const hit = s >= ac - .03;
+    return {
+      cam: keys(s, [[t0, 1.0, 360, 1000], [ac - .05, 1.15, 360, 990], [ac + .1, 1.45, 360, 1010], [t1, 1.5, 360, 1010]]),
+      S: base(s, { light: hit ? .6 : .85 }),
+      fx: { desat: hit ? .3 : .55, red: hit ? .9 : 0, dim: hit ? .3 : .15, glitch: hit ? 1 - ramp(s, ac, ac + .35, 0, 1, x => x) : 0 },
+    };
+  });
+  cue(t0 + .15, 'heartbeat', .55, { align: 'start', len: ac - t0 - .2, fadeOut: .1 }); cue(ac, 'subdrop', .6); cue(ac, 'impact', .4); shake(ac, 8, .5); punch(ac, .09);
+}
+// "Endhukante, ee layers lo edho okati missing.": the four layers again; one breaks on "missing"
+{
+  const t0 = cutAt(17, 'Endhukante'), la = wd(17, 'layers'), mi = wd(17, 'missing');
+  shot(t0, 'hard', (u, len, s) => ({
+    cam: keys(u, [[0, 1.12, 360, 990], [len, 1.0, 360, 1000]]), S: base(s, { light: .6 }),
+    fx: { red: .5, dim: .3, glitch: s >= mi ? 1 - ramp(s, mi, mi + .3, 0, 1, x => x) : 0 }, ov: cam => chipsAt(s, [0, 1, 2, 3].map(i => la + i * .1), cam, 1, mi),
+  }));
+  cue(la, 'click', .35); cue(mi, 'glitch', .45); cue(mi, 'wrong', .35); punch(mi, .05); shake(mi, 4, .3);
+}
+// the four causes, each stamped in red and cut on its own word
+{
+  const t0 = cutAt(18, 'Okati'), ma = wd(18, 'maintenance');
+  shot(t0, 'smash', (u, len, s) => ({
+    cam: keys(s, [[t0, 2.2, 360, 760], [ma - .1, 2.4, 360, 770], [ma + .15, 5.2, 362, 720], [cutAt(19, 'Rendu'), 5.6, 362, 716]]),
+    S: base(s, { rust: true, light: .8 }), fx: { red: .2 },
+    ov: () => card(s - ma - .1, [{ size: 40, runs: [['Rusty ropes · no service']] }], 330, 'red'),
+  }), { stamp: [1, 'No maintenance', 'red'], sfx: null });
+  punch(ma, .07); cue(ma, 'click', .35);
+}
+{
+  const t0 = cutAt(19, 'Rendu'), li = wd(19, 'license'), sg = wd(19, 'safety'), ge = wd(19, 'gear'), chp = wd(19, 'cheap');
+  shot(t0, 'smash', (u, len, s) => ({
+    cam: keys(s, [[t0, 2.3, 345, MIDY - 60], [sg - .05, 2.4, 340, MIDY - 50], [sg + .3, 5.2, CX - 88, MIDY + 14], [chp - .05, 5.3, CX - 88, MIDY + 14], [chp + .2, 2.5, 345, MIDY - 50]]),
+    S: base(s, { noGear: true }),
+    ov: cam => {
+      const [txt, at] = s < ge ? ['No license', li] : s < chp ? ['No safety gear', ge] : ['Cheap lift', chp];
+      card(s - at, [{ size: 40, weight: 500, icon: 'no', runs: [[txt]] }], 330, 'red');
+      label(s - ge, 'nothing here', CX - 88, MIDY + 16, -40, 110, cam, 'red');
+    },
+  }), { stamp: [2, 'Cheap lifts', 'red'], sfx: null });
+  cue(li, 'wrong', .35); cue(sg, 'whoosh3', .3); cue(ge, 'wrong', .35); cue(chp, 'wrong', .35); punch(chp, .05);
+}
+{
+  const t0 = cutAt(20, 'Moodu'), ov = cutAt(20, 'overload');
+  shot(t0, 'smash', (u, len, s) => ({ cam: keys(u, [[0, 2.05, 360, MIDY - 115], [len, 2.15, 360, MIDY - 118]]), S: base(s) }), { stamp: [3, 'Overload', 'red'], sfx: null });
+  // "overload": smash to a packed cabin that sags on its ropes
+  shot(ov, 'smash', (u, len, s) => ({
+    cam: keys(u, [[0, 3.1, CX, MIDY - 160], [len, 3.6, CX, MIDY - 165]]),
+    S: base(s, { y: MIDY + 8 * ramp(u, 0, .3), people: [
+      { P: MEGAN, x: -62, face: 1, pose: 'nervous', sc: .92 }, { P: LEWIS, x: 58, face: -1, pose: 'phone', sc: .92 },
+      { P: JOSH, x: -70, face: 1, pose: 'idle' }, { P: PETE, x: 0, face: -1, pose: 'idle' }, { P: LIZ, x: 66, face: -1, pose: 'idle' }] }),
+    fx: { red: .25 },
+    ov: () => card(u - .1, [{ size: 46, op: Math.sin(u * 10) > -.3 ? 1 : .4, runs: [['MAX 4 PERSONS']] }], 330, 'red'),
+  }), { sfx: ['boommetal', .45] });
+  shake(ov + LEAD, 5, .5);
+}
+{
+  const t0 = cutAt(21, 'Naalugu'), dg = wd(21, 'dangerous'), dr = wd(21, 'door'), t1 = cutAt(22, 'Cabin');
+  shot(t0, 'smash', (u, len, s) => ({
+    cam: keys(s, [[t0, 1.5, 300, 900], [dg, 1.55, 300, 900], [dr - .05, 1.7, 290, 880], [dr + .35, 3.8, SH.l - 50, FL[1] - 150], [t1, 4.0, SH.l - 50, FL[1] - 150]]),
+    S: base(s, { y: BUF_TOP - 30, light: .3, people: [], lewis: true }),
+    fx: { red: s >= dg ? .6 + .25 * Math.sin((s - dg) * 8) : .35, dim: .35 },
+  }), { stamp: [4, 'Door problems', 'red'], sfx: null });
+  cue(dg, 'subdrop', .5); punch(dg, .06); cue(dr, 'whoosh3', .3);
+}
+// "Cabin lekunda door open aithe, shaft lo padipothaaru.": the door slides open on "open", we lean into the empty shaft on "shaft", and drop on "padipothaaru"
+{
+  const t0 = cutAt(22, 'Cabin'), op = wd(22, 'open'), sh = wd(22, 'shaft'), pd = wd(22, 'padipothaaru');
+  shot(t0, 'hard', (u, len, s) => {
+    const fall = ramp(s, pd, pd + .6, 0, 1, E.inOut);
+    const c0 = keys(s, [[t0, 4.0, SH.l - 50, FL[1] - 150], [op - .1, 4.2, SH.l - 46, FL[1] - 150], [op + .25, 3.4, SH.l - 10, FL[1] - 130], [sh, 3.3, SH.l, FL[1] - 125], [pd, 2.2, 330, FL[1] - 60]]);
+    const cam = { s: c0.s * Math.pow(1.6 / 2.2, fall), x: lerp(c0.x, 340, fall), y: lerp(c0.y, 1460, fall) };
+    return {
+      cam, S: base(s, { y: BUF_TOP - 30, light: .3, people: [], lewis: true, door: s >= op - .05 ? 1 : undefined }),
+      fx: { red: .7, dim: .4 + .35 * fall, speed: s > pd ? .8 * (1 - fall * .5) : 0, blur: fall > 0 && fall < 1 ? { dx: 0, dy: 1, amt: 70 * Math.sin(Math.PI * fall) } : null },
+      ov: cam => label(s - op - .1, 'Door open — no cabin!', SH.l, FL[1] - 120, 50, -150, cam, 'red'),
+    };
+  });
+  cue(op, 'click', .45); cue(sh, 'suspense', .35); cue(pd, 'whoosh2', .5); cue(pd + .45, 'subdrop', .45);
+}
+// close-up, "Inka, safety sensors ni bypass cheyyadam.": the door's lock contact. The door is open, so the controller says STOP…
+// until on "bypass" a wire is clipped across the contact and it says GO with the door wide open
+{
+  const t0 = cutAt(23, 'Inka'), sf = wd(23, 'safety'), bp = wd(23, 'bypass');
+  shot(t0, 'zoom', (u, len, s) => {
+    const st = { bypass: ramp(s, bp - .05, bp + .25), spark: s > bp && s < bp + 1.2 };
+    return {
+      macro: { kind: 'lock', tint: WARM, st }, cam: keys(s, [[t0, 1.0, 360, 640], [cutAt(24, 'Mari'), 1.06, 360, 640]]),
+      fx: { red: .2 + .3 * st.bypass, glitch: s >= bp ? 1 - ramp(s, bp, bp + .3, 0, 1, x => x) : 0 },
+      ov: cam => {
+        label(s - sf, 'Door sensor (lock contact)', 285, 200, 150, -110, cam);
+        if (s < bp) label(s - t0 - .4, 'Door open: STOP', 470, 775, -60, 120, cam);
+        label(s - bp - .1, 'Bypass wire', 215, 112, -60, -70, cam, 'red');
+        card(s - bp - .2, [{ size: 40, weight: 500, icon: 'no', runs: [['Moves with the door open!']] }], 850, 'red');
+      },
+    };
+  });
+  cue(bp, 'glitch', .2); punch(bp, .07); shake(bp, 4, .3);
+}
+// "Mari meeru emi cheyyali?": a dip back to warm; the tone turns helpful
+{
+  const t0 = cutAt(24, 'Mari'), em = wd(24, 'emi');
+  shot(t0, 'dip', (u, len, s) => ({ cam: keys(s, [[t0, 1.0, 360, 1000], [em, 1.25, 360, 1040], [cutAt(25, 'Lift'), 1.9, 354, MIDY - 120]]), S: base(s) }));
+  cue(em, 'whoosh3', .25);
+}
+// the five habits: the card comes up on the cut, the camera pushes in on the thing named, the tick or cross stamps on the verb
+const HABITS = [
+  { line: 25, kind: 'ok', text: 'Check the inspection certificate', noun: 'inspection', verb: 'choodandi', people: [{ P: JOSH, x: 4, face: -1 }, { P: LIZ, x: 50, face: -1 }] },
+  { line: 26, kind: 'no', text: 'Never overload', noun: 'limit', verb: 'cheyyakandi', people: [{ P: JOSH, x: 12, face: -1 }, { P: LIZ, x: 58, face: -1 }] },   // clear of the plate
+  { line: 27, kind: 'no', text: 'Never force the doors open', noun: 'force', verb: 'cheyyakandi', people: [{ P: MEGAN, x: 0, face: 1 }] },
+  { line: 28, kind: 'no', text: 'In a fire: not the lift', noun: 'Fire', verb: 'vaadakandi', people: [{ P: MEGAN, x: 0, face: 1, pose: 'nervous' }], then: ['stairs', 'ok', 'Take the stairs'], fire: true },
+  { line: 29, kind: 'ok', text: 'Stuck? Press the alarm, wait', noun: 'alarm', verb: 'wait', people: [{ P: JOSH, x: -58, face: 1 }, { P: LIZ, x: -8, face: 1 }], then: ['bayataku', 'no', "Don't climb out"] },
+];
+HABITS.forEach((h, i) => {
+  const t0 = cutAt(h.line, WT[h.line][0][0]), t1 = cutAt(h.line + 1, WT[h.line + 1][0][0]), nn = wd(h.line, h.noun), vb = wd(h.line, h.verb), th = h.then && wd(h.line, h.then[0]), Z = HABIT_ZOOM[i];
+  shot(t0, i ? 'smash' : 'hard', (u, len, s) => {
+    const cam = h.fire ? keys(s, [[t0, 1.3, 300, 920], [vb, 1.4, 300, 925], [t1, 1.5, 300, 930]])
+      : keys(s, [[t0, 1.95 - i * .05, 352 + i * 4, MIDY - 120], [nn - .1, 2.0 - i * .05, 354 + i * 4, MIDY - 118], [nn + .25, ...Z], [t1, Z[0] * 1.06, Z[1], Z[2]]]);
+    const S = base(s, { people: h.people, fire: h.fire });
+    if (i === 1) S.plate = s >= wd(26, 'overload') ? .6 + .4 * Math.sin((s - wd(26, 'overload')) * 14) : 0;
+    if (i === 4) { const st = wd(29, 'stuck'); S.light = s > st && s < st + .5 ? (hash(Math.floor(s * 25)) > .5 ? 1 : .35) : 1; S.bell = s > wd(29, 'nokki') ? .6 + .4 * Math.sin(s * 30) : 0; }
+    const lines = [{ size: 40, weight: 500, icon: h.kind, iconT: s - vb, runs: [[h.text]] }];
+    if (h.then && s >= th - LEAD) lines.push({ size: 34, weight: 500, icon: h.then[1], iconT: s - th, runs: [[h.then[2]]] });
+    return { cam, S, fx: h.fire ? { red: .3 } : {}, ov: () => card(s - t0 - .05, lines, 330) };
+  }, i ? { sfx: ['click', .35] } : {});
+  if (!i) cue(t0 + LEAD, 'click', .35);
+  cue(vb, h.kind === 'ok' ? 'right' : 'wrong', .4); punch(vb, .04);
+  if (h.then) { cue(th, h.then[1] === 'ok' ? 'right' : 'wrong', .4); punch(th, .03); }
+});
+flash(wd(25, 'inspection'), .45); cue(wd(25, 'inspection'), 'shutter', .5);
+cue(wd(26, 'overload'), 'boommetal', .25);
+cue(wd(27, 'force'), 'slam', .25); shake(wd(27, 'force'), 4, .4);
+cue(wd(28, 'Fire'), 'firewhoosh', .45);
+shake(wd(29, 'stuck'), 5, .35); cue(wd(29, 'nokki'), 'bell', .4);
+// "Correct ga maintain chesina lift, chaala safe.": a dip to warm, a smooth ride up, the tick on "safe"
+{
+  const t0 = cutAt(30, 'Correct'), ch = wd(30, 'chaala'), sf = wd(30, 'safe');
+  shot(t0, 'dip', (u, len, s) => {
+    const y = MIDY - E.inOut(Math.min(1, u / (len + 1))) * 300;
+    return { cam: keys(u, [[0, 1.6, 360, y - 120], [len + 2, 1.0, 360, 980]]), S: base(s, { y, sheave: (y - 680) / 60 }), ov: () => card(s - ch, [{ size: 46, icon: 'ok', iconT: s - sf, runs: [['Maintained lift = '], ['safe', ORANGE]] }], 330) };
+  });
+  cue(ch, 'click', .3); cue(sf, 'right', .45); punch(sf, .04);
+}
+
+SHOTS.sort((a, b) => a.at - b.at);                      // close-ups were added next to the lines they belong to
+
+// ---------- ⑫ frame ----------
+const DUR = OPEN + VO_END + 2.2;
+const paperTex = (() => {
+  const c = makeCanvas(W, H), g = c.getContext('2d'), r = rng(11);
+  g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 160; i++) blot(g, r() * W, r() * H, 40 + r() * 160, r() < .5 ? '214,200,172' : '255,252,242', .05 + r() * .07);
+  return c;
+})();
+const grainPat = (() => {
+  const c = makeCanvas(256, 256), g = c.getContext('2d'), d = g.createImageData(256, 256), r = rng(3);
+  for (let i = 0; i < d.data.length; i += 4) { const v = r() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0); return ctx.createPattern(c, 'repeat');
+})();
+function finish() {
+  const cw = cv.width, ch = cv.height, D = Math.hypot(cw, ch);
+  const lx = cw / 2 + LIGHT.x * cw / 2, ly = ch / 2 + LIGHT.y * ch / 2;
+  ctx.save(); ctx.globalCompositeOperation = 'soft-light';
+  const lg = ctx.createLinearGradient(lx, ly, cw - lx, ch - ly);
+  lg.addColorStop(0, `rgba(${GRADE.warm},${GRADE.amt})`); lg.addColorStop(.5, `rgba(${GRADE.warm},0)`); lg.addColorStop(1, `rgba(${GRADE.cool},${GRADE.amt})`);
+  ctx.fillStyle = lg; ctx.fillRect(0, 0, cw, ch); ctx.restore();
+  const vg = ctx.createRadialGradient(cw * .5, ch * .45, D * .25, cw / 2, ch / 2, D * .6);
+  vg.addColorStop(0, `rgba(${GRADE.vig},0)`); vg.addColorStop(1, `rgba(${GRADE.vig},${GRADE.vigA})`);
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, cw, ch);
+}
+function speedLines(t, k) {
+  if (!k) return;
+  const cw = cv.width, ch = cv.height, sc = cw / W;
+  ctx.save(); ctx.lineCap = 'round';
+  for (let i = 0; i < 12; i++) {
+    const x = (30 + hash(i) * 660) * sc, h = (180 + hash(i + 9) * 300) * sc, sp = (1700 + hash(i + 3) * 1300) * sc;
+    const y = ch - ((t * sp + hash(i + 5) * 2000 * sc) % (ch + h)) + h;
+    const g = ctx.createLinearGradient(0, y - h, 0, y);
+    g.addColorStop(0, `rgba(${PAPER_RGB},0)`); g.addColorStop(.5, `rgba(${PAPER_RGB},${.5 * k})`); g.addColorStop(1, `rgba(${PAPER_RGB},0)`);
+    ctx.strokeStyle = g; ctx.lineWidth = (1.5 + hash(i + 7) * 3) * sc; ctx.beginPath(); ctx.moveTo(x, y - h); ctx.lineTo(x, y); ctx.stroke();
+  }
+  ctx.restore();
+}
+function fillCam(c) {
+  const s = Math.max(1, c.s), hw = W / 2 / s, hh = H / 2 / s;
+  return { ...c, s, x: clamp(c.x, hw, WW - hw), y: clamp(c.y, hh, WH - hh) };
+}
+// camera keys [t, scale, x, y]: eased moves, zoom eased in log space so pushes feel even
+function keys(u, KS) {
+  if (u <= KS[0][0]) return { s: KS[0][1], x: KS[0][2], y: KS[0][3] };
+  for (let i = 0; i < KS.length - 1; i++) {
+    const a = KS[i], b = KS[i + 1];
+    if (u <= b[0]) { const k = E.inOut((u - a[0]) / Math.max(1e-6, b[0] - a[0])); return { s: a[1] * Math.pow(b[1] / a[1], k), x: lerp(a[2], b[2], k), y: lerp(a[3], b[3], k) }; }
+  }
+  const z = KS[KS.length - 1]; return { s: z[1], x: z[2], y: z[3] };
+}
+function worldXf(cam) {
+  const s = K * cam.s;
+  ctx.setTransform(s, 0, 0, s, K * W / 2 - cam.x * s, K * H / 2 - cam.y * s);
+  if (cam.r) { ctx.translate(cam.x, cam.y); ctx.rotate(cam.r); ctx.translate(-cam.x, -cam.y); }
+}
+// post passes that need a copy of the frame: motion blur along a direction, and glitch bands
+let TMP = null;
+function snapshot() {
+  if (!TMP || TMP.width !== cv.width || TMP.height !== cv.height) TMP = makeCanvas(cv.width, cv.height);
+  const g = TMP.getContext('2d'); g.clearRect(0, 0, TMP.width, TMP.height); g.drawImage(cv, 0, 0); return TMP;
+}
+function motionBlur({ dx, dy, amt }) {
+  const a = amt * SC; if (a < 1) return;
+  const src = snapshot(), N = 8;
+  ctx.save();
+  for (let i = 1; i < N; i++) { const o = (i / (N - 1) - .5) * a; ctx.globalAlpha = 1 / (i + 1); ctx.drawImage(src, dx * o, dy * o); }   // a running average of shifted copies
+  ctx.restore();
+}
+function zoomBlur(k) {                                  // copies scaled up about the centre, averaged: a radial blur
+  const src = snapshot(), N = 7, w = cv.width, h = cv.height;
+  ctx.save();
+  for (let i = 1; i < N; i++) { const z = 1 + i / (N - 1) * .22 * k; ctx.globalAlpha = 1 / (i + 1); ctx.drawImage(src, w / 2 - w * z / 2, h / 2 - h * z / 2, w * z, h * z); }
+  ctx.restore();
+}
+function fillCamM(c) {                                   // the camera inside a close-up's 720 × 1280 page
+  const s = Math.max(1, c.s), hw = W / 2 / s, hh = H / 2 / s;
+  return { ...c, s, x: clamp(c.x, hw, MW - hw), y: clamp(c.y, hh, MH - hh) };
+}
+function glitch(k, t) {
+  const src = snapshot(), f = Math.floor(t * 24);
+  for (let i = 0; i < 10; i++) {
+    const y = hash(i + f * 13) * cv.height, h = (6 + hash(i * 7 + f) * 46) * SC, dx = (hash(i * 3 + f) - .5) * 90 * SC * k;
+    ctx.drawImage(src, 0, y, cv.width, h, dx, y, cv.width, h);
+  }
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(255,120,110,${.25 * k})`; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
+}
+function frame(t) {
+  BF = Math.floor(t * 8); SC = cv.width / 1080;
+  const s = t - OPEN;
+  let si = 0;
+  for (let k = 0; k < SHOTS.length; k++) if (s >= SHOTS[k].at) si = k;
+  const from = SHOTS[si].at, to = si + 1 < SHOTS.length ? SHOTS[si + 1].at : DUR - OPEN, u = s - from, len = to - from, shot = SHOTS[si].f(u, len, s);
+  const S = shot.S || {}, M = shot.macro, fx = shot.fx || {}, cur = SHOTS[si], nxt = SHOTS[si + 1], c = { ...shot.cam };
+  let blur = fx.blur || null, zb = 0;
+  {
+    // the edit on top of the shot's own camera: punch-ins, shakes, and the whip pans in and out of a cut
+    c.s *= 1 + punchAt(s);
+    const [sx, sy] = shakeAt(s); c.x += sx / c.s; c.y += sy / c.s;
+    if (WHIP[cur.cut] && u < .22) { const k = 1 - E.out(u / .22), [dx, dy] = WHIP[cur.cut]; c.x -= dx * k * 420 / c.s; c.y -= dy * k * 420 / c.s; blur = { dx, dy, amt: 80 * k }; }
+    if (nxt && WHIP[nxt.cut] && len - u < .1) { const k = 1 - (len - u) / .1, [dx, dy] = WHIP[nxt.cut]; c.x += dx * k * k * 420 / c.s; c.y += dy * k * k * 420 / c.s; blur = { dx, dy, amt: 80 * k }; }
+    // a zoom cut: the shot before dives in, the close-up settles back out of the blur
+    if (cur.cut === 'zoom' && u < .3) { const k = 1 - E.out(u / .3); c.s *= 1 + .5 * k; zb = k; }
+    if (nxt && nxt.cut === 'zoom' && len - u < .14) { const k = 1 - (len - u) / .14; c.s *= 1 + 1.6 * k * k; zb = Math.max(zb, k); }
+  }
+  const cam = M ? fillCamM(c) : fillCam(c);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';   // every frame starts from a clean text state, so nothing drawn earlier can shift it
+  ctx.drawImage(paperTex, 0, 0, cv.width, cv.height);
+  worldXf(cam);
+  if (M) { ctx.drawImage(macroBg(M.tint), 0, 0, MW, MH); MACROS[M.kind](M.st, t); }
+  else {
+    ctx.drawImage(WORLD, 0, 0, WW, WH);
+    if (S.fire) drawFire(t);
+    drawGovRope(S); drawCW(S); drawSheave(S); drawGovernor(S, t); drawBuffers(S);
+    if (S.door >= 0 && S.door !== undefined) drawDoor(S, t);
+    if (S.sensor) drawSensor(S, t);
+    drawExtras(S, t); drawRopes(S, t); drawCabin(S, t); drawDust(S, t);
+    if (S.lewis) { ctx.save(); ctx.translate(SH.l - 52, FL[1]); drawPerson({ P: LEWIS, x: 0, face: 1, pose: 'phone' }, t); ctx.restore(); }
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  speedLines(t, fx.speed);
+  if (fx.red) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(214,120,100,${.55 * fx.red})`; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); }
+  if (fx.dim) { ctx.fillStyle = `rgba(16,18,32,${fx.dim})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+  if (fx.desat) { ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(128,128,128,${.88 * fx.desat})`; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); }
+  worldXf(cam);
+  if (S.fall) fallSparks(S.ct ?? t);
+  for (const [x, y, bt] of (S.bursts || [])) burst(x, y, bt);
+  if (S.sensor && S.bypassed) burst(SH.l - 7, FL[2] - 200, t, 16, .6);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (fx.scan) {
+    ctx.save(); ctx.globalAlpha = fx.scan; ctx.fillStyle = 'rgba(255,255,255,.5)';
+    const off = (t * 900) % 9;
+    for (let yy = off * SC; yy < cv.height; yy += 9 * SC) ctx.fillRect(0, yy, cv.width, 2 * SC);
+    ctx.restore();
+  }
+  if (fx.flash) { ctx.fillStyle = `rgba(255,252,244,${fx.flash})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+  finish();
+  ctx.save(); ctx.globalAlpha = .065; ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = grainPat; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
+  if (blur && blur.amt > 1) motionBlur(blur);
+  if (zb > .02) zoomBlur(zb);
+  if (fx.glitch > 0) glitch(fx.glitch, t);
+  {
+    // the cut itself: a white flash for a smash, a dip through dark for a change of tone
+    let white = flashAt(s), dark = 0;
+    if (cur.cut === 'smash') white = Math.max(white, .5 * (1 - clamp(u / .1)));
+    if (cur.cut === 'dip') dark = .85 * (1 - clamp(u / .35));
+    if (nxt && nxt.cut === 'dip') dark = Math.max(dark, .85 * clamp(1 - (len - u) / .25));
+    if (dark > 0) { ctx.fillStyle = `rgba(11,11,12,${dark})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+    if (white > 0) { ctx.fillStyle = `rgba(255,252,244,${white})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+  }
+  if (shot.ov) shot.ov(cam);
+  {
+    drawStamps(s);
+    subtitle(s);
+    const end = ramp(s, VO_END + .8, VO_END + 2, 0, 1, x => x);
+    if (end > 0) { ctx.globalAlpha = end; ctx.drawImage(paperTex, 0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }
+  }
+}
+
+// ---------- ⑬ sound: the narration, two tracks made in code (the mechanism's own noises, and a music bed), and the edit's cues ----------
+// the cold open's library effects, rebuilt here so the snap can be a real cable snap (the old track's "line break" read as distortion)
+cue(SNAP_S, 'riser', .35);
+cue(SNAP_S + .02, 'slam', .35);
+cue(SNAP_S + .1, 'crash', .45, { align: 'start', fromPeak: FREEZE_S - SNAP_S - .1, len: FREEZE_S - SNAP_S - .1, fadeOut: .01 });   // the rush peaks on the freeze, cut dead
+cue(OPEN_KEYS[2][0], 'whoosh2', .3); cue(OPEN_KEYS[4][0], 'whoosh1', .3); cue(OPEN_KEYS[5][0], 'whoosh3', .35);   // the fall's camera cuts
+cue(FREEZE_S + .02, 'suspense', .55); cue(FREEZE_S + .02, 'subdrop', .6);
+cue(PK, 'latch', .55);                                   // the governor's trip: a real mechanical clack
+
+// ⑬a · the mechanism's noises, synthesised: one helper per sound, all scheduled on an OfflineAudioContext
+function synthKit(c, out) {
+  const r = rng(77), N = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = N.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = r() * 2 - 1;
+  const T = x => Math.max(0, x), amp = (v = 0) => { const g = c.createGain(); g.gain.value = v; return g; };
+  const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0, T(t)); g.gain.linearRampToValueAtTime(peak, T(t + a)); g.gain.exponentialRampToValueAtTime(1e-4, T(t + a + d)); g.gain.setValueAtTime(0, T(t + a + d + .01)); };
+  const noise = (t, dur) => { const s = c.createBufferSource(); s.buffer = N; s.loop = true; s.start(T(t), r() * 1.5); s.stop(T(t + dur)); return s; };
+  const osc = (type, f, t, dur) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, T(t)); o.start(T(t)); o.stop(T(t + dur)); return o; };
+  const filt = (type, f, q = 1) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+  const chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n[n.length - 1]; };
+  const follow = (g, t0, t1, fn) => { g.gain.setValueAtTime(0, T(t0)); for (let t = t0; t <= t1 + 1e-6; t += .05) g.gain.linearRampToValueAtTime(Math.max(0, fn(t)), T(t)); g.gain.linearRampToValueAtTime(0, T(t1 + .05)); };   // a level following fn(t)
+  return {
+    // a steel cable snapping: a sharp crack, a ringing twang that sags in pitch, the whip of the recoil, a low thump
+    twang(t, g = 1, crack = 1) {
+      if (crack) { const e = amp(); chain(noise(t, .08), filt('highpass', 1800), e, out); env(e, t, .001, .9 * g * crack, .05); }
+      for (const [f, a, d] of [[620, .5, .55], [1043, .34, .45], [1588, .26, .35], [2310, .18, .28], [3170, .12, .2]]) {
+        const o = osc('sine', f, t, d + .1), e = amp(); o.frequency.exponentialRampToValueAtTime(f * .93, T(t + d)); chain(o, e, out); env(e, t, .002, a * g, d);
+      }
+      const b = filt('bandpass', 3500, 2), e2 = amp(); b.frequency.setValueAtTime(3500, T(t)); b.frequency.exponentialRampToValueAtTime(500, T(t + .4)); chain(noise(t, .5), b, e2, out); env(e2, t + .01, .02, .4 * g, .42);
+      if (crack) { const o = osc('sine', 90, t, .3), e3 = amp(); o.frequency.exponentialRampToValueAtTime(40, T(t + .2)); chain(o, e3, out); env(e3, t, .003, .6 * g * crack, .22); }
+    },
+    // a metal latch or relay: a click with a short ring
+    clack(t, g = .5, p = 1) {
+      const e = amp(); chain(noise(t, .06), filt('bandpass', 2600 * p, 6), e, out); env(e, t, .001, 2.2 * g, .05);
+      const o = osc('triangle', 220 * p, t, .12), e2 = amp(); chain(o, e2, out); env(e2, t, .001, .35 * g, .08);
+      const o2 = osc('sine', 3400 * p, t, .2), e3 = amp(); chain(o2, e3, out); env(e3, t, .001, .12 * g, .15);
+    },
+    // a heavy stop: a low thud
+    thunk(t, g = .5) {
+      const o = osc('sine', 70, t, .5), e = amp(); o.frequency.exponentialRampToValueAtTime(32, T(t + .4)); chain(o, e, out); env(e, t, .003, g, .45);
+      const e2 = amp(); chain(noise(t, .3), filt('lowpass', 300), e2, out); env(e2, t, .002, .9 * g, .22);
+    },
+    // a spinning wheel (or a straining rope): a buzz whose pitch and flutter follow its speed; cut = it stops dead
+    whir(t0, t1, f0, f1, g, cut = false) {
+      const o = osc('sawtooth', f0, t0, t1 - t0 + .2), lfo = osc('sine', f0 / 12, t0, t1 - t0 + .2);
+      o.frequency.linearRampToValueAtTime(f1, T(t1)); lfo.frequency.linearRampToValueAtTime(f1 / 12, T(t1));
+      const trem = amp(.6), depth = amp(.4), e = amp(); chain(lfo, depth); depth.connect(trem.gain);
+      chain(o, filt('lowpass', 900), trem, e, out);
+      e.gain.setValueAtTime(0, T(t0)); e.gain.linearRampToValueAtTime(g, T(t0 + .3)); e.gain.setValueAtTime(g, T(t1 - (cut ? 0 : .2))); e.gain.linearRampToValueAtTime(0, T(t1 + (cut ? .015 : 0)));
+    },
+    // a motor running: two saws an octave apart, low-passed
+    hum(t0, t1, g, f = 50) {
+      for (const [m, a] of [[1, 1], [2, .5]]) {
+        const o = osc('sawtooth', f * m * (1 + .003 * m), t0, t1 - t0 + .1), e = amp(); chain(o, filt('lowpass', 380), e, out);
+        e.gain.setValueAtTime(0, T(t0)); e.gain.linearRampToValueAtTime(g * a, T(t0 + .4)); e.gain.setValueAtTime(g * a, T(t1 - .05)); e.gain.linearRampToValueAtTime(0, T(t1));
+      }
+    },
+    // a motor losing power: its pitch and brightness sink away
+    winddown(t, dur, g) {
+      const o = osc('sawtooth', 110, t, dur + .1), lp = filt('lowpass', 900), e = amp();
+      o.frequency.exponentialRampToValueAtTime(14, T(t + dur)); lp.frequency.setValueAtTime(900, T(t)); lp.frequency.exponentialRampToValueAtTime(120, T(t + dur));
+      chain(o, lp, e, out); e.gain.setValueAtTime(g, T(t)); e.gain.linearRampToValueAtTime(0, T(t + dur));
+    },
+    // steel dragging on steel: a grinding rush and a squeal, both following lvl(t)
+    grind(t0, t1, g, lvl) {
+      const e = amp(); chain(noise(t0, t1 - t0 + .1), filt('bandpass', 1900, 3), e, out); follow(e, t0, t1, t => g * lvl(t));
+      const e2 = amp(); chain(noise(t0, t1 - t0 + .1), filt('bandpass', 650, 1), e2, out); follow(e2, t0, t1, t => .8 * g * lvl(t));
+      const o = osc('sine', 2750, t0, t1 - t0 + .1), vib = osc('sine', 7, t0, t1 - t0 + .1), vd = amp(40), e3 = amp(); chain(vib, vd); vd.connect(o.frequency);
+      chain(o, e3, out); follow(e3, t0, t1, t => .12 * g * lvl(t));
+    },
+    // sparks: tiny bright crackles
+    crackle(t0, t1, g, rate = 40) { for (let t = t0; t < t1; t += (.4 + r()) / rate) { const e = amp(); chain(noise(t, .02), filt('highpass', 3000), e, out); env(e, t, .0005, g * (.3 + .7 * r()), .008 + r() * .01); } },
+    // the cabin moving: a low rumble following lvl(t)
+    rumble(t0, t1, g, lvl) { const e = amp(); chain(noise(t0, t1 - t0 + .1), filt('lowpass', 170, .7), e, out); follow(e, t0, t1, t => g * lvl(t)); },
+    // oil forced through small holes: a soft hiss following lvl(t)
+    hiss(t0, t1, g, lvl) { const e = amp(); chain(noise(t0, t1 - t0 + .1), filt('bandpass', 900, .6), e, out); follow(e, t0, t1, t => g * lvl(t)); },
+    // a door sliding: a rising rush
+    slide(t, dur, g) {
+      const b = filt('bandpass', 500, 1.5), e = amp(); b.frequency.setValueAtTime(500, T(t)); b.frequency.linearRampToValueAtTime(1300, T(t + dur));
+      chain(noise(t, dur + .1), b, e, out); e.gain.setValueAtTime(0, T(t)); e.gain.linearRampToValueAtTime(g, T(t + dur * .3)); e.gain.linearRampToValueAtTime(0, T(t + dur));
+    },
+    // an electrical short: a mains buzz with a fizz on top
+    zap(t, dur, g) {
+      const o = osc('sawtooth', 100, t, dur + .05), sq = osc('square', 50, t, dur + .05), am = amp(0), d = amp(.5), e = amp();
+      chain(sq, d); d.connect(am.gain); chain(o, am, filt('highpass', 200), e, out);
+      e.gain.setValueAtTime(g, T(t)); e.gain.linearRampToValueAtTime(0, T(t + dur));
+      const e2 = amp(); chain(noise(t, dur), filt('bandpass', 4500, 2), e2, out); env(e2, t, .005, .6 * g, dur);
+    },
+  };
+}
+// every mechanical noise of the film, on the words that cause them (film seconds)
+function scoreFoley(X) {
+  const F = s => OPEN + s;
+  // cold open: the ropes strain and groan, snap one after another, the cabin roars down past the rail brackets with sparks… cut dead at the freeze
+  const sn = F(SNAP_S), fz = F(FREEZE_S), tauF = t => tauAt(t - OPEN);
+  X.whir(.05, sn, 48, 78, .12, true);
+  [0, .035, .075, .11].forEach((d, i) => X.twang(sn + d, [1, .7, .55, .45][i], i ? .3 : 1));
+  X.rumble(sn + .05, fz, .9, t => .3 + .7 * cabV(tauF(t)) / cabV(FREEZE - .01));
+  for (let t = sn, last = -1; t < fz; t += 1 / 400) { const k = Math.floor((cabY(tauF(t)) - ROOF - 40) / 90); if (k !== last && last >= 0) X.clack(t, .2, .7); last = k; }
+  X.crackle(sn + .4, fz, .25, 60);
+  // the governor turning in the machine room; it winds up as the cabin overspeeds and stops dead on the grab
+  X.whir(F(wd(5, 'paina')), F(RUN0), 70, 70, .05);
+  X.whir(F(RUN0), F(PK), 70, 160, .1, true);
+  X.clack(F(PK), .6, .9); X.thunk(F(PK), .3);
+  // the cabin's run: a rumble that follows its speed, and a click at every rail bracket it passes, faster and faster
+  X.rumble(F(RUN0), F(STOP), .6, t => runV(t - OPEN) / 85);
+  for (let s = RUN0, last = -1; s < STOP; s += 1 / 400) { const k = Math.floor((runY(s) - ROOF - 40) / 90); if (k !== last && last >= 0) X.clack(F(s), .16, .7); last = k; }
+  // the jerk; the wedges bite: a grind and sparks that fade with the speed, harder on "gattiga pattukuni"; a dead stop
+  const gt = F(wd(10, 'pattukuni'));
+  X.thunk(F(wd(9, 'jerk')), .45); X.clack(F(wd(9, 'jerk')), .3, .6);
+  X.grind(F(BRAKE), F(STOP), .5, t => (runV(t - OPEN) / 85) ** .6 * (.6 + .4 * smooth(gt - .1, gt + .2, t)));
+  X.crackle(F(BRAKE), F(STOP), .3, 50);
+  X.thunk(F(STOP), .7);
+  // the power goes: a relay drops out and the hum dies; then every rope snaps, one after another
+  const po = F(wd(11, 'poyina')), tg = F(wd(11, 'tegina'));
+  X.hum(F(cutAt(11, 'Current')), po, .04, 60); X.clack(po, .5, 1.4); X.winddown(po, .7, .1);
+  [0, .04, .085, .12].forEach((d, i) => X.twang(tg + d, [.9, .7, .55, .45][i], i ? .3 : 1));
+  // the buffer: a soft landing and the oil's hiss
+  const sm = F(wd(13, 'smooth')), aa = F(wd(13, 'aaputhayi'));
+  X.thunk(sm, .25); X.hiss(sm, aa + .7, .35, t => 1 - smooth(aa, aa + .7, t));
+  // the motor: a hum while it runs; on "lekapothe" a relay, the motor winds down, the shoes snap shut and drag; dead still on "aagipothundhi"
+  const mr = F(cutAt(14, 'Naalugodhi')), le = F(wd(15, 'lekapothe')), ag = F(wd(15, 'aagipothundhi'));
+  X.hum(mr, le, .06, 50); X.clack(le, .5, 1.4); X.winddown(le, 1.2, .14); X.clack(le + .3, .6, .8);
+  X.grind(le + .3, ag, .25, t => 1 - .7 * smooth(le + .3, ag, t)); X.thunk(ag, .5);
+  // the landing door slides open on "open"
+  const op = F(wd(22, 'open')); X.slide(op - .1, .6, .35); X.clack(op + .5, .3, .7);
+  // the bypass: the clips snap on and the circuit fizzes
+  const bp = F(wd(23, 'bypass')); X.clack(bp, .4, 1.2); X.zap(bp + .05, .5, .2); X.crackle(bp, bp + 1.2, .25, 40);
+  // stuck: the cabin jolts to a halt
+  X.thunk(F(wd(29, 'stuck')), .35); X.clack(F(wd(29, 'stuck')), .3, 1.4);
+}
+// ⑬b · the music bed: detuned-saw pads, a triangle pluck and a soft sub thump
+function musicKit(c, out) {
+  const T = x => Math.max(0, x), mtof = m => 440 * 2 ** ((m - 69) / 12);
+  return {
+    pad(t0, t1, notes, g, cut = 900, att = 1, rel = 1.2) {
+      const lp = c.createBiquadFilter(), e = c.createGain(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = .5; lp.connect(e); e.connect(out);
+      e.gain.setValueAtTime(0, T(t0)); e.gain.linearRampToValueAtTime(g, T(t0 + att)); e.gain.setValueAtTime(g, T(Math.max(t0 + att, t1 - rel))); e.gain.linearRampToValueAtTime(0, T(t1));
+      for (const m of notes) for (const d of [-7, 7]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = d; o.connect(lp); o.start(T(t0)); o.stop(T(t1 + .05)); }
+    },
+    pluck(t, m, g, bright = 2400) {
+      const o = c.createOscillator(), lp = c.createBiquadFilter(), e = c.createGain(); o.type = 'triangle'; o.frequency.value = mtof(m); lp.type = 'lowpass'; lp.frequency.value = bright;
+      o.connect(lp); lp.connect(e); e.connect(out); e.gain.setValueAtTime(0, T(t)); e.gain.linearRampToValueAtTime(g, T(t + .005)); e.gain.exponentialRampToValueAtTime(1e-4, T(t + .5)); o.start(T(t)); o.stop(T(t + .55));
+    },
+    thump(t, g) {
+      const o = c.createOscillator(), e = c.createGain(); o.frequency.setValueAtTime(62, T(t)); o.frequency.exponentialRampToValueAtTime(38, T(t + .25)); o.connect(e); e.connect(out);
+      e.gain.setValueAtTime(0, T(t)); e.gain.linearRampToValueAtTime(g, T(t + .008)); e.gain.exponentialRampToValueAtTime(1e-4, T(t + .45)); o.start(T(t)); o.stop(T(t + .5));
+    },
+  };
+}
+// the score follows the film's tone: uneasy for the hook, curious and moving for the layers (tighter through the overspeed, a held breath
+// after the stop), dark for the accidents, warm for what to do, resolving on the last line
+function scoreMusic(M) {
+  const F = s => OPEN + s, turn = F(wd(2, 'Kaani') - .05), dark = F(cutAt(16, 'Mari')), warm = F(cutAt(24, 'Mari')), end = DUR;
+  M.pad(0, turn + .15, [38, 45, 51], .05, 420, .6, .25);                       // the hook: a low uneasy drone, a pulse from the snap
+  for (let t = F(SNAP_S); t < turn - .3; t += .9) M.thump(t, .35);
+  const beat = 60 / 92, bar = beat * 4, CH = [[50, 53, 57], [46, 50, 53], [45, 48, 53], [48, 52, 55]];   // D minor: i–VI–III–VII
+  const fast0 = F(OVER), fast1 = F(STOP), rest1 = F(STOP) + bar;
+  for (let i = 0, t = turn + .5; t < dark - .2; i++, t += bar) {
+    const ch = CH[i % 4], t1 = Math.min(t + bar, dark), fast = t + bar > fast0 && t < fast1;
+    M.pad(t, t1 + .4, ch.map(m => m - 12), .035, 800, .3, .4);
+    if (t >= fast1 && t < rest1) continue;                                      // a held breath after the stop
+    const step = fast ? beat / 4 : beat / 2;
+    for (let k = 0, tt = t; tt < t1 - .01; k++, tt += step) { if (tt >= fast1 && tt < rest1) break; M.pluck(tt, ch[[0, 1, 2, 1][k % 4]] + 12, fast ? .05 : .06, fast ? 3200 : 2200); }
+    M.thump(t, .22); M.thump(t + 2 * beat, .16);
+  }
+  M.pad(dark, warm + .2, [38, 45, 51], .05, 500, 1.2, .6);                     // the accidents: a minor-second rub and a heavy pulse
+  for (let t = dark + .4; t < warm - .3; t += 1.2) M.thump(t, .3);
+  const bt = 60 / 96, br = bt * 4, CD = [[53, 57, 60], [48, 52, 55], [50, 53, 57], [46, 50, 53]];   // F major: I–V–vi–IV
+  const fin = F(wd(30, 'chaala')) - .1;
+  for (let i = 0, t = warm + .3; t < end - 1; i++, t += br) {
+    const last = t + br >= fin, ch = last ? CD[0] : CD[i % 4], t1 = last ? end : t + br;   // the last bar holds the home chord to the end
+    M.pad(t, t1 + (last ? 0 : .4), ch.map(m => m - 12), .04, 1400, .3, last ? 2.2 : .4);
+    for (let k = 0, tt = t; tt < Math.min(t1, end - 1.5); k++, tt += bt / 2) M.pluck(tt, ch[[0, 1, 2, 1][k % 4]] + 12, .05, 2800);
+    if (last) break;
+  }
+}
+// render both tracks once per sample rate; each is levelled to a fixed peak, and the music ducks under the voice
+const TRACKS = new Map();
+function peakNorm(buf, target) {
+  const chs = [...Array(buf.numberOfChannels)].map((_, i) => buf.getChannelData(i)); let p = 0;
+  for (const d of chs) for (let i = 0; i < d.length; i++) p = Math.max(p, Math.abs(d[i]));
+  if (p > 0) for (const d of chs) for (let i = 0; i < d.length; i++) d[i] *= target / p;
+  return buf;
+}
+function tracks(sr) {
+  if (!TRACKS.has(sr)) TRACKS.set(sr, (async () => {
+    const n = Math.ceil(DUR * sr);
+    const fc = new OfflineAudioContext(2, n, sr), fo = fc.createGain(); fo.connect(fc.destination); scoreFoley(synthKit(fc, fo));
+    const mc = new OfflineAudioContext(2, n, sr), mo = mc.createGain(); mo.connect(mc.destination); scoreMusic(musicKit(mc, mo));
+    const g = mo.gain, DUCK = .45; let ducked = false;
+    LINES.forEach(([a, b], i) => {
+      const A = OPEN + a, B = OPEN + b, next = i + 1 < LINES.length ? OPEN + LINES[i + 1][0] : Infinity;
+      if (!ducked) { g.setValueAtTime(1, A - .3); g.linearRampToValueAtTime(DUCK, A - .05); ducked = true; }
+      if (next - B > .9) { g.setValueAtTime(DUCK, B + .05); g.linearRampToValueAtTime(1, B + .4); ducked = false; }   // short gaps stay ducked
+    });
+    const [foley, music] = await Promise.all([fc.startRendering(), mc.startRendering()]);
+    return { foley: peakNorm(foley, .7), music: peakNorm(music, .32) };
+  })());
+  return TRACKS.get(sr);
+}
+
+const NAMES = [...new Set(CUES.map(c => c.name))], EXT = { firewhoosh: 'mp3', latch: 'mp3' };
+const RAW = {};
+const loaded = Promise.all([['vo', 'vo'], ...NAMES.map(n => [n, `sfx/${n}`])]
+  .map(([k, n]) => fetch(`lift/${n}.${EXT[k] || 'wav'}`).then(r => r.arrayBuffer()).then(b => { RAW[k] = b; })));
+const DEC = new WeakMap(), PEAK = new WeakMap();
+// the loudest 10 ms of a sound: cues put that moment on their word
+function peakOf(buf) {
+  if (!PEAK.has(buf)) {
+    const d = buf.getChannelData(0), w = Math.round(buf.sampleRate * .01); let best = 0, at = 0, acc = 0;
+    for (let i = 0; i < d.length; i++) { acc += Math.abs(d[i]); if (i >= w) acc -= Math.abs(d[i - w]); if (acc > best) { best = acc; at = (i - w / 2) / buf.sampleRate; } }
+    PEAK.set(buf, Math.max(0, at));
+  }
+  return PEAK.get(buf);
+}
+// every effect brought to the same loudness (its loudest 50 ms), so the cue gains mean the same thing for every file
+function level(buf, target = .3) {
+  const chs = [...Array(buf.numberOfChannels)].map((_, c) => buf.getChannelData(c)), w = Math.round(buf.sampleRate * .05);
+  let best = 0, acc = 0; const d = chs[0];
+  for (let i = 0; i < d.length; i++) { acc += d[i] * d[i]; if (i >= w) acc -= d[i - w] * d[i - w]; best = Math.max(best, acc); }
+  const g = target / Math.max(1e-4, Math.sqrt(best / w));
+  for (const ch of chs) for (let i = 0; i < ch.length; i++) ch[i] *= g;
+  return buf;
+}
+function reversed(ac, buf) {
+  const r = ac.createBuffer(buf.numberOfChannels, buf.length, buf.sampleRate);
+  for (let c = 0; c < buf.numberOfChannels; c++) r.getChannelData(c).set(buf.getChannelData(c).slice().reverse());
+  return r;
+}
+function buffers(ac) {
+  if (!DEC.has(ac)) DEC.set(ac, (async () => {
+    await loaded; const o = {};
+    for (const n in RAW) { o[n] = await ac.decodeAudioData(RAW[n].slice(0)); if (n !== 'vo') level(o[n]); }
+    for (const c of CUES) if (c.rev && !o[c.name + '~rev']) o[c.name + '~rev'] = reversed(ac, o[c.name]);
+    Object.assign(o, await tracks(ac.sampleRate));
+    return o;
+  })());
+  return DEC.get(ac);
+}
+// the mix: effects on their own bus, everything through a limiter so peaks stay under about -3 dB
+const BUS = new WeakMap();
+function bus(ac) {
+  if (!BUS.has(ac)) {
+    const lim = ac.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .12;
+    const out = ac.createGain(); out.gain.value = .7; lim.connect(out); out.connect(ac.destination);
+    const fx = ac.createGain(); fx.gain.value = .85; fx.connect(lim);
+    BUS.set(ac, { main: lim, fx });
+  }
+  return BUS.get(ac);
+}
+// start everything that sounds at or after film time t0; `when` is the context time that matches t0
+function schedule(ac, b, t0, when) {
+  const B = bus(ac), out = [];
+  const play = (buf, at, dest, { gain = 1, from = 0, len = Infinity, fadeOut = .03 } = {}) => {
+    const end = at + Math.min(len, buf.duration - from); if (end <= t0) return;
+    const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; src.connect(g); g.connect(dest);
+    const st = when + Math.max(0, at - t0), stop = when + (end - t0);
+    g.gain.setValueAtTime(gain, st); g.gain.setValueAtTime(gain, Math.max(st, stop - fadeOut)); g.gain.linearRampToValueAtTime(0, stop);
+    src.start(st, from + Math.max(0, t0 - at)); src.stop(stop + .02); out.push(src);
+  };
+  for (const [a, z, at] of VO_PIECES) play(b.vo, OPEN + at, B.main, { from: a, len: z - a, fadeOut: .01 });   // the narration, with the added pauses
+  play(b.music, 0, B.main, { gain: .9 });
+  play(b.foley, 0, B.fx);
+  for (const c of CUES) {
+    const buf = b[c.rev ? c.name + '~rev' : c.name]; if (!buf) continue;
+    const from = c.fromPeak !== undefined ? Math.max(0, peakOf(buf) - c.fromPeak) : 0;
+    play(buf, OPEN + c.s - (c.align === 'start' ? 0 : peakOf(buf)), B.fx, { gain: c.gain, from, len: c.len, fadeOut: c.fadeOut ?? .04 });
+  }
+  return out;
+}
+
+let AC = null, soundOn = false, start = performance.now(), paused = false, held = 0, prevT = 0, SRC = [];
+const now = () => paused ? held : ((performance.now() - start) / 1000) % DUR;
+async function syncAudio() {
+  SRC.forEach(s => { try { s.stop(); } catch (e) { } }); SRC = [];
+  if (!soundOn || paused || !AC) return;
+  const b = await buffers(AC);
+  SRC = schedule(AC, b, now(), AC.currentTime + .03);
+}
+function setTime(t) { t = ((t % DUR) + DUR) % DUR; prevT = t; if (paused) held = t; else start = performance.now() - t * 1000; syncAudio(); }
+function toggle() { if (paused) { paused = false; setTime(held); } else { held = now(); paused = true; syncAudio(); } }
+cv.addEventListener('click', toggle);
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+  else if (e.key === 'ArrowRight') setTime(now() + 5);
+  else if (e.key === 'ArrowLeft') setTime(now() - 5);
+  else if (e.key === 'r' || e.key === 'R') setTime(0);
+});
+document.getElementById('snd').addEventListener('click', async e => {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  await AC.resume(); e.target.textContent = 'loading…'; await buffers(AC);
+  soundOn = !soundOn; e.target.textContent = 'sound: ' + (soundOn ? 'on' : 'off'); e.target.blur();
+  if (soundOn) { paused = false; setTime(0); } else syncAudio();
+});
+// a scrub bar so the 2-minute film can be checked shot by shot
+const bar = document.getElementById('scrub');
+bar.addEventListener('input', () => { const t = +bar.value * DUR; if (!paused) { held = t; paused = true; } held = t; prevT = t; syncAudio(); });
+bar.addEventListener('change', () => { paused = false; setTime(+bar.value * DUR); });
+function wavBase64(buf) {
+  const ch = buf.numberOfChannels, n = buf.length, sr = buf.sampleRate, bytes = 44 + n * ch * 2, v = new DataView(new ArrayBuffer(bytes));
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, bytes - 8, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, ch, true); v.setUint32(24, sr, true); v.setUint32(28, sr * ch * 2, true); v.setUint16(32, ch * 2, true);
+  v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * ch * 2, true);
+  const data = [...Array(ch)].map((_, c) => buf.getChannelData(c));
+  for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < ch; c++, o += 2) v.setInt16(o, clamp(data[c][i], -1, 1) * 32767, true);
+  const u8 = new Uint8Array(v.buffer); let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+window.__comp = {
+  dur: DUR, w: W, h: H,
+  capture(t, pxW) { paused = true; held = t; setPixelWidth(pxW); frame(t); return cv.toDataURL('image/png'); },
+  async audio(sr = 48000) {
+    const ac = new OfflineAudioContext(2, Math.ceil(DUR * sr), sr), b = await buffers(ac);
+    schedule(ac, b, 0, 0);
+    return wavBase64(await ac.startRendering());
+  },
+};
+const qt = new URLSearchParams(location.search).get('t');
+if (qt !== null) { paused = true; held = +qt; }
+document.fonts.ready.then(() => (function loop() {
+  const t = now();
+  if (!paused && t < prevT - 1) syncAudio();            // looped back to the start
+  prevT = t; frame(t); if (!paused) bar.value = t / DUR; requestAnimationFrame(loop);
+})());
+</script>
+</body>
+</html>

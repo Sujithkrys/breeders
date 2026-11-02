@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Film Audio Check</title>
+</head>
+<body>
+<pre id="out">running</pre>
+<script>
+// Renders a film's mix offline (its buffers() + schedule()) and reports the peak and a loudness timeline.
+// audio-check.html?src=lift-film-v2.html
+const SRC = new URLSearchParams(location.search).get('src'), out = document.getElementById('out');
+const fr = document.createElement('iframe'); fr.src = `${SRC}?still`; fr.style.cssText = 'width:200px;height:300px'; document.body.appendChild(fr);
+fr.onload = async () => {
+  try {
+    const w = fr.contentWindow, SR = 16000, dur = w.__comp.dur;
+    const ac = new OfflineAudioContext(2, Math.ceil(dur * SR), SR), b = await w.buffers(ac);
+    const names = Object.keys(b).sort();
+    w.schedule(ac, b, 0, 0);
+    const buf = await ac.startRendering(), L = buf.getChannelData(0), R = buf.getChannelData(1);
+    let peak = 0, at = 0; const step = SR / 2, rows = [];
+    for (let i = 0; i < L.length; i++) { const v = Math.max(Math.abs(L[i]), Math.abs(R[i])); if (v > peak) { peak = v; at = i / SR; } }
+    for (let s = 0; s < L.length; s += step) {
+      let p = 0; for (let i = s; i < Math.min(L.length, s + step); i++) p = Math.max(p, Math.abs(L[i]));
+      rows.push(`${(s / SR).toFixed(1).padStart(6)}  ${(20 * Math.log10(p + 1e-9)).toFixed(1).padStart(6)} dB  ${'#'.repeat(Math.max(0, Math.round(60 + 20 * Math.log10(p + 1e-9))))}`);
+    }
+    const pk = x => { let p = 0; for (let c = 0; c < x.numberOfChannels; c++) { const d = x.getChannelData(c); for (let i = 0; i < d.length; i++) p = Math.max(p, Math.abs(d[i])); } return (20 * Math.log10(p + 1e-9)).toFixed(1) + ' dB'; };
+    const tr = ['vo', 'foley', 'music'].filter(k => b[k]).map(k => `${k} ${pk(b[k])}`).join(' · ');
+    out.textContent = `buffers: ${names.length} (${names.join(' ')})\ntrack peaks: ${tr}\npeak ${(20 * Math.log10(peak)).toFixed(2)} dBFS at ${at.toFixed(2)} s\n\n${rows.join('\n')}`;
+  } catch (e) { out.textContent = 'ERROR ' + (e && e.stack || e); }
+  document.title = 'done';
+};
+</script>
+</body>
+</html>

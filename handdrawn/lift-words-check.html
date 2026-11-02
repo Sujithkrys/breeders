@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lift Word Timings</title>
+<style>
+  body{margin:0;background:#fff;font:12px/1.3 Arial,sans-serif}
+  canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Debug view for lift/words.json: the narration's loudness per line with the word boundaries on top.
+// ?from=0&to=8 picks which lines to show.
+const q = new URLSearchParams(location.search), FROM = +(q.get('from') ?? 0), TO = +(q.get('to') ?? 8);
+Promise.all([fetch('lift/words.json').then(r => r.json()), fetch('lift/env.json').then(r => r.json())]).then(([lines, env]) => {
+  const rows = lines.slice(FROM, TO), RH = 120, Wd = 1400, cv = document.getElementById('c'), g = cv.getContext('2d');
+  cv.width = Wd; cv.height = rows.length * RH; g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  rows.forEach((L, r) => {
+    const [a, b] = L.at, a0 = a - .15, b0 = b + .15, y0 = r * RH, X = t => 10 + (t - a0) / (b0 - a0) * (Wd - 20);
+    const Y = d => y0 + 95 - (d + 60) / 60 * 80;
+    g.strokeStyle = '#ddd'; g.beginPath(); g.moveTo(0, y0 + RH - .5); g.lineTo(Wd, y0 + RH - .5); g.stroke();
+    g.strokeStyle = '#3a6fd0'; g.lineWidth = 1.2; g.beginPath();
+    for (let f = Math.floor(a0 / env.hop); f <= b0 / env.hop; f++) { const x = X(f * env.hop), y = Y(Math.max(-60, env.db[f])); f === Math.floor(a0 / env.hop) ? g.moveTo(x, y) : g.lineTo(x, y); }
+    g.stroke();
+    L.words.forEach(w => {
+      g.strokeStyle = w.key ? '#ff7a1a' : '#c33'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(w.at), y0 + 10); g.lineTo(X(w.at), y0 + 100); g.stroke();
+      g.fillStyle = w.key ? '#ff7a1a' : '#222'; g.font = (w.key ? 'bold ' : '') + '13px Arial'; g.fillText(w.w, X(w.at) + 3, y0 + 112);
+    });
+    g.fillStyle = '#888'; g.fillText(`line ${FROM + r}  ${a.toFixed(2)}–${b.toFixed(2)}`, 12, y0 + 14);
+  });
+  document.title = 'ready';
+});
+</script>
+</body>
+</html>
