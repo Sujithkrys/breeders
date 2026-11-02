@@ -6,10 +6,10 @@
 # Voice source: public/catreel/audio/lines/NN.wav (split-vo.py cuts them from the user's recording; words.json has
 # the word times).
 # Usage: python timeline2.py
-import json, subprocess, wave
+import json, os, subprocess, wave
 import numpy as np
 
-ROOT = "D:/Breeders/public/catreel"
+ROOT = os.environ.get("CAT_ROOT", "D:/Breeders/public/catreel")   # CAT_ROOT=…/catreel2 for v2
 LINES = [
     "This is how I make my videos look this good, with Claude. Watch.",
     "Want your title behind your head?",
@@ -28,10 +28,10 @@ LINES = [
 CMDS = ["/depth-title", "/ui-orbit", "/wall-screen", "/track-label", "/keynote-device", "/split-screen", "/rank-it",
         "/data-pop", "/freeze-intro", "/caption-pro", "/pip-demo"]
 KEYS = ["depth", "orbit", "wall", "track", "keynote", "split", "rank", "data", "freeze", "caption", "pip"]
-CARD = 1.6         # the edit appears in the card (must match gen-data.py)
-LINE_AT = 1.5      # the cat starts its line just as the edit lands
-MIN_AFTER = 2.2    # the edit plays at least this long
-HOME = 1.1         # Claude opens: greeting, take attached, "/" brings up the command list
+CARD = float(os.environ.get("CAT_CARD", 1.6))         # the edit appears in the card (must match gen-data.py)
+LINE_AT = float(os.environ.get("CAT_LINE_AT", 1.5))      # the cat starts its line just as the edit lands
+MIN_AFTER = float(os.environ.get("CAT_MIN_AFTER", 2.2))    # the edit plays at least this long
+HOME = float(os.environ.get("CAT_HOME", 1.1))         # Claude opens: greeting, take attached, "/" brings up the command list
 CTA_LINE = 0.95    # the close: "Comment Breeders…" starts as the keyboard drops away (its subtitle never covers it)
 CTA_MIN = 4.8      # the pack frame needs this long to land
 SR = 22050
@@ -58,7 +58,7 @@ def add(k, li, at, length, cmd=None):
     if li is not None:
         a, ws = read(li)
         dur = len(a) / SR
-        length = max(length, at + dur + 0.45)   # a breath after each line
+        length = max(length, at + dur + float(os.environ.get("CAT_BREATH", 0.45)))   # a breath after each line
         sc.update({"line": li, "text": LINES[li], "lineT": round(t + at, 3), "lineLen": round(dur, 3), "words": ws})
         parts.append((t + at, a))
     sc["len"] = round(length, 3)

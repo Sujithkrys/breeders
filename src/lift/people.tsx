@@ -104,13 +104,21 @@ const useFbx = (url: string) => {
 };
 
 // `t` = seconds into the animation; `p` and `ry` place the character on the floor (metres, radians)
-export const Character: React.FC<{ who: Who; anim: string; t: number; p: [number, number, number]; ry?: number; scale?: number }> = ({ who, anim, t, p, ry = 0, scale = 1 }) => {
+// three flat tones for the toon look (lift3): MeshToonMaterial keeps skinning, which a custom shader would not
+const RAMP = (() => { const t = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 185, 185, 185, 255, 255, 255, 255, 255]), 3, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const toonCache = new Map<THREE.Material, THREE.Material>();
+const toonOf = (m: THREE.Material) => {
+  if (!toonCache.has(m)) { const s = m as THREE.MeshStandardMaterial; toonCache.set(m, new THREE.MeshToonMaterial({ map: s.map, gradientMap: RAMP, alphaTest: s.alphaTest, side: s.side })); }
+  return toonCache.get(m)!;
+};
+export const Character: React.FC<{ who: Who; anim: string; t: number; p: [number, number, number]; ry?: number; scale?: number; toon?: boolean; flat?: string; animFrom?: Who; rot?: [number, number, number] }> = ({ who, anim, t, p, ry = 0, scale = 1, toon, flat, animFrom, rot }) => {
   // hold the render until both files are in and the canvas has drawn the posed character once (the canvas only
   // redraws on frame changes, so a late-loading model must force a draw before the frame is captured)
   const [handle] = useState(() => delayRender(`character ${who} ${anim}`, { timeoutInMilliseconds: 150000 }));
   const { advance } = useThree();
   const skin = useFbx(staticFile(`lift/people/${who}-${CAST[who].skin}.fbx`));
-  const motion = useFbx(staticFile(`lift/people/${who}-${anim}.fbx`));
+  // any character's motion plays on any skin (they share Mixamo's rig)
+  const motion = useFbx(staticFile(`lift/people/${animFrom ?? who}-${anim}.fbx`));
   const sheets = useSheets(who);
   const body = useMemo(() => {
     if (!skin || !sheets) return null;
@@ -119,7 +127,7 @@ export const Character: React.FC<{ who: Who; anim: string; t: number; p: [number
       const m = o as THREE.Mesh;
       if (m.isMesh) {
         // rebuild the materials from the small sheets: Mixamo's embedded 4096px textures don't survive this GPU
-        const pick = (mat: THREE.Material) => (/hair|lash/i.test(mat.name) ? sheets.hair : sheets.body);
+        const pick = (mat: THREE.Material) => { const m0 = /hair|lash/i.test(mat.name) ? sheets.hair : sheets.body; return flat ? new THREE.MeshBasicMaterial({ color: flat }) : toon ? toonOf(m0) : m0; };
         m.material = Array.isArray(m.material) ? m.material.map(pick) : pick(m.material);
         m.castShadow = true;
         m.receiveShadow = true;
@@ -131,7 +139,7 @@ export const Character: React.FC<{ who: Who; anim: string; t: number; p: [number
     c.userData.fit = 1.75 / Math.max(1e-6, box.max.y - box.min.y);
     c.userData.foot = box.min.y;
     return c;
-  }, [skin, sheets]);
+  }, [skin, sheets, toon, flat]);
   const mixer = useMemo(() => (body ? new THREE.AnimationMixer(body) : null), [body]);
   const action = useMemo(() => {
     if (!mixer || !motion || !motion.animations[0]) return null;
@@ -148,7 +156,7 @@ export const Character: React.FC<{ who: Who; anim: string; t: number; p: [number
   }, [ready, advance, handle]);
   if (!body) return null;
   return (
-    <group position={p} rotation={[0, ry, 0]} scale={(body.userData.fit as number) * scale}>
+    <group position={p} rotation={rot ?? [0, ry, 0]} scale={(body.userData.fit as number) * scale}>
       <group position={[0, -(body.userData.foot as number), 0]}>
         <primitive object={body} />
       </group>

@@ -25,6 +25,7 @@ import { DotsProto, PlacesProof } from "./apple-pay/DotsProto";
 import { SarvamLive } from "./sarvam-live/SarvamLive";
 import { FPS as SL_FPS, HEIGHT as SL_H, TOTAL_SEC as SL_SEC, WIDTH as SL_W } from "./sarvam-live/theme";
 import { LogoCheck } from "./brand/LogoCheck";
+import { LOGO_INV, LogoInverse } from "./brand/LogoInverse";
 import { MustangFrames } from "./mustang/Frames";
 import { MustangRealFrames } from "./mustang/RealFrames";
 import { MustangWorldFrames } from "./mustang/WorldFrames";
@@ -38,6 +39,36 @@ import { LIFT_LOOKS, LiftLooks } from "./lift/Looks";
 import { PEOPLE_TEST, PeopleTest } from "./lift/PeopleTest";
 import { LIFT_FILM, LiftFilm } from "./lift/LiftFilm";
 import { LIFT_COVER, LiftCover } from "./lift/Cover";
+import { LIFT_COVER_V2, LIFT_COVER_V2_WIDE, LiftCoverV2, LiftCoverV2Wide } from "./lift/CoverV2";
+import { LIFT3_LOOKS, Lift3Looks } from "./lift3/Looks";
+import { EH_LOOKS, EarthHoleLooks } from "./earthhole/Looks";
+import { EH3_BOARD, EarthHole3Board } from "./earthhole3d/Board";
+import { MOON_BOARD, MoonBoard } from "./moon/Board";
+import { HUMANS_TEST, HumansTest } from "./humans/Test";
+import { HUMANS_BOARD, HumansBoard } from "./humans/Board";
+import { HUMANS_FILM, HumansFilm } from "./humans/Film";
+import { CHECK_T, HumansFilmCheck } from "./humans/FilmCheck";
+import { HumansOneShot, HumansOneShotCheck, ONE_CHECK, ONE_SHOT } from "./humans/OneShot";
+import { HUMANS_COVER, HumansCover, HumansCoverPlates } from "./humans/Cover";
+import { ELDER_TEST, ElderTest } from "./elder/ElderTest";
+import { POWER_LOOK, PowerLook } from "./power/Look";
+import { POWER_LOOK2, PowerLook2 } from "./power/Look2";
+import { BEAT_COUNT, POWER_FILM, PowerFilm, PowerFilmCheck } from "./power/Film";
+import { HUMANS_ANIMALS, HumansAnimals } from "./humans/AnimalSheet";
+import { MOON_STORY, MoonStory } from "./moon/Story";
+import { MOON_FILM, MoonFilm, MoonPlate } from "./moon/Film";
+import { MOON_PLATE, MoonPlate as FlowPlate } from "./moon/Plate";
+import { MOON_MECH, MoonMech } from "./moon/Mech";
+import { FLOW_FILM, MoonFlow } from "./moon/Flow";
+import { MOON_COVER, MoonCover } from "./moon/Cover";
+import { DAVINCI, DAVINCI_PREVIEW, DAVINCI_SHEET, DAVINCI_SHORT, DaVinciFilm, DaVinciPlate, DaVinciSheet, DaVinciShort } from "./davinci/Film";
+import { CYCLONE_LOOKS, CycloneLooks } from "./cyclone/Looks";
+import { CYCLONE_FRAMES, CycloneFrames } from "./cyclone/Frames";
+import { CYCLONE_FILM, CycloneFilm } from "./cyclone/Film";
+import { CYCLONE_LAB, CycloneLab } from "./cyclone2/LabComp";
+import { CYCLONE_FILM2, CycloneFilm2 } from "./cyclone2/Film2";
+import { CHAR_SHEET, CharSheet } from "./cyclone2/CharSheet";
+import { GLB_SHEET, GlbSheet } from "./cyclone2/glbsheet";
 import { RAJINI_ESHEET, RajiniEsheet } from "./rajini/films/Esheet";
 import { SpotifyStems, STEMS_FILM } from "./spotify-stems/StemsFilm";
 import { YAAD, YaadFilm } from "./yaad/YaadFilm";
@@ -54,6 +85,9 @@ import { SHEET, ThalaivarSheet } from "./rajini/ThalaivarSheet";
 import { FIGMA, FigmaMotion } from "./figma-motion/FigmaMotion";
 import { ELON, ElonReel } from "./elon/ElonReel";
 import { CAT, CatReel } from "./catreel/CatReel";
+import { CAT2, CatReel2 } from "./catreel2/CatReel2";
+import { SKIP, SkipReel } from "./skipreel/SkipReel";
+import { SKIP2, SkipReel2 } from "./skipreel/SkipReel2";
 import { SFX_REEL, SfxReel } from "./sfxreel/SfxReel";
 import { FRAMER_LOOKS, FramerLooks } from "./framer/Looks";
 import { FRAMER_BOARD, FramerBoard } from "./framer/Board";
@@ -70,6 +104,7 @@ import { VIRAL2, Viral2 } from "./claudemade/Viral2";
 import { CALIB, Calib } from "./claudemade/Calib";
 import { FULL, ClaudeFull } from "./claudemade/Full";
 import { loadFonts, toFrames } from "./utils";
+import { POL_TEST, PolavaramTest } from "./polavaram/Test";
 
 loadFonts();
 
@@ -92,6 +127,9 @@ export const RemotionRoot: React.FC = () => {
       <Composition id="FramerLooks" component={FramerLooks} durationInFrames={FRAMER_LOOKS.frames} fps={FRAMER_LOOKS.fps} width={FRAMER_LOOKS.width} height={FRAMER_LOOKS.height} />
       <Composition id="SfxReel" component={SfxReel} durationInFrames={SFX_REEL.seconds * SFX_REEL.fps} fps={SFX_REEL.fps} width={SFX_REEL.width} height={SFX_REEL.height} />
       <Composition id="CatReel" component={CatReel} durationInFrames={Math.round(CAT.seconds * CAT.fps)} fps={CAT.fps} width={CAT.width} height={CAT.height} />
+      <Composition id="CatReel2" component={CatReel2} durationInFrames={Math.round(CAT2.seconds * CAT2.fps)} fps={CAT2.fps} width={CAT2.width} height={CAT2.height} />
+      <Composition id="SkipReel" component={SkipReel} durationInFrames={Math.round(SKIP.seconds * SKIP.fps)} fps={SKIP.fps} width={SKIP.width} height={SKIP.height} />
+      <Composition id="SkipReel2" component={SkipReel2} durationInFrames={Math.round(SKIP2.seconds * SKIP2.fps)} fps={SKIP2.fps} width={SKIP2.width} height={SKIP2.height} />
       <Composition id="ElonReel" component={ElonReel} durationInFrames={Math.round(ELON.seconds * ELON.fps)} fps={ELON.fps} width={ELON.width} height={ELON.height} />
       <Composition id="FigmaMotion" component={FigmaMotion} durationInFrames={Math.round(FIGMA.seconds * FIGMA.fps)} fps={FIGMA.fps} width={FIGMA.width} height={FIGMA.height} />
       <Composition id="ThalaivarSheet" component={ThalaivarSheet} durationInFrames={SHEET.frames} fps={SHEET.fps} width={SHEET.width} height={SHEET.height} />
@@ -108,9 +146,57 @@ export const RemotionRoot: React.FC = () => {
       <Composition id="SpotifyStems" component={SpotifyStems} durationInFrames={Math.round(STEMS_FILM.seconds * STEMS_FILM.fps)} fps={STEMS_FILM.fps} width={STEMS_FILM.width} height={STEMS_FILM.height} />
       <Composition id="RajiniEsheet" component={RajiniEsheet} durationInFrames={RAJINI_ESHEET.frames} fps={RAJINI_ESHEET.fps} width={RAJINI_ESHEET.width} height={RAJINI_ESHEET.height} />
       <Composition id="PrabhasTest" component={PrabhasTest} durationInFrames={PRABHAS_TEST.seconds * PRABHAS_TEST.fps} fps={PRABHAS_TEST.fps} width={PRABHAS_TEST.width} height={PRABHAS_TEST.height} />
+      <Composition id="LiftCoverV2" component={LiftCoverV2} durationInFrames={LIFT_COVER_V2.frames} fps={LIFT_COVER_V2.fps} width={LIFT_COVER_V2.width} height={LIFT_COVER_V2.height} />
+      <Composition id="LiftCoverV2Wide" component={LiftCoverV2Wide} durationInFrames={LIFT_COVER_V2_WIDE.frames} fps={LIFT_COVER_V2_WIDE.fps} width={LIFT_COVER_V2_WIDE.width} height={LIFT_COVER_V2_WIDE.height} />
       <Composition id="LiftCover" component={LiftCover} durationInFrames={LIFT_COVER.frames} fps={LIFT_COVER.fps} width={LIFT_COVER.width} height={LIFT_COVER.height} />
+      <Composition id="CycloneLooks" component={CycloneLooks} durationInFrames={CYCLONE_LOOKS.frames} fps={CYCLONE_LOOKS.fps} width={CYCLONE_LOOKS.width} height={CYCLONE_LOOKS.height} />
+      <Composition id="CycloneFrames" component={CycloneFrames} durationInFrames={CYCLONE_FRAMES.frames} fps={CYCLONE_FRAMES.fps} width={CYCLONE_FRAMES.width} height={CYCLONE_FRAMES.height} />
+      <Composition id="CycloneFilm" component={CycloneFilm} durationInFrames={CYCLONE_FILM.seconds * CYCLONE_FILM.fps} fps={CYCLONE_FILM.fps} width={CYCLONE_FILM.width} height={CYCLONE_FILM.height} />
+      <Composition id="CycloneLab" component={CycloneLab} durationInFrames={CYCLONE_LAB.frames} fps={CYCLONE_LAB.fps} width={CYCLONE_LAB.width} height={CYCLONE_LAB.height} />
+      <Composition id="CycloneFilm2" component={CycloneFilm2} durationInFrames={CYCLONE_FILM2.seconds * CYCLONE_FILM2.fps} fps={CYCLONE_FILM2.fps} width={CYCLONE_FILM2.width} height={CYCLONE_FILM2.height} />
+      <Composition id="CycloneFilm2Preview" component={CycloneFilm2} durationInFrames={CYCLONE_FILM2.seconds * 15} fps={15} width={CYCLONE_FILM2.width} height={CYCLONE_FILM2.height} />
+      <Composition id="CharSheet" component={CharSheet} durationInFrames={CHAR_SHEET.frames} fps={CHAR_SHEET.fps} width={CHAR_SHEET.width} height={CHAR_SHEET.height} />
+      <Composition id="GlbSheet" component={GlbSheet} durationInFrames={GLB_SHEET.frames} fps={GLB_SHEET.fps} width={GLB_SHEET.width} height={GLB_SHEET.height} />
       <Composition id="LiftFilm" component={LiftFilm} durationInFrames={LIFT_FILM.seconds * LIFT_FILM.fps} fps={LIFT_FILM.fps} width={LIFT_FILM.width} height={LIFT_FILM.height} />
       <Composition id="PeopleTest" component={PeopleTest} durationInFrames={PEOPLE_TEST.frames} fps={PEOPLE_TEST.fps} width={PEOPLE_TEST.width} height={PEOPLE_TEST.height} />
+      <Composition id="DaVinciFilm" component={DaVinciFilm} durationInFrames={DAVINCI.seconds * DAVINCI.fps} fps={DAVINCI.fps} width={DAVINCI.width} height={DAVINCI.height} />
+      <Composition id="DaVinciShort" component={DaVinciShort} durationInFrames={DAVINCI_SHORT.seconds * DAVINCI_SHORT.fps} fps={DAVINCI_SHORT.fps} width={DAVINCI_SHORT.width} height={DAVINCI_SHORT.height} />
+      <Composition id="DaVinciPreview" component={DaVinciFilm} durationInFrames={DAVINCI_PREVIEW.seconds * DAVINCI_PREVIEW.fps} fps={DAVINCI_PREVIEW.fps} width={DAVINCI_PREVIEW.width} height={DAVINCI_PREVIEW.height} />
+      <Composition id="DaVinciPlate" component={DaVinciPlate} durationInFrames={1} fps={30} width={1080} height={1920} />
+      <Composition id="DaVinciQuick" component={DaVinciFilm} durationInFrames={DAVINCI.seconds * 8} fps={8} width={DAVINCI.width} height={DAVINCI.height} />
+      <Composition id="DaVinciSheet" component={DaVinciSheet} durationInFrames={DAVINCI_SHEET.frames} fps={DAVINCI_SHEET.fps} width={DAVINCI_SHEET.width} height={DAVINCI_SHEET.height} />
+      <Composition id="MoonFlow" component={MoonFlow} durationInFrames={FLOW_FILM.seconds * FLOW_FILM.fps} fps={FLOW_FILM.fps} width={FLOW_FILM.width} height={FLOW_FILM.height} />
+      <Composition id="MoonCover" component={MoonCover} durationInFrames={1} fps={30} width={MOON_COVER.width} height={MOON_COVER.height} />
+      <Composition id="MoonFlowOverlay" component={MoonFlow} defaultProps={{ overlay: true }} durationInFrames={FLOW_FILM.seconds * FLOW_FILM.fps} fps={FLOW_FILM.fps} width={FLOW_FILM.width} height={FLOW_FILM.height} />
+      <Composition id="MoonMech" component={MoonMech} durationInFrames={MOON_MECH.frames} fps={MOON_MECH.fps} width={MOON_MECH.width} height={MOON_MECH.height} />
+      <Composition id="MoonPlate" component={MoonPlate} durationInFrames={1} fps={30} width={1080} height={1920} />
+      <Composition id="FlowPlate-hy-start" component={FlowPlate} defaultProps={{ which: "hy-start" }} durationInFrames={MOON_PLATE.frames} fps={MOON_PLATE.fps} width={MOON_PLATE.width} height={MOON_PLATE.height} />
+      <Composition id="FlowPlate-hy-end" component={FlowPlate} defaultProps={{ which: "hy-end" }} durationInFrames={MOON_PLATE.frames} fps={MOON_PLATE.fps} width={MOON_PLATE.width} height={MOON_PLATE.height} />
+      <Composition id="FlowPlate-ka-start" component={FlowPlate} defaultProps={{ which: "ka-start" }} durationInFrames={MOON_PLATE.frames} fps={MOON_PLATE.fps} width={MOON_PLATE.width} height={MOON_PLATE.height} />
+      <Composition id="FlowPlate-ka-end" component={FlowPlate} defaultProps={{ which: "ka-end" }} durationInFrames={MOON_PLATE.frames} fps={MOON_PLATE.fps} width={MOON_PLATE.width} height={MOON_PLATE.height} />
+      <Composition id="MoonFilm" component={MoonFilm} durationInFrames={MOON_FILM.seconds * MOON_FILM.fps} fps={MOON_FILM.fps} width={MOON_FILM.width} height={MOON_FILM.height} />
+      <Composition id="MoonFilmQuick" component={MoonFilm} durationInFrames={MOON_FILM.seconds * 10} fps={10} width={MOON_FILM.width} height={MOON_FILM.height} />
+      <Composition id="MoonStory" component={MoonStory} durationInFrames={MOON_STORY.frames} fps={MOON_STORY.fps} width={MOON_STORY.width} height={MOON_STORY.height} />
+      <Composition id="HumansAnimals" component={HumansAnimals} durationInFrames={HUMANS_ANIMALS.frames} fps={HUMANS_ANIMALS.fps} width={HUMANS_ANIMALS.width} height={HUMANS_ANIMALS.height} />
+      <Composition id="HumansCoverPlates" component={HumansCoverPlates} durationInFrames={2} fps={30} width={HUMANS_COVER.width} height={HUMANS_COVER.height} />
+      <Composition id="PolavaramTest" component={PolavaramTest} durationInFrames={POL_TEST.frames} fps={POL_TEST.fps} width={1080} height={1920} />
+      <Composition id="PowerFilm" component={PowerFilm} durationInFrames={POWER_FILM.seconds * POWER_FILM.fps} fps={POWER_FILM.fps} width={1080} height={1920} />
+      <Composition id="PowerFilmCheck" component={PowerFilmCheck} durationInFrames={BEAT_COUNT} fps={POWER_FILM.fps} width={1080} height={1920} />
+      <Composition id="PowerLook2" component={PowerLook2} durationInFrames={POWER_LOOK2.frames} fps={30} width={1080} height={1920} />
+      <Composition id="PowerLook" component={PowerLook} durationInFrames={POWER_LOOK.frames} fps={30} width={1080} height={1920} />
+      <Composition id="ElderTest" component={ElderTest} durationInFrames={ELDER_TEST.seconds * ELDER_TEST.fps} fps={ELDER_TEST.fps} width={1080} height={1920} />
+      <Composition id="HumansCover" component={HumansCover} durationInFrames={1} fps={30} width={HUMANS_COVER.width} height={HUMANS_COVER.height} />
+      <Composition id="HumansOneShot" component={HumansOneShot} durationInFrames={ONE_SHOT.seconds * ONE_SHOT.fps} fps={ONE_SHOT.fps} width={ONE_SHOT.width} height={ONE_SHOT.height} />
+      <Composition id="HumansOneShotCheck" component={HumansOneShotCheck} durationInFrames={ONE_CHECK.length} fps={30} width={ONE_SHOT.width} height={ONE_SHOT.height} />
+      <Composition id="HumansFilm" component={HumansFilm} durationInFrames={HUMANS_FILM.seconds * HUMANS_FILM.fps} fps={HUMANS_FILM.fps} width={HUMANS_FILM.width} height={HUMANS_FILM.height} />
+      <Composition id="HumansFilmPreview" component={HumansFilm} durationInFrames={HUMANS_FILM.seconds * 8} fps={8} width={HUMANS_FILM.width} height={HUMANS_FILM.height} />
+      <Composition id="HumansFilmCheck" component={HumansFilmCheck} durationInFrames={CHECK_T.length} fps={30} width={HUMANS_FILM.width} height={HUMANS_FILM.height} />
+      <Composition id="HumansBoard" component={HumansBoard} durationInFrames={HUMANS_BOARD.frames} fps={HUMANS_BOARD.fps} width={HUMANS_BOARD.width} height={HUMANS_BOARD.height} />
+      <Composition id="HumansTest" component={HumansTest} durationInFrames={HUMANS_TEST.frames} fps={HUMANS_TEST.fps} width={HUMANS_TEST.width} height={HUMANS_TEST.height} />
+      <Composition id="MoonBoard" component={MoonBoard} durationInFrames={MOON_BOARD.frames} fps={MOON_BOARD.fps} width={MOON_BOARD.width} height={MOON_BOARD.height} />
+      <Composition id="EarthHole3Board" component={EarthHole3Board} durationInFrames={EH3_BOARD.frames} fps={EH3_BOARD.fps} width={EH3_BOARD.width} height={EH3_BOARD.height} />
+      <Composition id="EarthHoleLooks" component={EarthHoleLooks} durationInFrames={EH_LOOKS.frames} fps={EH_LOOKS.fps} width={EH_LOOKS.width} height={EH_LOOKS.height} />
+      <Composition id="Lift3Looks" component={Lift3Looks} durationInFrames={LIFT3_LOOKS.frames} fps={LIFT3_LOOKS.fps} width={LIFT3_LOOKS.width} height={LIFT3_LOOKS.height} />
       <Composition id="LiftLooks" component={LiftLooks} durationInFrames={LIFT_LOOKS.frames} fps={LIFT_LOOKS.fps} width={LIFT_LOOKS.width} height={LIFT_LOOKS.height} />
       <Composition id="RajiniFilmsLooks" component={RajiniFilmsLooks} durationInFrames={RAJINI_FILMS_LOOKS.frames} fps={RAJINI_FILMS_LOOKS.fps} width={RAJINI_FILMS_LOOKS.width} height={RAJINI_FILMS_LOOKS.height} />
       <Composition id="RajiniFilms" component={RajiniFilms} durationInFrames={Math.round(RAJINI_FILMS.seconds * RAJINI_FILMS.fps)} fps={RAJINI_FILMS.fps} width={RAJINI_FILMS.width} height={RAJINI_FILMS.height} />
@@ -121,6 +207,7 @@ export const RemotionRoot: React.FC = () => {
       <Composition id="MustangRealFrames" component={MustangRealFrames} durationInFrames={3} fps={30} width={1920} height={1080} />
       <Composition id="MustangFrames" component={MustangFrames} durationInFrames={3} fps={30} width={1920} height={1080} />
       <Composition id="LogoCheck" component={LogoCheck} durationInFrames={30} fps={30} width={1920} height={1080} />
+      <Composition id="LogoInverse" component={LogoInverse} durationInFrames={1} fps={30} width={LOGO_INV.size} height={LOGO_INV.size} />
       <Composition id="ClaudeSonnetDemo" component={ClaudeSonnetDemo} durationInFrames={toFrames(SONNET_DEMO.units, SONNET_DEMO.fps)} fps={SONNET_DEMO.fps} width={SONNET_DEMO.width} height={SONNET_DEMO.height} />
       <Composition id="SonnetDemoFrames" component={SonnetDemoFrames} durationInFrames={90} fps={30} width={1920} height={1080} />
       <Composition id="ClaudeDemo30" component={ClaudeDemo} durationInFrames={Math.round(DEMO.seconds * DEMO.fps)} fps={DEMO.fps} width={DEMO.width} height={DEMO.height} />

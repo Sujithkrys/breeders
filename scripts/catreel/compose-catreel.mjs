@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const SFX = join(ROOT, "audio/sfx");
 const SR = 44100;
-const TL = JSON.parse(readFileSync(join(ROOT, "public/catreel/timeline.json"), "utf8"));
+const TL = JSON.parse(readFileSync(process.env.TL ?? join(ROOT, "public/catreel/timeline.json"), "utf8"));   // TL=…/catreel2/timeline.json for v2
 const DUR = TL.seconds + 0.5;
 const N = Math.round(SR * DUR);
 // mirrors CatReel.tsx
@@ -71,7 +71,7 @@ const typing = (start, a, b) => {
 };
 
 // ---------- voice + music ----------
-put(VOICE, decode(join(ROOT, "public/catreel/audio/master.wav")), 0, { gain: 1 });
+put(VOICE, decode(process.env.VOICE ?? join(ROOT, "public/catreel/audio/master.wav")), 0, { gain: 1 });   // VOICE=…/catreel2/audio/master.wav for v2
 // the music from the user's reference reel (audio/music/reference-DesQj6ro0HP-music.m4a, 22 s, music only), kept low:
 // it plays from the top, then the stretch 3.67–22.0 s loops (both ends are phrase starts after its built-in dropouts)
 // MUSIC=none renders without music (for auditioning beds against the finished voice and sounds)

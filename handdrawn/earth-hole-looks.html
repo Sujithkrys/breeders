@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Earth Hole Looks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@500;600;700&family=Noto+Sans+Telugu:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#d8d0c0}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+       font:12px/1.4 ui-monospace,Consolas,monospace;color:#5a5048}
+  canvas{display:block;border-radius:6px;box-shadow:0 12px 40px rgba(40,30,20,.22);background:#efe7d6}
+  .bar{display:flex;gap:14px;align-items:center}
+  button{font:inherit;padding:4px 10px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+  body.still{display:block;background:#efe7d6} body.still canvas{border-radius:0;box-shadow:none} body.still .bar{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bar"><button id="snd">sound: off</button><input id="scrub" type="range" min="0" max="1" step="0.0005" value="0" style="width:340px"><span>space: pause · ← →: 5 s · R: restart</span></div>
+<script>
+// ---------- ① canvas ----------
+const W = 720, H = 1280;                                // the view (9:16)
+const WW = 720, WH = 1900;                              // the painted world, y down
+const OPEN = 4.6, SNAP = .85, FREEZE = 4.05;
+const LIGHT = { x: -.7, y: -.7 };
+const GRADE = { warm: '255,226,176', cool: '30,40,80', vig: '40,36,58', amt: .22, vigA: .26 };
+const PAPER = '#efe7d6', PAPER_RGB = '239,231,214', INK = '30,28,34', ORANGE = '#FF7A1A';
+const STILL = new URLSearchParams(location.search).has('still');
+if (STILL) document.body.classList.add('still');
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let K = 1, BF = 0;
+function setPixelWidth(px) { cv.width = Math.round(px); cv.height = Math.round(px * H / W); K = cv.width / W; }
+const HQ = new URLSearchParams(location.search).has('hq');   // ?hq = full-resolution preview
+function fit() {
+  const dpr = STILL || !HQ ? 1 : Math.min(devicePixelRatio || 1, 2);
+  const h = STILL ? innerHeight : Math.min(innerHeight - 52, (innerWidth - 32) * H / W), w = h * W / H;
+  cv.style.width = w + 'px'; cv.style.height = h + 'px'; setPixelWidth(STILL || HQ ? w * dpr : Math.min(w, 540));
+}
+addEventListener('resize', fit); fit();
+
+// ---------- ② math ----------
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+function rng(seed) {
+  return () => {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- ③ the building (world units, y down) ----------
+const FL = [680, 980, 1280, 1580];                      // floor surfaces: floor 4 (top) … floor 1 (ground)
+const ROOF = 380, MR = { l: 230, r: 560, top: 210 }, PIT_B = 1700;
+const BLD = { l: 100, r: 620 }, SH = { l: 245, r: 500 };
+const CX = 360, CABW = 190, CABH = 230;
+const SHEAVE = { x: 420, y: 300, r: 60 };
+const BUF_TOP = PIT_B - 64;
+const Y0 = FL[0], YF = BUF_TOP - 30 - 16;               // the cabin floor at the start, and where it freezes
+// The fall: slow to start, then faster and faster; it stops dead at the freeze.
+const fallK = t => Math.pow(clamp((Math.min(t, FREEZE) - SNAP) / (FREEZE - SNAP)), 2.3);
+const cabY = t => t < SNAP ? Y0 : Y0 + (YF - Y0) * fallK(t);
+const cabV = t => (t <= SNAP || t >= FREEZE) ? 0 : (YF - Y0) * 2.3 * Math.pow((t - SNAP) / (FREEZE - SNAP), 1.3) / (FREEZE - SNAP);
+const floorAt = y => clamp(4 - Math.round((y - FL[0]) / 300), 1, 4);
+
+// ---------- ④ watercolour helpers ----------
+function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function blot(g, x, y, r, rgb, a) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+}
+function specks(g, n, x0, y0, w, h, cols, r) {
+  for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${cols[i % cols.length]},${r() * .13})`; g.fillRect(x0 + r() * w, y0 + r() * h, .8 + r() * 1.6, .8 + r() * 1.6); }
+}
+// a hand-cut polygon: every edge split into short steps, each nudged a little off the line
+function handPoly(pts, amp, r) {
+  const p = new Path2D();
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length], L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(L / 14));
+    const nx = -(by - ay) / (L || 1), ny = (bx - ax) / (L || 1);
+    for (let k = 0; k < n; k++) {
+      const u = k / n, d = k ? (r() - .5) * amp : 0, x = lerp(ax, bx, u) + nx * d, y = lerp(ay, by, u) + ny * d;
+      i || k ? p.lineTo(x, y) : p.moveTo(x, y);
+    }
+  }
+  p.closePath(); return p;
+}
+const rect = (x, y, w, h, amp, r) => handPoly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], amp, r);
+// fill a shape as a wash: base colour, wet-in-wet blots, granulation, pigment pooled at the edge
+function wash(g, path, base, { dark, light, box, n = 30, r0 = 8, r1 = 50, pool, a = .93, r }) {
+  g.save(); g.globalAlpha = a; g.fillStyle = base; g.fill(path); g.globalAlpha = 1; g.clip(path);
+  const [bx, by, bw, bh] = box;
+  for (let i = 0; i < n; i++) blot(g, bx + r() * bw, by + r() * bh, r0 + (r1 - r0) * r() ** 1.5, r() < .55 ? dark : light, .06 + r() * .14);
+  specks(g, Math.round(bw * bh / 60), bx, by, bw, bh, [dark, dark, PAPER_RGB], r);
+  if (pool) { g.filter = `blur(${1.2 * g.TS}px)`; g.strokeStyle = `rgba(${pool},.36)`; g.lineWidth = 5; g.stroke(path); g.filter = 'none'; }
+  g.restore();
+}
+function ink(g, path, lw = 1.8, a = .85) { g.strokeStyle = `rgba(${INK},${a})`; g.lineWidth = lw; g.lineJoin = g.lineCap = 'round'; g.stroke(path); }
+function inkLine(g, pts, lw, a, r, amp = 1) {
+  const p = new Path2D();
+  pts.forEach(([x, y], i) => i ? p.lineTo(x + (r() - .5) * amp, y + (r() - .5) * amp) : p.moveTo(x, y));
+  ink(g, p, lw, a);
+}
+
+// ---------- ⑦ people: simple ink figures with a watercolour fill ----------
+const JOSH = { skin: '#d9a07a', hair: '#2a2420', shirt: '#3f8f8a', pants: '#34405a', long: false, ph: 0 };
+const LIZ = { skin: '#c98a62', hair: '#3a2418', shirt: '#e0a63a', pants: '#5a4a6a', long: true, ph: 1.7 };
+const MEGAN = { skin: '#e0b08a', hair: '#7a3a1c', shirt: '#c85a6a', pants: '#3a4a5a', long: true, ph: 2.6 };
+const LEWIS = { skin: '#b07850', hair: '#1c1a18', shirt: '#5a6fb0', pants: '#2e2e36', long: false, ph: .9 };
+const PETE = { skin: '#e2b48e', hair: '#9a7a50', shirt: '#7a9a4a', pants: '#4a3a2a', long: false, ph: 3.3 };
+const duo = (pose = 'idle', fear = 0, lift = 0) => [{ P: JOSH, x: -46, face: 1, pose, fear, lift }, { P: LIZ, x: 40, face: -1, pose, fear, lift }];
+function limb(ax, ay, bx, by, cx2, cy2, w, col) {
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [lw, c] of [[w + 3, `rgba(${INK},.9)`], [w, col]]) {
+    ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx2, cy2, bx, by); ctx.stroke();
+  }
+}
+// arm pose: [elbowX, elbowY, handX, handY] for side s (-1 left, 1 right)
+const ARMS = {
+  idle: (s) => [s * 25, -104, s * 22, -80],
+  fear: (s) => [s * 38, -150, s * 16, -186],
+  nervous: (s) => [s * 24, -100, s * 4, -110],
+  phone: (s, fc) => s === fc ? [s * 24, -116, s * 12, -150] : [s * 25, -104, s * 22, -80],
+};
+function drawPerson(o, tf) {
+  const { P, face: fc, pose = 'idle', fear = 0, lift = 0, sc = 1 } = o;
+  const calm = 1 - fear, j = fear * Math.sin(tf * 70 + P.ph) * 1.1, f = lift + calm * Math.sin(tf * 2 + P.ph) * .6;
+  const sway = calm * Math.sin(tf * .8 + P.ph) * 1.6, br = Math.sin(tf * 2.3 + P.ph) * .7;
+  const blink = fear < .4 && ((tf + P.ph * 3.1) % 3.7) < .13, tilt = calm * Math.sin(tf * .6 + P.ph * 2) * .05;
+  const INKA = a => `rgba(${INK},${a})`;
+  ctx.save(); ctx.translate(o.x + j, -f); ctx.scale(sc, sc);
+  ctx.save(); ctx.translate(-LIGHT.x * 6, f + 1); ctx.scale(1, .2); blot(ctx, 0, 0, 24, '30,30,40', .3 * (1 - smooth(0, 10, lift))); ctx.restore();
+  // legs: trousers with a crease, shoes with a pale sole
+  const kn = lift * .12, hipX = sway * .35;
+  for (const sd of [-1, 1]) {
+    limb(sd * 7 + hipX, -78, sd * 9, -7, sd * 7.5 + kn * 3 * fc + sway * .15, -40, 13, P.pants);
+    ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = .9; ctx.beginPath(); ctx.moveTo(sd * 7 + hipX + 1, -70); ctx.lineTo(sd * 9 + 1, -12); ctx.stroke();
+    const sx = sd * 9 + 3 * fc;
+    ctx.fillStyle = P.shoe || '#2b2729'; ctx.beginPath(); ctx.moveTo(sx - 8, -1); ctx.quadraticCurveTo(sx - 8, -9, sx - 1, -9); ctx.quadraticCurveTo(sx + 10 * fc, -7, sx + 11 * fc, -1); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = INKA(.9); ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = 'rgba(240,236,228,.95)'; ctx.fillRect(Math.min(sx - 8, sx + 11 * fc), -2.2, Math.abs(11 * fc + 8), 2);
+  }
+  // long hair hangs behind the body; it lifts in free fall
+  const hk = smooth(.2, 1, lift / 16), hy = -161 + br * .3;
+  ctx.save(); ctx.translate(0, hy); ctx.rotate(tilt); ctx.translate(0, -hy);
+  if (P.long) {
+    const hp = new Path2D(); hp.moveTo(-20, hy - 6); hp.quadraticCurveTo(-26, hy + 22 - 24 * hk, -18 - 4 * fc, hy + 34 - 30 * hk); hp.lineTo(14 - 4 * fc, hy + 34 - 30 * hk); hp.quadraticCurveTo(26, hy + 20 - 24 * hk, 20, hy - 6); hp.closePath();
+    ctx.fillStyle = P.hair; ctx.fill(hp); ctx.strokeStyle = INKA(.8); ctx.lineWidth = 1.4; ctx.stroke(hp);
+  }
+  ctx.restore();
+  // torso: shirt with a collar, folds at the waist, a belt; shaded away from the light
+  const sh = -135 - br * .5;
+  const torso = new Path2D(); torso.moveTo(-19, sh + 2); torso.quadraticCurveTo(-23, -102, -15 + hipX * .3, -74); torso.lineTo(15 + hipX * .3, -74); torso.quadraticCurveTo(23, -102, 19, sh + 2); torso.quadraticCurveTo(0, sh - 5, -19, sh + 2);
+  ctx.fillStyle = P.shirt; ctx.fill(torso);
+  ctx.save(); ctx.clip(torso);
+  blot(ctx, -10, -120, 24, '255,255,255', .25); blot(ctx, 16, -90, 26, '0,0,0', .18); blot(ctx, 0, -76, 18, '0,0,0', .12);
+  ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sd * 8, -84); ctx.quadraticCurveTo(sd * 5, -80, sd * 9, -76); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(30,26,30,.75)'; ctx.fillRect(-20, -79, 40, 4);
+  ctx.restore();
+  ctx.strokeStyle = INKA(.9); ctx.lineWidth = 1.8; ctx.stroke(torso);
+  ctx.fillStyle = P.skin; ctx.beginPath(); ctx.moveTo(-6, sh - 2); ctx.lineTo(6, sh - 2); ctx.lineTo(0, sh + 9); ctx.closePath(); ctx.fill();   // neckline
+  ctx.strokeStyle = INKA(.8); ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(-8, sh - 2); ctx.lineTo(0, sh + 10); ctx.lineTo(8, sh - 2); ctx.stroke();
+  // arms: sleeves with cuffs, hands with a thumb
+  for (const sd of [-1, 1]) {
+    const a = ARMS[pose](sd, fc), b = ARMS.fear(sd, fc), m = i => lerp(a[i], b[i], fear);
+    const ex = m(0) + (pose === 'idle' ? sway * .2 : 0), ey = m(1), hx = m(2) + (pose === 'idle' ? sway * .3 : 0), hy2 = m(3) + (pose === 'idle' ? br * .3 : 0);
+    limb(sd * 17, sh + 6, hx, hy2, ex, ey, 9, P.shirt);
+    const cx2 = lerp(ex, hx, .82), cy2 = lerp(ey, hy2, .82);
+    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(lerp(ex, hx, .78), lerp(ey, hy2, .78)); ctx.lineTo(cx2, cy2); ctx.stroke();
+    ctx.fillStyle = P.skin; ctx.beginPath(); ctx.ellipse(hx, hy2, 5.2, 6, Math.atan2(hy2 - ey, hx - ex) - Math.PI / 2, 0, TAU); ctx.fill();
+    ctx.strokeStyle = INKA(.85); ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(hx - sd * 4, hy2 - 2, 1.8, 3, sd * .5, 0, TAU); ctx.fillStyle = P.skin; ctx.fill(); ctx.stroke();
+    if (pose === 'phone' && sd === fc && fear < .5) {
+      ctx.save(); ctx.translate(hx + fc * 2, hy2 - 9); ctx.rotate(-fc * .15);
+      ctx.fillStyle = 'rgba(28,28,34,.97)'; rr(-4.5, -8, 9, 16, 2); ctx.fill(); ctx.fillStyle = 'rgba(150,205,255,.95)'; rr(-3.5, -7, 7, 13, 1.4); ctx.fill();
+      ctx.restore();
+    }
+  }
+  // head: neck, ears, face, hair; tilts a little as they shift their weight
+  ctx.save(); ctx.translate(0, hy); ctx.rotate(tilt); ctx.translate(0, -hy);
+  ctx.fillStyle = P.skin; ctx.fillRect(-5, hy + 12, 10, 12); ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fillRect(-5, hy + 12, 10, 4);
+  for (const sd of [-1, 1]) { ctx.fillStyle = P.skin; ctx.beginPath(); ctx.ellipse(sd * 18.5 + 3 * fc, hy + 2, 3.6, 5.2, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = INKA(.8); ctx.lineWidth = 1; ctx.stroke(); }
+  ctx.fillStyle = P.skin; ctx.beginPath(); ctx.ellipse(0, hy, 18.5, 20, 0, 0, TAU); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.ellipse(0, hy, 18.5, 20, 0, 0, TAU); ctx.clip();
+  blot(ctx, -7, hy - 8, 14, '255,236,214', .4); blot(ctx, 12, hy + 6, 16, '120,60,40', .16);
+  blot(ctx, 4 * fc - 9, hy + 6, 5, '240,120,110', .3); blot(ctx, 4 * fc + 11, hy + 6, 5, '240,120,110', .3);   // cheeks
+  if (pose === 'phone' && fear < .5) blot(ctx, 4 * fc, hy + 4, 18, '150,200,255', .18);   // screen glow on the face
+  ctx.restore();
+  ctx.strokeStyle = INKA(.9); ctx.lineWidth = 1.8; ctx.beginPath(); ctx.ellipse(0, hy, 18.5, 20, 0, 0, TAU); ctx.stroke();
+  const ex = 5.5 * fc, down = pose === 'phone' && fear < .5 ? 1.6 : 0, worry = pose === 'nervous' ? 1 : 0;
+  for (const sd of [-1, 1]) {
+    const px = ex + sd * 6.6, py = hy - 1, big = fear > .4;
+    if (blink) { ctx.strokeStyle = INKA(.9); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(px - 3, py); ctx.quadraticCurveTo(px, py + 1.5, px + 3, py); ctx.stroke(); }
+    else {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(px, py, big ? 4.6 : 3.4, big ? 4.8 : 3.2, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = INKA(.7); ctx.lineWidth = .8; ctx.stroke();
+      ctx.fillStyle = P.eye || '#3a2a20'; ctx.beginPath(); ctx.arc(px + fc * .9, py + down * .7, big ? 2 : 2.1, 0, TAU); ctx.fill();
+      ctx.fillStyle = INKA(1); ctx.beginPath(); ctx.arc(px + fc * .9, py + down * .7, 1, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px + fc * .9 - .7, py + down * .7 - .8, .55, 0, TAU); ctx.fill();
+    }
+    const bl = 3 * fear + 2 * worry;
+    ctx.strokeStyle = P.hair; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(px - 3.4, py - 6.5 - bl + (worry ? -sd * 1.5 : 0)); ctx.lineTo(px + 3.4, py - 6.5 - bl + sd * (fear * -1.5) + (worry ? sd * 1.5 : 0)); ctx.stroke();
+  }
+  ctx.strokeStyle = INKA(.7); ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(ex + 2 * fc, hy + 1); ctx.quadraticCurveTo(ex + 4.5 * fc, hy + 6, ex + 1 * fc, hy + 7); ctx.stroke();   // nose
+  if (fear > .4) { ctx.fillStyle = 'rgba(70,24,28,.95)'; ctx.beginPath(); ctx.ellipse(ex, hy + 12, 4.4, 5.6 * fear, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(ex - 3, hy + 12 - 5.6 * fear + 1, 6, 1.6); }
+  else { ctx.strokeStyle = INKA(.8); ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(ex - 4, hy + 11); ctx.quadraticCurveTo(ex, worry ? hy + 9 : hy + 13, ex + 4, hy + 11); ctx.stroke(); }
+  // hair on top: a cap of colour with a few ink strands
+  ctx.fillStyle = P.hair; ctx.beginPath();
+  if (P.long) { ctx.moveTo(-20, hy - 2); ctx.quadraticCurveTo(-21, hy - 26 - 6 * hk, 0, hy - 24 - 6 * hk); ctx.quadraticCurveTo(21, hy - 26 - 6 * hk, 20, hy - 2); ctx.quadraticCurveTo(10 * fc, hy - 14, -4 * fc, hy - 10); ctx.closePath(); }
+  else { ctx.moveTo(-19, hy - 3); ctx.quadraticCurveTo(-19, hy - 24 - 3 * hk, 2, hy - 23 - 3 * hk); ctx.quadraticCurveTo(20, hy - 22, 19, hy - 5); ctx.quadraticCurveTo(6 * fc, hy - 15, -10 * fc, hy - 11); ctx.closePath(); }
+  ctx.fill(); ctx.strokeStyle = INKA(.85); ctx.lineWidth = 1.3; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(-10 + k * 7, hy - 20); ctx.quadraticCurveTo(-6 + k * 7, hy - 16, -8 + k * 7, hy - 11); ctx.stroke(); }
+  ctx.restore();
+  ctx.restore();
+}
+
+let MK = 0, INMACRO = false;
+// ---------- ⑨ overlays in film space (1080 × 1920, scaled to the canvas) ----------
+const SANS = 'Geist, Inter, sans-serif';
+const E = { out: x => 1 - Math.pow(1 - clamp(x), 3), inOut: x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; } };
+const ramp = (t, a, b, v0 = 0, v1 = 1, e = E.out) => lerp(v0, v1, e(clamp((t - a) / (b - a))));
+let SC = 1;                                              // canvas px per film px
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function icon(kind, x, y, size) {
+  ctx.fillStyle = kind === 'no' ? '#E5432B' : '#1E9E5A'; ctx.beginPath(); ctx.arc(x + size / 2, y + size / 2, size * .44, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = size * .1; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath();
+  const q = v => v * size / 48;
+  if (kind === 'no') { ctx.moveTo(x + q(15), y + q(15)); ctx.lineTo(x + q(33), y + q(33)); ctx.moveTo(x + q(33), y + q(15)); ctx.lineTo(x + q(15), y + q(33)); }
+  else { ctx.moveTo(x + q(13), y + q(25)); ctx.lineTo(x + q(21), y + q(33)); ctx.lineTo(x + q(35), y + q(16)); }
+  ctx.stroke();
+}
+// a card: lines = [{ size, weight, runs: [[text, colour?]], icon?, op? }]
+function card(t, lines, y = 330, tone = 'light') {
+  if (t <= 0) return;
+  const k = E.out(t / .35), s = SC;
+  ctx.save(); ctx.globalAlpha = k;
+  let w = 0, h = 0; const dims = lines.map(L => {
+    ctx.font = `${L.weight || 600} ${L.size * s}px ${SANS}`;
+    const tw = L.runs.reduce((a, [tx]) => a + ctx.measureText(tx).width, 0) + (L.icon ? (L.size * 1.15 + 18) * s : 0);
+    w = Math.max(w, tw); const lh = (L.icon ? L.size * 1.25 : L.size * 1.25) * s; h += lh + (L.gap || 0) * s; return lh;
+  });
+  const pw = 34 * s, ph = 26 * s, bw = w + pw * 2, bh = h + ph * 2, bx = (cv.width - bw) / 2, by = (y + (1 - k) * 24) * s;
+  ctx.translate(cv.width / 2, by + bh / 2); ctx.scale(.96 + .04 * k, .96 + .04 * k); ctx.translate(-cv.width / 2, -(by + bh / 2));
+  ctx.shadowColor = 'rgba(0,0,0,.22)'; ctx.shadowBlur = 50 * s; ctx.shadowOffsetY = 18 * s;
+  ctx.fillStyle = tone === 'red' ? 'rgba(70,14,10,.88)' : 'rgba(255,255,255,.94)'; rr(bx, by, bw, bh, 30 * s); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  let yy = by + ph;
+  lines.forEach((L, i) => {
+    ctx.font = `${L.weight || 600} ${L.size * s}px ${SANS}`; ctx.textBaseline = 'middle';
+    let x = bx + pw; const cy = yy + dims[i] / 2;
+    if (L.icon) { icon(L.icon, x, cy - L.size * .58 * s, L.size * 1.15 * s); x += (L.size * 1.15 + 18) * s; }
+    ctx.globalAlpha = k * (L.op ?? 1);
+    for (const [tx, col] of L.runs) { ctx.fillStyle = col || (tone === 'red' ? '#FFE9E2' : '#141312'); ctx.fillText(tx, x, cy); x += ctx.measureText(tx).width; }
+    ctx.globalAlpha = k; yy += dims[i] + (L.gap || 0) * s;
+  });
+  ctx.restore();
+}
+// a hand-lettered label pointing at a part of the painting
+function label(t, text, wx, wy, dx, dy, cam, tone) {
+  if (t <= 0 || (MK > .5 && !INMACRO)) return;
+  const k = E.out(t / .35), s = SC, [px, py] = toScreen(wx, wy, cam);
+  const fs = INMACRO ? 38 : 28;
+  ctx.save(); ctx.globalAlpha = k; ctx.textAlign = 'left'; ctx.font = `500 ${fs * s}px ${SANS}`;
+  const tw = ctx.measureText(text).width, w = tw + 32 * s, h = (fs + 22) * s, lx = px + dx * s * k, ly = py + dy * s * k;
+  ctx.strokeStyle = tone === 'red' ? '#d8321f' : `rgba(${INK},.9)`; ctx.lineWidth = 2 * s; ctx.setLineDash([5 * s, 4 * s]);
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(lx, ly); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = tone === 'red' ? '#d8321f' : `rgba(${INK},.95)`; ctx.beginPath(); ctx.arc(px, py, 5 * s, 0, TAU); ctx.fill();
+  const bx = clamp(dx < 0 ? lx - w : lx, 14 * s, cv.width - w - 14 * s), by = ly - h / 2;   // never off the screen edge
+  ctx.fillStyle = tone === 'red' ? 'rgba(216,50,31,.95)' : 'rgba(250,246,236,.96)'; rr(bx, by, w, h, h / 2); ctx.fill();
+  ctx.lineWidth = 2 * s; ctx.stroke();
+  ctx.fillStyle = tone === 'red' ? '#fff' : '#141312'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 15 * s, ly + 1 * s);
+  ctx.restore();
+}
+function toScreen(wx, wy, cam) { return [K * W / 2 + (wx - cam.x) * K * cam.s, K * H / 2 + (wy - cam.y) * K * cam.s]; }
+const paperTex = (() => {
+  const c = makeCanvas(W, H), g = c.getContext('2d'), r = rng(11);
+  g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 160; i++) blot(g, r() * W, r() * H, 40 + r() * 160, r() < .5 ? '214,200,172' : '255,252,242', .05 + r() * .07);
+  return c;
+})();
+const grainPat = (() => {
+  const c = makeCanvas(256, 256), g = c.getContext('2d'), d = g.createImageData(256, 256), r = rng(3);
+  for (let i = 0; i < d.data.length; i += 4) { const v = r() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0); return ctx.createPattern(c, 'repeat');
+})();
+function finish() {
+  const cw = cv.width, ch = cv.height, D = Math.hypot(cw, ch);
+  const lx = cw / 2 + LIGHT.x * cw / 2, ly = ch / 2 + LIGHT.y * ch / 2;
+  ctx.save(); ctx.globalCompositeOperation = 'soft-light';
+  const lg = ctx.createLinearGradient(lx, ly, cw - lx, ch - ly);
+  lg.addColorStop(0, `rgba(${GRADE.warm},${GRADE.amt})`); lg.addColorStop(.5, `rgba(${GRADE.warm},0)`); lg.addColorStop(1, `rgba(${GRADE.cool},${GRADE.amt})`);
+  ctx.fillStyle = lg; ctx.fillRect(0, 0, cw, ch); ctx.restore();
+  const vg = ctx.createRadialGradient(cw * .5, ch * .45, D * .25, cw / 2, ch / 2, D * .6);
+  vg.addColorStop(0, `rgba(${GRADE.vig},0)`); vg.addColorStop(1, `rgba(${GRADE.vig},${GRADE.vigA})`);
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, cw, ch);
+}
+// ===== "Bhoomi lo rendhram" look frames, painted like the lift watercolour v2: washes, ink, paper, ink-figure people.
+// frame(t): t = which look (0–5); every value is a function of t so the same painter can animate later.
+const TE = "'Noto Sans Telugu', Geist, sans-serif";
+const RAVI = { skin: '#c98a62', hair: '#1f1a18', shirt: '#2F6FD6', pants: '#2e3448', long: false, ph: .4 };
+const C = { soil: '#a8683e', clay: '#c98a4a', rock: '#8c8579', bed: '#5d5a63', crust: '#8a6a4c', mantleA: '#b8361c', mantleB: '#f07a2a', outer: '#f2b23a', inner: '#fff1c4', sea: '#3d7fc4', seaD: '#2a5c96', land: '#7fae5a', landD: '#5c8a3e', sand: '#d9b77a', sky: '#9fd0ee' };
+const hex = h => { const n = parseInt(h.slice(1), 16); return `${n >> 16 & 255},${n >> 8 & 255},${n & 255}`; };
+
+// a full-frame wash of a shape, in view units
+const W1 = (path, col, box, seed, o = {}) => wash(ctx, path, col, { dark: o.dark || '40,30,30', light: o.light || '255,250,235', box, r: rng(seed), n: o.n || 26, r1: o.r1 || 70, pool: o.pool || '40,30,30', a: o.a || .95 });
+const circ = (x, y, r, seed, amp = 2.5) => handPoly(Array.from({ length: 64 }, (_, i) => [x + Math.cos(i / 64 * TAU) * r, y + Math.sin(i / 64 * TAU) * r]), amp, rng(seed));
+function arc(x, y, r0, r1, a0, a1, seed, amp = 2) {     // a ring segment as a hand-cut polygon
+  const n = 48, pts = [];
+  for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n); pts.push([x + Math.cos(a) * r1, y + Math.sin(a) * r1]); }
+  for (let i = n; i >= 0; i--) { const a = lerp(a0, a1, i / n); pts.push([x + Math.cos(a) * r0, y + Math.sin(a) * r0]); }
+  return handPoly(pts, amp, rng(seed));
+}
+function arrowInk(x1, y1, x2, y2, col = ORANGE, w = 4) {
+  const a = Math.atan2(y2 - y1, x2 - x1);
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - Math.cos(a - .5) * 14, y2 - Math.sin(a - .5) * 14); ctx.lineTo(x2 - Math.cos(a + .5) * 14, y2 - Math.sin(a + .5) * 14); ctx.closePath(); ctx.fill();
+}
+function curveArrow(cx, cy, r, a0, a1, col, w = 5) {   // a curved convection arrow
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(cx, cy, r, a0, a1, a1 < a0); ctx.stroke();
+  const ax = cx + Math.cos(a1) * r, ay = cy + Math.sin(a1) * r, t = a1 + (a1 > a0 ? Math.PI / 2 : -Math.PI / 2);
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(ax + Math.cos(t) * 12, ay + Math.sin(t) * 12); ctx.lineTo(ax + Math.cos(t + 2.4) * 10, ay + Math.sin(t + 2.4) * 10); ctx.lineTo(ax + Math.cos(t - 2.4) * 10, ay + Math.sin(t - 2.4) * 10); ctx.closePath(); ctx.fill();
+}
+// the big Telugu title at the top, with an English kicker (film px → canvas px)
+function title(te, en, tone = 'dark') {
+  const s = SC;
+  ctx.save(); ctx.textBaseline = 'alphabetic';
+  ctx.font = `600 ${24 * s}px ${SANS}`; ctx.fillStyle = tone === 'dark' ? 'rgba(20,19,18,.75)' : 'rgba(255,255,255,.85)'; ctx.fillText(en, 64 * s, 150 * s);
+  ctx.font = `700 ${66 * s}px ${TE}`; ctx.fillStyle = tone === 'dark' ? '#141312' : '#fff';
+  if (tone !== 'dark') { ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 20 * s; }
+  ctx.fillText(te, 64 * s, 236 * s); ctx.restore();
+}
+function tchip(text, sub, x, y, col = ORANGE) {         // a Telugu label chip with an English line, film px
+  const s = SC; ctx.save(); ctx.textBaseline = 'middle';
+  ctx.font = `700 ${34 * s}px ${TE}`; const w1 = ctx.measureText(text).width; ctx.font = `600 ${18 * s}px ${SANS}`; const w2 = ctx.measureText(sub).width;
+  const w = Math.max(w1, w2) + 44 * s, h = 96 * s;
+  ctx.shadowColor = 'rgba(0,0,0,.2)'; ctx.shadowBlur = 24 * s; ctx.shadowOffsetY = 8 * s;
+  ctx.fillStyle = 'rgba(255,252,245,.95)'; rr(x * s, y * s, w, h, 20 * s); ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.fillStyle = col; ctx.fillRect(x * s, y * s + 18 * s, 6 * s, h - 36 * s);
+  ctx.font = `700 ${34 * s}px ${TE}`; ctx.fillStyle = '#141312'; ctx.fillText(text, x * s + 24 * s, y * s + 36 * s);
+  ctx.font = `600 ${18 * s}px ${SANS}`; ctx.fillStyle = 'rgba(20,19,18,.55)'; ctx.fillText(sub, x * s + 24 * s, y * s + 70 * s);
+  ctx.restore();
+}
+function lead(fx, fy, tx, ty) {                          // a dashed ink leader from a chip (film px) to a point (view units)
+  const s = SC, k = K; ctx.save(); ctx.setLineDash([6 * s, 5 * s]); ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 2 * s;
+  ctx.beginPath(); ctx.moveTo(fx * s, fy * s); ctx.lineTo(tx * k, ty * k); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = `rgba(${INK},.95)`; ctx.beginPath(); ctx.arc(tx * k, ty * k, 5 * s, 0, TAU); ctx.fill(); ctx.restore();
+}
+const view = () => { ctx.setTransform(K, 0, 0, K, 0, 0); ctx.TS = K; };
+const film = () => ctx.setTransform(1, 0, 0, 1, 0, 0);
+function person(x, y, o, tf, rot = 0, sc = 1) { view(); ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc); drawPerson({ P: RAVI, x: 0, face: 1, ...o }, tf); ctx.restore(); }
+
+// ---------- 0: Hyderabad — the Charminar, the street, and the ground cut open around the shaft ----------
+function charminar(cx, base, sc, seed) {
+  const r = rng(seed); ctx.save(); ctx.translate(cx, base); ctx.scale(sc, sc);
+  const stone = '#e2c79a', shade = '160,120,80';
+  W1(rect(-90, -170, 180, 170, 2, r), stone, [-90, -170, 180, 170], seed + 1, { dark: shade });
+  for (const sx of [-1, 1]) {
+    W1(rect(sx * 92 - 13, -300, 26, 300, 1.5, r), stone, [sx * 92 - 13, -300, 26, 300], seed + 2 + sx, { dark: shade });
+    W1(circ(sx * 92, -306, 15, seed + 4 + sx), '#e9d3a8', [sx * 92 - 16, -322, 32, 32], seed + 6, { dark: shade });
+    ink(ctx, circ(sx * 92, -306, 15, seed + 4 + sx), 1.4); ink(ctx, rect(sx * 92 - 13, -300, 26, 300, 1.5, rng(seed + 8 + sx)), 1.6);
+    for (const y of [-120, -190, -250]) inkLine(ctx, [[sx * 92 - 16, y], [sx * 92 + 16, y]], 2, .8, r);
+  }
+  ink(ctx, rect(-90, -170, 180, 170, 2, rng(seed)), 1.8);
+  const archP = new Path2D(); archP.moveTo(-34, 0); archP.lineTo(-34, -78); archP.quadraticCurveTo(0, -128, 34, -78); archP.lineTo(34, 0); archP.closePath();
+  W1(archP, '#5a4a3e', [-34, -128, 68, 128], seed + 9, { dark: '20,16,14', light: '120,100,80' }); ink(ctx, archP, 1.8);
+  for (const y of [-150, -138]) inkLine(ctx, [[-88, y], [88, y]], 1.3, .7, r);
+  for (let i = 0; i < 7; i++) { const x = -78 + i * 26; const w = new Path2D(); w.moveTo(x, -150); w.lineTo(x, -162); w.quadraticCurveTo(x + 7, -172, x + 14, -162); w.lineTo(x + 14, -150); ink(ctx, w, 1.1, .7); }
+  ctx.restore();
+}
+function auto(x, y, sc, seed, face = 1) {
+  const r = rng(seed); ctx.save(); ctx.translate(x, y); ctx.scale(sc * face, sc);
+  const body = handPoly([[-30, -6], [-30, -34], [-14, -50], [26, -50], [30, -30], [30, -6]], 1.5, r);
+  W1(body, '#f2c230', [-30, -50, 60, 44], seed + 1, { dark: '150,100,10' }); ink(ctx, body, 1.6);
+  const roof = handPoly([[-26, -48], [-12, -62], [24, -62], [26, -48]], 1.2, r); W1(roof, '#1f2a1f', [-26, -62, 52, 14], seed + 2, { dark: '0,0,0' }); ink(ctx, roof, 1.4);
+  for (const wx of [-20, 20]) { ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(wx, -4, 8, 0, TAU); ctx.fill(); ctx.fillStyle = '#aaa'; ctx.beginPath(); ctx.arc(wx, -4, 3, 0, TAU); ctx.fill(); }
+  ctx.restore();
+}
+function look0(t) {
+  view();
+  // sky and the city behind
+  const sky = new Path2D(); sky.rect(0, 0, W, 560); W1(sky, C.sky, [0, 0, W, 560], 3, { dark: '120,170,210', light: '255,255,255', n: 18, r1: 160 });
+  for (let i = 0; i < 9; i++) { const r = rng(40 + i), x = i * 84 - 10, h = 90 + r() * 120; const b = rect(x, 520 - h, 70 + r() * 30, h, 2, r); W1(b, ['#e8b4a0', '#c9d6e8', '#efd9a8', '#d7c2e0'][i % 4], [x, 520 - h, 100, h], 50 + i, { dark: '120,100,110' }); ink(ctx, b, 1.2, .6); }
+  charminar(360, 545, 1.05, 7);
+  // the street
+  const road = rect(0, 540, W, 120, 2, rng(9)); W1(road, '#cbb79a', [0, 540, W, 120], 10, { dark: '120,100,80' }); ink(ctx, road, 1.4, .5);
+  auto(110, 600, .9, 21, 1); auto(600, 590, .8, 23, -1);
+  // the ground cut away as a section block: soil, clay, rock, bedrock — the shaft through the middle
+  const layers = [['soil', C.soil, 660, 760], ['clay', C.clay, 760, 900], ['rock', C.rock, 900, 1080], ['bed', C.bed, 1080, 1280]];
+  layers.forEach(([n, col, y0, y1], i) => { const p = rect(0, y0, W, y1 - y0, 3, rng(60 + i)); W1(p, col, [0, y0, W, y1 - y0], 70 + i, { dark: '40,30,30', r1: 60, n: 40 }); ink(ctx, p, 1.6, .7); });
+  const rr2 = rng(80); for (let i = 0; i < 40; i++) { const x = rr2() * W, y = 780 + rr2() * 480; if (Math.abs(x - 360) < 90) continue; const st = circ(x, y, 6 + rr2() * 12, 90 + i, 3); W1(st, i % 2 ? '#b8b0a2' : '#9a9286', [x - 18, y - 18, 36, 36], 100 + i, { dark: '40,40,40' }); ink(ctx, st, 1.1, .7); }
+  // the shaft: a deep round hole, glowing orange far below
+  const sh = rect(275, 640, 170, 640, 2.5, rng(5));
+  W1(sh, '#3a3036', [275, 640, 170, 640], 6, { dark: '10,10,14', light: '120,90,80', n: 20 }); ink(ctx, sh, 2.2);
+  blot(ctx, 360, 1240, 160, '255,140,40', .75); blot(ctx, 360, 1260, 80, '255,230,160', .8);
+  for (let y = 700; y < 1250; y += 70) inkLine(ctx, [[278, y], [442, y + 8]], 1, .25, rng(y), 2);   // rings of the tunnel lining
+  const rim = new Path2D(); rim.ellipse(360, 650, 92, 22, 0, 0, TAU); W1(rim, '#2b2328', [268, 628, 184, 44], 12, { dark: '0,0,0' }); ink(ctx, rim, 2.4);
+  ctx.strokeStyle = 'rgba(120,200,255,.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(360, 650, 96, 25, 0, 0, TAU); ctx.stroke();   // its glowing rim
+  // yellow-and-black barriers around it
+  for (let i = 0; i < 7; i++) { const x = 240 + i * 40; const b = rect(x, 612, 36, 16, 1, rng(200 + i)); W1(b, i % 2 ? '#1f1f22' : '#f2c230', [x, 612, 36, 16], 210 + i, { dark: '0,0,0' }); ink(ctx, b, 1.2); }
+  // Ravi at the rim, arms out, about to jump
+  person(475, 640, { pose: 'fear', fear: .15 }, t, 0, .85);
+  film(); title('భూమిలో రంధ్రం తవ్వి దూకితే?', 'WHAT IF YOU JUMPED THROUGH THE EARTH?');
+  tchip('హైదరాబాద్ నుంచి', 'START · HYDERABAD', 610, 1240);
+}
+
+// ---------- 1: the Earth cut in half — India on top, the tunnel straight through the centre ----------
+const EC = { x: 360, y: 760, r: 300 };
+function globeHalf(seed) {
+  const { x, y, r } = EC;
+  // the left half: ocean with land, painted; the right half: the cut face with the layers
+  const left = new Path2D(); left.moveTo(x, y - r); left.arc(x, y, r, -Math.PI / 2, Math.PI / 2, true); left.closePath();
+  W1(left, C.sea, [x - r, y - r, r, r * 2], seed, { dark: '20,50,100', light: '170,210,240', n: 34, r1: 120 });
+  ctx.save(); ctx.clip(left);
+  const r2 = rng(seed + 1);
+  const lands = [[[x - 40, y - 290], [x - 160, y - 250], [x - 230, y - 160], [x - 140, y - 140], [x - 80, y - 200], [x, y - 240]], [[x - 260, y + 20], [x - 200, y - 40], [x - 150, y + 60], [x - 190, y + 170], [x - 250, y + 120]], [[x - 90, y + 160], [x - 30, y + 140], [x - 10, y + 230], [x - 70, y + 270]]];
+  lands.forEach((pts, i) => { const p = handPoly(pts, 8, r2); W1(p, C.land, [x - r, y - r, r, r * 2], seed + 10 + i, { dark: '60,90,40', light: '220,200,140', n: 24 }); ink(ctx, p, 1.3, .7); });
+  for (let i = 0; i < 9; i++) blot(ctx, x - r2() * r, y - r + r2() * r * 2, 30 + r2() * 50, '255,255,255', .35);   // clouds
+  ctx.restore();
+  // the cut face: crust, upper mantle, lower mantle, outer core, inner core
+  const R = [1, .95, .86, .546, .19];
+  const cols = [C.crust, '#c2461f', C.mantleA, C.outer, C.inner];
+  R.forEach((rf, i) => { const p = arc(x, y, (R[i + 1] || 0) * r, rf * r, -Math.PI / 2, Math.PI / 2, seed + 20 + i, 1.5); W1(p, cols[i], [x, y - r, r, r * 2], seed + 30 + i, { dark: i < 3 ? '90,20,10' : '200,120,20', light: i < 3 ? '255,170,90' : '255,250,220', n: 34, r1: 60 }); ink(ctx, p, 1.6, .75); });
+  blot(ctx, x, y, r * .3, '255,240,190', .8);                                                           // the core's heat
+  for (const [rr3, a0, a1] of [[r * .74, -1.2, -.4], [r * .74, .3, 1.1], [r * .66, -.2, -1.0], [r * .66, 1.0, .2]]) curveArrow(x, y, rr3, a0, a1, 'rgba(255,214,140,.95)', 5);   // convection
+  for (let i = 0; i < 5; i++) { ctx.strokeStyle = 'rgba(255,255,230,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r * (.26 + i * .055), -1.3 + i * .3, -.4 + i * .3); ctx.stroke(); }   // the liquid core swirling
+  ink(ctx, circ(x, y, r, seed + 5, 2), 2.2);
+  ctx.strokeStyle = 'rgba(140,200,255,.5)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(x, y, r + 8, 0, TAU); ctx.stroke();   // the atmosphere
+}
+function look1(t) {
+  view();
+  const bg = new Path2D(); bg.rect(0, 0, W, H); W1(bg, '#1d2550', [0, 0, W, H], 1, { dark: '5,8,30', light: '80,90,160', n: 20, r1: 220 });
+  const rs = rng(2); for (let i = 0; i < 120; i++) { ctx.fillStyle = `rgba(255,250,230,${.3 + rs() * .6})`; ctx.fillRect(rs() * W, rs() * H, 1.5, 1.5); }
+  globeHalf(100);
+  // the tunnel: along the cut edge from India (top) through the centre to the far side
+  const { x, y, r } = EC;
+  ctx.strokeStyle = 'rgba(30,28,34,.9)'; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(x + 6, y - r); ctx.lineTo(x + 6, y + r); ctx.stroke();
+  ctx.strokeStyle = 'rgba(140,215,255,1)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x + 6, y - r); ctx.lineTo(x + 6, y + r); ctx.stroke();
+  person(x + 6, y - 120, { pose: 'fear', fear: .9, lift: 10 }, t, Math.PI, .32);
+  film(); title('భూమిని దాటి వెళ్ళే సొరంగం', 'A TUNNEL STRAIGHT THROUGH THE EARTH', 'light');
+  tchip('క్రస్ట్', 'CRUST · ~35 KM', 690, 470); lead(690, 518, x + r * .97 * Math.cos(-1.1), y + r * .97 * Math.sin(-1.1));
+  tchip('మాంటిల్', 'MANTLE · TO 2,900 KM', 700, 700); lead(700, 748, x + r * .72, y - 40);
+  tchip('ద్రవ ఇనుము', 'LIQUID OUTER CORE', 700, 1150); lead(700, 1198, x + r * .4, y + 110);
+  tchip('5,400°C', 'INNER CORE · SOLID IRON', 60, 1480, '#E5432B'); lead(380, 1528, x - 10, y + 20);
+}
+
+// ---------- 2: falling down the shaft — rock walls rushing past, getting hotter ----------
+function look2(t) {
+  view();
+  const bg = new Path2D(); bg.rect(0, 0, W, H); W1(bg, '#4a2a22', [0, 0, W, H], 3, { dark: '20,10,10', light: '200,90,40', n: 26, r1: 200 });
+  // the tunnel in perspective: rings of rock getting brighter toward the vanishing point
+  for (let i = 0; i < 9; i++) {
+    const k = i / 8, rad = lerp(560, 50, Math.pow(k, .7)), c = mixc('#5d5a63', '#ff8a2a', k);
+    const p = circ(360, 700, rad, 300 + i, 6 + 10 * (1 - k)); W1(p, c, [360 - rad, 700 - rad, rad * 2, rad * 2], 310 + i, { dark: '40,20,20', light: '255,200,140', n: 16, a: .9 }); ink(ctx, p, 2 - k, .55);
+  }
+  blot(ctx, 360, 700, 120, '255,245,210', .95);
+  speedLinesIn(t);
+  person(360, 500, { pose: 'fear', fear: 1, lift: 14 }, t, .2, 1.15);
+  film(); title('వేగం పెరుగుతూ పోతుంది', 'FALLING FASTER AND FASTER', 'light');
+  const s = SC; ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 24 * s;
+  ctx.font = `700 ${130 * s}px ${SANS}`; ctx.fillText('28,000', 540 * s, 1480 * s); ctx.font = `600 ${34 * s}px ${SANS}`; ctx.fillText('KM/H · AT THE CENTRE', 540 * s, 1540 * s); ctx.restore();
+}
+const mixc = (a, b, k) => { const A = hex(a).split(',').map(Number), B = hex(b).split(',').map(Number); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], k))).join(',')})`; };
+function speedLinesIn(t) {
+  for (let i = 0; i < 40; i++) {
+    const a = hash(i) * TAU, r0 = 120 + ((t * 300 + hash(i + 3) * 500) % 520), len = 40 + hash(i + 5) * 90;
+    ctx.strokeStyle = `rgba(255,${200 - i % 3 * 40},120,.6)`; ctx.lineWidth = 2 + hash(i + 7) * 3; ctx.beginPath();
+    ctx.moveTo(360 + Math.cos(a) * r0, 700 + Math.sin(a) * r0); ctx.lineTo(360 + Math.cos(a) * (r0 + len), 700 + Math.sin(a) * (r0 + len)); ctx.stroke();
+  }
+}
+
+// ---------- 3: the exact centre — weightless among glowing iron crystals ----------
+function look3(t) {
+  view();
+  const bg = new Path2D(); bg.rect(0, 0, W, H); W1(bg, '#f2a03a', [0, 0, W, H], 5, { dark: '180,70,20', light: '255,240,190', n: 34, r1: 220 });
+  const rc = rng(7);
+  for (let i = 0; i < 34; i++) {   // crystal shards around the chamber
+    const a = rc() * TAU, d = 300 + rc() * 300, x = 360 + Math.cos(a) * d * .9, y = 680 + Math.sin(a) * d * 1.2, s2 = 30 + rc() * 60, rot = rc() * TAU;
+    const pts = [[0, -s2], [s2 * .45, -s2 * .1], [s2 * .2, s2 * .8], [-s2 * .4, s2 * .3]].map(([px, py]) => [x + px * Math.cos(rot) - py * Math.sin(rot), y + px * Math.sin(rot) + py * Math.cos(rot)]);
+    const p = handPoly(pts, 2, rc); W1(p, i % 3 ? '#ffd27a' : '#fff1c4', [x - s2, y - s2, s2 * 2, s2 * 2], 400 + i, { dark: '200,110,30', light: '255,255,240', n: 8 }); ink(ctx, p, 1.4, .6);
+  }
+  blot(ctx, 360, 680, 260, '255,250,225', .7);
+  for (let i = 0; i < 18; i++) { ctx.fillStyle = 'rgba(255,255,240,.9)'; ctx.beginPath(); ctx.arc(360 + Math.cos(i * 2.4) * (140 + i * 9), 680 + Math.sin(i * 2.4) * (180 + i * 8), 3, 0, TAU); ctx.fill(); }
+  // the tunnel passes straight through, top to bottom
+  for (const [y0, y1] of [[0, 430], [930, H]]) { ctx.fillStyle = 'rgba(40,30,34,.85)'; ctx.fillRect(330, y0, 60, y1 - y0); ctx.strokeStyle = 'rgba(140,215,255,1)'; ctx.lineWidth = 3; ctx.strokeRect(330, y0, 60, y1 - y0); }
+  person(360, 780, { pose: 'fear', fear: .2, lift: 16 }, t, -.35, 1.05);
+  film(); title('భూమి మధ్యలో: బరువే లేదు!', 'AT THE CENTRE: WEIGHTLESS');
+  tchip('గురుత్వాకర్షణ = 0', 'GRAVITY PULLS EVERY WAY EQUALLY', 120, 1440, '#2F6FD6');
+}
+
+// ---------- 4: swinging back and forth — the 42-minute trip, over and over ----------
+function look4(t) {
+  view();
+  const bg = new Path2D(); bg.rect(0, 0, W, H); W1(bg, '#efe7d6', [0, 0, W, H], 9, { dark: '200,180,150', light: '255,255,250', n: 14, r1: 200 });
+  globeHalfSmall(360, 700, 230, 120);
+  const ys = [470, 930];
+  ctx.setLineDash([10, 8]); ctx.strokeStyle = 'rgba(30,28,34,.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(360, ys[0]); ctx.lineTo(360, ys[1]); ctx.stroke(); ctx.setLineDash([]);
+  arrowInk(420, 500, 420, 900, ORANGE, 5); arrowInk(300, 900, 300, 500, '#2F6FD6', 5);
+  for (let i = 0; i < 6; i++) { const y = 470 + (i / 5) * 460; ctx.fillStyle = `rgba(47,111,214,${.2 + .14 * i})`; ctx.beginPath(); ctx.arc(360, y, 9, 0, TAU); ctx.fill(); }
+  person(360, 560, { pose: 'fear', fear: .5, lift: 10 }, t, Math.PI, .3);
+  film(); title('42 నిమిషాల్లో అటువైపు', '42 MINUTES TO THE OTHER SIDE');
+  const s = SC; ctx.save(); ctx.textAlign = 'center'; ctx.font = `700 ${150 * s}px ${SANS}`; ctx.fillStyle = '#141312'; ctx.fillText('42 min', 540 * s, 1560 * s); ctx.restore();
+  tchip('మళ్ళీ వెనక్కి!', 'THEN BACK AGAIN · FOREVER, WITHOUT AIR', 160, 1620, '#E5432B');
+}
+function globeHalfSmall(x, y, r, seed) { const o = { ...EC }; EC.x = x; EC.y = y; EC.r = r; globeHalf(seed); Object.assign(EC, o); }
+
+// ---------- 5: where you come out — the far side is the Pacific Ocean ----------
+function look5(t) {
+  view();
+  const bg = new Path2D(); bg.rect(0, 0, W, H); W1(bg, '#1d2550', [0, 0, W, H], 11, { dark: '5,8,30', light: '80,90,160', n: 20, r1: 220 });
+  const rs = rng(12); for (let i = 0; i < 120; i++) { ctx.fillStyle = `rgba(255,250,230,${.3 + rs() * .6})`; ctx.fillRect(rs() * W, rs() * H, 1.5, 1.5); }
+  const x = 360, y = 720, r = 290;
+  const g = circ(x, y, r, 13, 2); W1(g, C.sea, [x - r, y - r, r * 2, r * 2], 14, { dark: '20,50,100', light: '170,210,240', n: 40, r1: 120 });
+  ctx.save(); ctx.clip(g);
+  const r2 = rng(15);   // South America on the right, the open Pacific everywhere else
+  const sa = handPoly([[x + 150, y - 230], [x + 260, y - 170], [x + 290, y - 40], [x + 230, y + 120], [x + 170, y + 270], [x + 140, y + 120], [x + 110, y - 80]], 9, r2);
+  W1(sa, C.land, [x + 100, y - 240, 200, 520], 16, { dark: '60,90,40', light: '220,200,140', n: 24 }); ink(ctx, sa, 1.3, .7);
+  for (let i = 0; i < 10; i++) blot(ctx, x - r + r2() * r * 2, y - r + r2() * r * 2, 30 + r2() * 50, '255,255,255', .3);
+  ctx.restore(); ink(ctx, g, 2.2);
+  ctx.strokeStyle = 'rgba(140,200,255,.5)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(x, y, r + 8, 0, TAU); ctx.stroke();
+  // the exit point, a splash ring in the open ocean
+  const ex = x - 20, ey = y + 40;
+  for (let i = 0; i < 3; i++) { ctx.strokeStyle = `rgba(255,255,255,${.9 - i * .25})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(ex, ey, 18 + i * 16, 8 + i * 7, 0, 0, TAU); ctx.stroke(); }
+  ctx.fillStyle = '#E5432B'; ctx.beginPath(); ctx.arc(ex, ey, 9, 0, TAU); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+  film(); title('బయటకి వచ్చేది ఎక్కడ?', 'WHERE DO YOU COME OUT?', 'light');
+  tchip('పసిఫిక్ మహాసముద్రం', 'PACIFIC OCEAN · 17° S, 102° W', 70, 1400, '#2F6FD6'); lead(400, 1400, ex, ey + 6);
+  tchip('దక్షిణ అమెరికా', 'SOUTH AMERICA · ~3,000 KM AWAY', 560, 470, '#3E9A4E'); lead(700, 566, x + 230, y - 60);
+}
+
+const LOOKS = [look0, look1, look2, look3, look4, look5];
+function frame(t) {
+  SC = cv.width / 1080; film(); ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(paperTex, 0, 0, cv.width, cv.height);
+  LOOKS[Math.max(0, Math.min(5, Math.floor(t)))](t);
+  film(); finish();
+  ctx.save(); ctx.globalAlpha = .065; ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = grainPat; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
+}
+window.__comp = { capture(t, pxW) { setPixelWidth(pxW); frame(t); return cv.toDataURL('image/png'); } };
+document.fonts.ready.then(() => frame(+(new URLSearchParams(location.search).get('t') || 0)));
+
+</script>
+</body>
+</html>

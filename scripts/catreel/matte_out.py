@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
-ROOT = "D:/Breeders/public/catreel"
+ROOT = os.environ.get("CAT_ROOT", "D:/Breeders/public/catreel")   # CAT_ROOT=…/catreel2 for v2
 opts = ort.SessionOptions()
 # lean settings: the laptop is often near its memory limit (onnx "bad allocation" with 4 threads)
 opts.intra_op_num_threads = int(os.environ.get("THREADS", "2"))
@@ -17,6 +17,9 @@ sess = ort.InferenceSession("D:/u2net/models/isnet-general-use/isnet-general-use
 inp = sess.get_inputs()[0].name
 need = sorted(int(x) for x in open(f"{ROOT}/matte/needed-out.txt").read().split())
 todo = {n for n in need if not os.path.exists(f"{ROOT}/matte/m_{n:05d}.webp")}
+if "PART" in os.environ:                                   # PART=i/k: this process takes every k-th frame (parallel halves)
+    pi, pk = map(int, os.environ["PART"].split("/"))
+    todo = {n for n in todo if n % pk == pi}
 print("to do", len(todo), "of", len(need), flush=True)
 cap = cv2.VideoCapture(f"{ROOT}/cat.mp4")
 n, done = 0, 0

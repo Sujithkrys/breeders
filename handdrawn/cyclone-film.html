@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cyclone Arnab Watercolour</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@500;600;700;800&family=Noto+Sans+Telugu:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#d8d0c0}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font:12px/1.4 ui-monospace,Consolas,monospace;color:#5a5048}
+  canvas{display:block;border-radius:6px;box-shadow:0 12px 40px rgba(40,30,20,.22);background:#efe7d6}
+  .bar{display:flex;gap:14px;align-items:center}
+  button{font:inherit;padding:4px 10px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+  body.still{display:block;background:#efe7d6} body.still canvas{border-radius:0;box-shadow:none} body.still .bar{display:none}
+</style>
+<script src="cyclone/geo.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bar"><button id="snd">sound: off</button><input id="scrub" type="range" min="0" max="1" step="0.0005" value="0" style="width:340px"><span>space: pause · ← →: 5 s · R: restart</span></div>
+<script>
+// Cyclone Arnab — a Telugu watercolour explainer, made the watercolour way (motion-design skill): painted worlds baked
+// once, live ink-and-wash animation on top, every value a pure function of time t. 22 shots, one per narration line.
+// Real data: Natural Earth land, coastline and borders (public domain); forecast track from IMD bulletins of Oct 23–24.
+
+// ---------- ① canvas ----------
+const W = 720, H = 1280;
+const PAPER = '#efe7d6', PAPER_RGB = '239,231,214', INK = '30,28,34', ORANGE = '#FF7A1A', RED = '#E5432B';
+const LIGHT = { x: -.7, y: -.7 };
+const STILL = new URLSearchParams(location.search).has('still'), HQ = new URLSearchParams(location.search).has('hq');
+if (STILL) document.body.classList.add('still');
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let K = 1, SC = 1;
+function setPixelWidth(px) { cv.width = Math.round(px); cv.height = Math.round(px * H / W); K = cv.width / W; SC = cv.width / 1080; }
+function fit() {
+  const dpr = STILL || !HQ ? 1 : Math.min(devicePixelRatio || 1, 2);
+  const h = STILL ? innerHeight : Math.min(innerHeight - 52, (innerWidth - 32) * H / W), w = h * W / H;
+  cv.style.width = w + 'px'; cv.style.height = h + 'px'; setPixelWidth(STILL || HQ ? w * dpr : Math.min(w, 540));
+}
+addEventListener('resize', fit); fit();
+
+// ---------- ② math ----------
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const E = { out: x => 1 - Math.pow(1 - clamp(x), 3), inOut: x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }, lin: x => clamp(x) };
+const ramp = (t, a, b, v0 = 0, v1 = 1, e = E.out) => lerp(v0, v1, e(clamp((t - a) / (b - a))));
+const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------- ③ watercolour helpers ----------
+function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function blot(g, x, y, r, rgb, a) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+function specks(g, n, x0, y0, w, h, cols, r) { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${cols[i % cols.length]},${r() * .13})`; g.fillRect(x0 + r() * w, y0 + r() * h, .8 + r() * 1.6, .8 + r() * 1.6); } }
+function handPoly(pts, amp, r, closed = true) {
+  const p = new Path2D();
+  for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length], L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(L / 14));
+    const nx = -(by - ay) / (L || 1), ny = (bx - ax) / (L || 1);
+    for (let k = 0; k < n; k++) { const u = k / n, d = k ? (r() - .5) * amp : 0, x = lerp(ax, bx, u) + nx * d, y = lerp(ay, by, u) + ny * d; i || k ? p.lineTo(x, y) : p.moveTo(x, y); }
+  }
+  if (closed) p.closePath(); else p.lineTo(...pts[pts.length - 1]);
+  return p;
+}
+const rect = (x, y, w, h, amp, r) => handPoly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], amp, r);
+function wash(g, path, base, { dark, light, box, n = 30, r0 = 8, r1 = 50, pool, a = .93, r }) {
+  g.save(); g.globalAlpha = a; g.fillStyle = base; g.fill(path); g.globalAlpha = 1; g.clip(path);
+  const [bx, by, bw, bh] = box;
+  for (let i = 0; i < n; i++) blot(g, bx + r() * bw, by + r() * bh, r0 + (r1 - r0) * r() ** 1.5, r() < .55 ? dark : light, .06 + r() * .14);
+  specks(g, Math.min(9000, Math.round(bw * bh / 60)), bx, by, bw, bh, [dark, dark, PAPER_RGB], r);
+  if (pool) { g.filter = `blur(${1.2 * (g.TS || 1)}px)`; g.strokeStyle = `rgba(${pool},.36)`; g.lineWidth = 5; g.stroke(path); g.filter = 'none'; }
+  g.restore();
+}
+function ink(g, path, lw = 1.8, a = .85) { g.strokeStyle = `rgba(${INK},${a})`; g.lineWidth = lw; g.lineJoin = g.lineCap = 'round'; g.stroke(path); }
+function inkLine(g, pts, lw, a, r, amp = 1) { const p = new Path2D(); pts.forEach(([x, y], i) => i ? p.lineTo(x + (r() - .5) * amp, y + (r() - .5) * amp) : p.moveTo(x, y)); ink(g, p, lw, a); }
+// a soft-edged colour wash over a whole area (sky, sea): gradient + wet-in-wet blots + granulation
+function bigWash(g, x, y, w, h, stops, blots, r, n = 140) {
+  const lg = g.createLinearGradient(0, y, 0, y + h); stops.forEach(([o, c]) => lg.addColorStop(o, c)); g.fillStyle = lg; g.fillRect(x, y, w, h);
+  for (let i = 0; i < n; i++) blot(g, x + r() * w, y + r() * h, 30 + r() * 160, blots[Math.floor(r() * blots.length)], .05 + r() * .12);
+  specks(g, Math.round(w * h / 50), x, y, w, h, ['40,48,70', PAPER_RGB], r);
+}
+// a painted brush arrow along points, revealed up to `k`
+function brushArrow(pts, col, w, k = 1) {
+  if (k <= 0) return;
+  const L = []; let tot = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); L.push(d); tot += d; }
+  let need = tot * k, end = pts[0], dir = [1, 0];
+  ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(...pts[0]);
+  for (let i = 1; i < pts.length; i++) { const d = L[i - 1]; if (need >= d) { ctx.lineTo(...pts[i]); need -= d; end = pts[i]; dir = [pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]]; } else { const u = need / d; end = [lerp(pts[i - 1][0], pts[i][0], u), lerp(pts[i - 1][1], pts[i][1], u)]; dir = [pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]]; ctx.lineTo(...end); break; } }
+  ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = w + 3; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
+  const a = Math.atan2(dir[1], dir[0]);
+  ctx.translate(...end); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(w * 2.4, 0); ctx.lineTo(-w * 1.2, -w * 1.9); ctx.lineTo(-w * 0.6, 0); ctx.lineTo(-w * 1.2, w * 1.9); ctx.closePath();
+  ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.restore();
+}
+const paperTex = (() => { const c = makeCanvas(W, H), g = c.getContext('2d'), r = rng(11); g.fillStyle = PAPER; g.fillRect(0, 0, W, H); for (let i = 0; i < 160; i++) blot(g, r() * W, r() * H, 40 + r() * 160, r() < .5 ? '214,200,172' : '255,252,242', .05 + r() * .07); return c; })();
+const grainPat = (() => { const c = makeCanvas(256, 256), g = c.getContext('2d'), d = g.createImageData(256, 256), r = rng(3); for (let i = 0; i < d.data.length; i += 4) { const v = r() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); return ctx.createPattern(c, 'repeat'); })();
+
+// ---------- ④ painted elements ----------
+// a coconut palm: curved trunk with rings, a crown of fronds streaming downwind (+x); sway 0..1
+function palm(g, x, y, h, lean, sway, s = 1, seed = 1) {
+  const r = rng(seed), tx = x + lean * s, ty = y - h * s, cx = x + lean * .25 * s, cy = y - h * .55 * s;
+  g.save(); g.lineCap = 'round';
+  g.strokeStyle = `rgba(${INK},.85)`; g.lineWidth = 9 * s; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(cx, cy, tx, ty); g.stroke();
+  g.strokeStyle = '#7a6550'; g.lineWidth = 6.5 * s; g.stroke();
+  g.strokeStyle = 'rgba(40,30,20,.35)'; g.lineWidth = 1 * s;
+  for (let k = 1; k < 14; k++) { const u = k / 14, px = (1 - u) * (1 - u) * x + 2 * u * (1 - u) * cx + u * u * tx, py = (1 - u) * (1 - u) * y + 2 * u * (1 - u) * cy + u * u * ty; g.beginPath(); g.moveTo(px - 3.5 * s, py); g.lineTo(px + 3.5 * s, py + 1); g.stroke(); }
+  for (let i = 0; i < 11; i++) {
+    const a0 = (i / 11) * TAU + r() * .3, len = (34 + r() * 18) * s, bend = .9 + r() * .4;
+    const a = a0 + Math.sin(a0) * -0.5 * sway, down = (.35 + .4 * Math.abs(Math.cos(a0))) + sway * .5 * (.5 + .5 * Math.cos(a0));
+    const ex = tx + Math.cos(a) * len, ey = ty + Math.sin(a) * len * .45 + down * len * .55, mx = tx + Math.cos(a) * len * .5, my = ty - len * .18 * bend;
+    g.strokeStyle = `rgba(${INK},.7)`; g.lineWidth = 2.6 * s; g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(mx, my, ex, ey); g.stroke();
+    g.strokeStyle = i % 3 ? '#4e7d3c' : '#6a9a46'; g.lineWidth = 1.4 * s;
+    for (let k = 1; k < 9; k++) { const u = k / 9, px = (1 - u) * (1 - u) * tx + 2 * u * (1 - u) * mx + u * u * ex, py = (1 - u) * (1 - u) * ty + 2 * u * (1 - u) * my + u * u * ey, ll = (10 - k * .8) * s; g.beginPath(); g.moveTo(px, py); g.lineTo(px + ll * .6 + sway * 4 * s, py + ll); g.moveTo(px, py); g.lineTo(px - ll * .4 + sway * 4 * s, py + ll * .9); g.stroke(); }
+  }
+  g.fillStyle = '#5a4a22'; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(tx + Math.cos(k * 1.7) * 4 * s, ty + 4 * s, 3.2 * s, 0, TAU); g.fill(); }
+  g.restore();
+}
+function house(g, x, y, w, h, r, lit = 1) {
+  const wall = rect(x, y - h, w, h, .8, r); wash(g, wall, '#efe2c8', { dark: '200,180,140', light: '255,250,236', box: [x, y - h, w, h], n: 8, r }); ink(g, wall, 1.5, .85);
+  const roof = handPoly([[x - w * .12, y - h], [x + w / 2, y - h - h * .75], [x + w * 1.12, y - h]], .8, r); wash(g, roof, '#b2482e', { dark: '130,40,24', light: '220,120,90', box: [x - w * .12, y - h * 1.75, w * 1.24, h * .75], n: 8, r }); ink(g, roof, 1.5, .85);
+  g.strokeStyle = 'rgba(90,30,20,.5)'; g.lineWidth = .8; for (let k = 1; k < 6; k++) { const yy = y - h - h * .75 * (k / 6); g.beginPath(); g.moveTo(x + w / 2 - (w * .62) * (1 - k / 6), yy); g.lineTo(x + w / 2 + (w * .62) * (1 - k / 6), yy); g.stroke(); }
+  g.fillStyle = '#5a3a24'; g.fillRect(x + w * .42, y - h * .62, w * .16, h * .62);
+  for (const wx of [x + w * .12, x + w * .7]) { g.fillStyle = `rgba(255,190,90,${.5 + .5 * lit})`; g.fillRect(wx, y - h * .7, w * .18, h * .3); blot(g, wx + w * .09, y - h * .55, w * .3, '255,190,90', .35 * lit); }
+}
+function cloudPuff(g, x, y, r, shade = .5, seed = 1) {
+  const rr = rng(seed);
+  for (let i = 0; i < 9; i++) { const a = rr() * TAU, d = rr() * r * .6; blot(g, x + Math.cos(a) * d, y + Math.sin(a) * d * .6 + r * .25, r * (.5 + rr() * .4), '120,130,150', .25 * shade); }
+  for (let i = 0; i < 11; i++) { const a = rr() * TAU, d = rr() * r * .55; blot(g, x + Math.cos(a) * d + LIGHT.x * r * .2, y + Math.sin(a) * d * .55 - r * .15, r * (.45 + rr() * .4), '255,255,252', .55); }
+}
+// a painted cyclone seen from above: spiral bands of wash around a clear eye, turning anticlockwise
+function spiral(g, cx, cy, R, rot, grow = 1, eye = .1, seed = 3) {
+  const r = rng(seed); g.save();
+  blot(g, cx, cy, R * 1.1, '230,236,242', .35 * grow);
+  for (let arm = 0; arm < 3; arm++) for (let i = 0; i < 70; i++) {
+    const u = i / 70, rr = lerp(eye * 1.3, 1, u) * R * grow, th = arm * TAU / 3 - rot + 2.6 * Math.log(rr / R + .05) + (r() - .5) * .2;
+    const x = cx + Math.cos(th) * rr, y = cy + Math.sin(th) * rr, s = R * (.07 + .1 * (1 - u)) * (.7 + r() * .6);
+    blot(g, x + 4, y + 5, s * 1.1, '110,120,140', .22 * (1 - u * .5)); blot(g, x, y, s, '255,255,252', .5 * (1 - u * .6) * grow);
+  }
+  for (let i = 0; i < 40; i++) { const th = r() * TAU - rot * 1.2, rr = R * eye * (1.25 + r() * .5) * grow; blot(g, cx + Math.cos(th) * rr, cy + Math.sin(th) * rr, R * .07, '255,255,255', .6 * grow); }
+  g.globalCompositeOperation = 'destination-out'; blot(g, cx, cy, R * eye * grow, '0,0,0', .95); g.globalCompositeOperation = 'source-over';
+  g.strokeStyle = `rgba(${INK},${.35 * grow})`; g.lineWidth = 1.2; g.beginPath(); g.arc(cx, cy, R * eye * grow * .8, 0, TAU); g.stroke();
+  g.restore();
+}
+function rain(t, amount = 1, angle = -16, col = '220,232,245') {
+  const n = Math.floor(220 * amount), sc = cv.width / W;
+  ctx.save(); ctx.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const near = hash(i * 3.1) > .7, sp = (near ? 1700 : 1000), len = (near ? 60 : 30) * sc;
+    const x0 = (hash(i * 7.3) * 900 - 100) * sc, y = ((hash(i * 1.9) * 1500 + t * sp) % 1500 - 100) * sc, dx = Math.tan(angle * Math.PI / 180) * len;
+    ctx.strokeStyle = `rgba(${col},${near ? .45 : .25})`; ctx.lineWidth = (near ? 2 : 1.1) * sc;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + dx, y + len); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ---------- ⑤ the map world: equirectangular, 1° = 64 units, lon 74–94, lat 6–26 ----------
+const MW = 1280, MH = 1280, mx = lon => (lon - 74) * 64, my = lat => (26 - lat) * 64;
+const CITIES = [
+  ['శ్రీకాకుళం', 'Srikakulam', 18.3, 83.9, 'orange', 1], ['విజయనగరం', 'Vizianagaram', 18.11, 83.4, 'orange', -1], ['అల్లూరి', 'Alluri', 18.08, 82.67, 'orange', -1],
+  ['విశాఖపట్నం', 'Visakhapatnam', 17.69, 83.22, 'red', 1], ['అనకాపల్లి', 'Anakapalli', 17.69, 83.0, 'red', -1], ['కాకినాడ', 'Kakinada', 16.99, 82.25, 'red', 1],
+  ['అమలాపురం', 'Konaseema', 16.58, 82.01, 'red', 1], ['నరసాపురం', 'Narasapuram', 16.43, 81.7, 'red', -1], ['మచిలీపట్నం', 'Machilipatnam', 16.19, 81.14, 'red', -1], ['బాపట్ల', 'Bapatla', 15.9, 80.47, 'red', -1],
+];
+const TRACK = [['OCT 23', 10.8, 88.6, 'అల్పపీడనం'], ['OCT 24', 11.9, 87.6, 'వాయుగుండం'], ['OCT 25', 13.2, 86.4, 'తీవ్ర వాయుగుండం'], ['OCT 26', 14.6, 85.0, 'తుఫాను · అర్నబ్'], ['OCT 27', 15.8, 83.7, 'బలపడుతోంది'], ['OCT 28', 16.9, 82.5, 'తీరం దగ్గర']];
+const HUDHUD = [[12.5, 92], [14.2, 89.5], [15.6, 87], [16.8, 85], [17.7, 83.3]], MONTHA = [[12.6, 86.5], [14.0, 84.8], [15.2, 83.2], [16.0, 82.1], [16.43, 81.7]];
+const MAPW = (() => {
+  const TS = 3, c = makeCanvas(MW * TS, MH * TS), g = c.getContext('2d'), r = rng(21); g.TS = TS; g.scale(TS, TS);
+  bigWash(g, 0, 0, MW, MH, [[0, '#3c6f9a'], [1, '#2a5684']], ['30,60,110', '120,170,210', '60,110,160'], r, 220);
+  for (let i = 0; i < 40; i++) blot(g, mx(80 + r() * 4), my(14 + r() * 6), 30 + r() * 60, '140,190,215', .12);   // shallow shelf near the coast
+  const land = new Path2D();
+  for (const { r: ring } of GEO.land) { const p = new Path2D(); ring.forEach(([lon, lat], i) => i ? p.lineTo(mx(lon), my(lat)) : p.moveTo(mx(lon), my(lat))); p.closePath(); land.addPath(p); }
+  g.save(); g.clip(land);
+  bigWash(g, 0, 0, MW, MH, [[0, '#b9a873'], [.5, '#a8a066'], [1, '#97965c']], ['120,110,60', '200,190,130', '90,120,70', '150,120,80'], r, 260);
+  for (let i = 0; i < 70; i++) blot(g, mx(81 + r() * 3.5) , my(17 + r() * 2.5), 20 + r() * 40, '70,105,60', .18);   // the Eastern Ghats, darker green
+  g.restore();
+  g.strokeStyle = 'rgba(40,70,110,.5)'; g.lineWidth = 2.2; g.lineJoin = 'round';
+  for (const riv of [[[76.5, 19.0], [78.5, 18.8], [80.0, 18.7], [81.3, 17.6], [81.8, 17.0], [82.2, 16.6]], [[76.5, 16.5], [78.5, 16.3], [80.1, 16.5], [80.6, 16.5], [81.0, 15.9]]]) { g.beginPath(); riv.forEach(([lon, lat], i) => i ? g.lineTo(mx(lon), my(lat)) : g.moveTo(mx(lon), my(lat))); g.stroke(); }
+  for (const l of GEO.states) { g.save(); g.setLineDash([5, 4]); g.strokeStyle = `rgba(${INK},.35)`; g.lineWidth = 1; g.beginPath(); l.forEach(([lon, lat], i) => i ? g.lineTo(mx(lon), my(lat)) : g.moveTo(mx(lon), my(lat))); g.stroke(); g.restore(); }
+  for (const l of GEO.borders) { g.strokeStyle = `rgba(${INK},.6)`; g.lineWidth = 1.4; g.beginPath(); l.forEach(([lon, lat], i) => i ? g.lineTo(mx(lon), my(lat)) : g.moveTo(mx(lon), my(lat))); g.stroke(); }
+  for (const l of GEO.coast) { g.save(); g.filter = `blur(${1.5 * TS}px)`; g.strokeStyle = 'rgba(20,40,70,.35)'; g.lineWidth = 6; g.beginPath(); l.forEach(([lon, lat], i) => i ? g.lineTo(mx(lon), my(lat)) : g.moveTo(mx(lon), my(lat))); g.stroke(); g.restore();
+    g.strokeStyle = `rgba(${INK},.85)`; g.lineWidth = 1.6; g.beginPath(); l.forEach(([lon, lat], i) => i ? g.lineTo(mx(lon) + (r() - .5) * .4, my(lat) + (r() - .5) * .4) : g.moveTo(mx(lon), my(lat))); g.stroke(); }
+  specks(g, 30000, 0, 0, MW, MH, ['60,50,40', PAPER_RGB], r);
+  return c;
+})();
+// the red-alert coast (Bapatla – Visakhapatnam), the coastline's own points
+const RED_COAST = GEO.coast.map(l => l.filter(([lon, lat]) => lon >= 80.3 && lon <= 83.35 && lat >= 15.6 && lat <= 17.8)).filter(l => l.length > 3);
+function mapCam(cam) { const s = K * cam.s; ctx.setTransform(s, 0, 0, s, K * W / 2 - cam.x * s, K * H / 2 - cam.y * s); }
+const toScr = (wx, wy, cam) => [K * W / 2 + (wx - cam.x) * K * cam.s, K * H / 2 + (wy - cam.y) * K * cam.s];
+function mapScene(u, cam, o) {
+  mapCam(cam); ctx.drawImage(MAPW, 0, 0, MW, MH);
+  if (o.sst) { for (let i = 0; i < 26; i++) blot(ctx, mx(84 + hash(i) * 7), my(10 + hash(i + 5) * 8), 90 + hash(i + 9) * 90, i % 3 ? '255,140,40' : '230,60,30', .12 * o.sst); }
+  if (o.red) for (const l of RED_COAST) { ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = `rgba(229,67,43,${.35 * o.red})`; ctx.lineWidth = 22 + 6 * Math.sin(u * 4); ctx.beginPath(); l.forEach(([lon, lat], i) => i ? ctx.lineTo(mx(lon), my(lat)) : ctx.moveTo(mx(lon), my(lat))); ctx.stroke(); ctx.strokeStyle = `rgba(255,90,70,${o.red})`; ctx.lineWidth = 4; ctx.stroke(); ctx.restore(); }
+  if (o.history) { for (const [tr, col] of [[HUDHUD, '#f2c230'], [MONTHA, '#5fc8ff']]) brushArrow(tr.map(([la, lo]) => [mx(lo), my(la)]), col, 6, o.history); }
+  if (o.draw > 0) brushArrow(TRACK.map(p => [mx(p[2]), my(p[1])]), '#ffffff', 5, o.draw);
+  if (o.pulse) for (let k = 0; k < 3; k++) { const q = ((u + k * .4) % 1.2) / 1.2; ctx.strokeStyle = `rgba(255,255,255,${1 - q})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(mx(88.6), my(10.8), 10 + q * 70, 0, TAU); ctx.stroke(); }
+  const shown = o.draw > 0 ? Math.ceil(o.draw * (TRACK.length - 1)) + 1 : 0;
+  for (let i = 0; i < shown; i++) { ctx.fillStyle = i >= 3 ? RED : '#fff'; ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mx(TRACK[i][2]), my(TRACK[i][1]), i >= 3 ? 9 : 7, 0, TAU); ctx.fill(); ctx.stroke(); }
+  if (o.swirl > 0) { const h = TRACK[o.at ?? 4]; spiral(ctx, mx(h[2]), my(h[1]), 150, u * .6, o.swirl, .1); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let i = 0; i < shown; i++) { const [x, y] = toScr(mx(TRACK[i][2]), my(TRACK[i][1]), cam); label2(x + 16 * SC, y, TRACK[i][0], TRACK[i][3], i >= 3 ? '#ffd2cc' : '#fff', 22); }
+  for (const c of CITIES) if ((o.labels || []).includes(c[1])) { const [x, y] = toScr(mx(c[3]), my(c[2]), cam); place(x, y, c[0], c[1], o.alerts ? c[4] : (c[4] === 'red' && o.red ? 'red' : null), c[5]); }
+  if (o.history) { const [a, b] = toScr(mx(88), my(14.6), cam); label2(a, b, 'HUDHUD · 2014', '', '#f2c230', 30); const [c2, d2] = toScr(mx(84.6), my(13.2), cam); label2(c2, d2, 'MONTHA · 2025', '', '#5fc8ff', 30); }
+}
+
+// ---------- ⑥ the Earth from space (orthographic, centred low so the curve of the horizon shows) ----------
+const EC = { lat: -18, lon: 84, R: 1250, cx: 360, cy: 1470 };
+function ortho(lat, lon) {
+  const p = lat * Math.PI / 180, l = (lon - EC.lon) * Math.PI / 180, p0 = EC.lat * Math.PI / 180;
+  const cosc = Math.sin(p0) * Math.sin(p) + Math.cos(p0) * Math.cos(p) * Math.cos(l);
+  return [EC.cx + EC.R * Math.cos(p) * Math.sin(l), EC.cy - EC.R * (Math.cos(p0) * Math.sin(p) - Math.sin(p0) * Math.cos(p) * Math.cos(l)), cosc > 0];
+}
+const EARTH = (() => {
+  const TS = 2.5, c = makeCanvas(W * TS, H * TS), g = c.getContext('2d'), r = rng(7); g.TS = TS; g.scale(TS, TS);
+  bigWash(g, 0, 0, W, H, [[0, '#141a33'], [.6, '#1e2848'], [1, '#26305a']], ['60,50,110', '20,30,70', '90,70,140'], r, 90);
+  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,250,235,${.3 + r() * .6})`; g.beginPath(); g.arc(r() * W, r() * H, .5 + r() * 1.6, 0, TAU); g.fill(); }
+  const disc = new Path2D(); disc.arc(EC.cx, EC.cy, EC.R, 0, TAU);
+  blot(g, EC.cx, EC.cy, EC.R * 1.06, '120,170,240', .5);
+  g.save(); g.clip(disc);
+  bigWash(g, 0, 0, W, H, [[0, '#3e78b4'], [1, '#22508a']], ['30,60,120', '110,160,220', '60,110,170'], r, 200);
+  for (const { r: ring } of GEO.land) { const pts = ring.map(([lon, lat]) => ortho(lat, lon)); if (!pts.some(p => p[2])) continue; const p = new Path2D(); pts.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath();
+    wash(g, p, '#a99f66', { dark: '110,105,60', light: '210,195,140', box: [0, 0, W, H], n: 12, r0: 20, r1: 80, r }); g.strokeStyle = `rgba(${INK},.6)`; g.lineWidth = 1; g.stroke(p); }
+  for (let i = 0; i < 70; i++) { const lat = -40 + r() * 80, lon = 50 + r() * 70, [x, y, v] = ortho(lat, lon); if (v && Math.hypot(x - 410, y - 640) > 120) cloudPuff(g, x, y, 14 + r() * 26, .4, i); }
+  const sh = g.createRadialGradient(EC.cx + 300, EC.cy - 600, EC.R * .2, EC.cx, EC.cy, EC.R); sh.addColorStop(0, 'rgba(10,15,40,0)'); sh.addColorStop(1, 'rgba(10,15,40,.45)'); g.fillStyle = sh; g.fillRect(0, 0, W, H);
+  g.restore();
+  g.strokeStyle = 'rgba(160,200,255,.65)'; g.lineWidth = 5; g.stroke(disc); ink(g, disc, 1.6, .7);
+  specks(g, 20000, 0, 0, W, H, ['20,30,60', PAPER_RGB], r);
+  return c;
+})();
+function earthScene(u, zoom = 1, fx = 410, fy = 650, storm = 1, rot = 0) {
+  ctx.setTransform(K * zoom, 0, 0, K * zoom, K * (fx - fx * zoom) + K * (W / 2 - fx) * (zoom - 1) / zoom * 0, K * (fy - fy * zoom));
+  ctx.drawImage(EARTH, 0, 0, W, H);
+  if (storm > 0) { const [x, y] = ortho(15.6, 84.6); spiral(ctx, x, y, 62, u * .7 + rot, storm, .12, 5); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// ---------- ⑦ formation scenes ----------
+const SEA_SIDE = (() => {
+  const TS = 2.5, c = makeCanvas(W * TS, H * TS), g = c.getContext('2d'), r = rng(31); g.TS = TS; g.scale(TS, TS);
+  bigWash(g, 0, 0, W, 760, [[0, '#6fa6d6'], [.7, '#b9d6ea'], [1, '#efe2c4']], ['80,140,200', '230,240,250', '250,230,190'], r, 120);
+  blot(g, 170, 230, 160, '255,226,150', .6); g.fillStyle = 'rgba(250,245,232,.96)'; g.beginPath(); g.arc(170, 230, 46, 0, TAU); g.fill();
+  for (let k = 0; k < 6; k++) cloudPuff(g, 380 + r() * 300, 120 + r() * 140, 30 + r() * 30, .3, k);
+  bigWash(g, 0, 740, W, 540, [[0, '#3f87a8'], [1, '#164a6b']], ['20,70,110', '110,180,200', '30,90,130'], r, 160);
+  return c;
+})();
+function seaWaves(u, y0 = 740, warm = 0) {
+  for (let row = 0; row < 14; row++) {
+    const d = row / 13, y = y0 + 10 + Math.pow(d, 1.6) * 520, amp = 2 + d * 14, f = .02 - d * .012, sp = .8 + d * 1.5;
+    ctx.beginPath(); ctx.moveTo(-20, y);
+    for (let x = -20; x <= W + 20; x += 8) ctx.lineTo(x, y + Math.sin(x * f + u * sp + row) * amp + Math.sin(x * f * 2.3 - u * sp * .7) * amp * .4);
+    ctx.lineTo(W + 20, H); ctx.lineTo(-20, H); ctx.closePath();
+    const base = warm ? `rgba(${Math.round(lerp(60, 230, warm * (1 - d * .4)))},${Math.round(lerp(130, 120, warm))},${Math.round(lerp(160, 70, warm))},.16)` : 'rgba(30,90,130,.16)';
+    ctx.fillStyle = base; ctx.fill();
+    ctx.strokeStyle = `rgba(255,255,255,${.35 + d * .3})`; ctx.lineWidth = 1 + d * 2.2; ctx.stroke();
+  }
+}
+const SEA_TOP = (() => {
+  const TS = 2, c = makeCanvas(W * TS, H * TS), g = c.getContext('2d'), r = rng(41); g.TS = TS; g.scale(TS, TS);
+  bigWash(g, 0, 0, W, H, [[0, '#3a7ea3'], [1, '#2a6488']], ['20,70,110', '120,190,215', '60,120,160'], r, 260);
+  g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1.2; for (let i = 0; i < 160; i++) { const x = r() * W, y = r() * H; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 14, y - 4, x + 28, y); g.stroke(); }
+  return c;
+})();
+function inflow(u, spin) {
+  const cx = 360, cy = 700;
+  for (let i = 0; i < 8; i++) {
+    const a0 = i / 8 * TAU, pts = [];
+    for (let k = 0; k <= 24; k++) { const q = k / 24, R = 420 - 330 * q, a = a0 + spin * 1.7 * q * q; pts.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R * .9]); }
+    brushArrow(pts, '#FF8A2A', 9, clamp(u * .8 - i * .05));
+  }
+  ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(cx, cy, 58, 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 3; ctx.stroke();
+  blot(ctx, cx, cy, 120, '229,67,43', .25);
+  ctx.fillStyle = '#fff'; ctx.font = `800 64px Geist, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('L', cx, cy + 3); ctx.textAlign = 'left';
+}
+function cloudTower(u, grow, glow) {
+  // painted cumulonimbus towers growing out of the warm sea, heat glowing inside
+  const base = 760, cols = [[200, 1.0], [360, 1.35], [520, .95], [290, .8], [440, .85]];
+  cols.forEach(([x, hgt], i) => {
+    const h = 520 * hgt * grow;
+    for (let k = 0; k < 9; k++) { const q = k / 8, y = base - q * h, rr = 70 + 30 * (1 - q) + (q > .85 ? 40 : 0); cloudPuff(ctx, x + Math.sin(k * 1.7 + i) * 18, y, rr * (.6 + .4 * grow), .5, i * 20 + k); }
+    if (glow) blot(ctx, x, base - h * .45, 110, '255,150,60', .3 * glow * (.7 + .3 * Math.sin(u * 3 + i)));
+  });
+  if (grow > .7) { for (let k = 0; k < 6; k++) cloudPuff(ctx, 160 + k * 80, base - 600 * grow, 60, .3, 300 + k); }
+}
+function cutawayDiagram(u) {
+  // a painted section through the storm: eye, eyewall towers, anvil, rain, inflow/updraft/outflow
+  const cx = 360, base = 900, top = 330;
+  ctx.drawImage(SEA_SIDE, 0, 0, W, H); seaWaves(u, 900, .6);
+  const prof = x => { const r = Math.abs(x - cx) / 300; return top + 30 + (1 - Math.exp(-Math.pow((r - .3) / .18, 2))) * 260 + r * 120; };
+  const sect = new Path2D(); sect.moveTo(20, base);
+  for (let x = 20; x <= 700; x += 6) { const r = Math.abs(x - cx); sect.lineTo(x, r < 70 ? base + 1 : prof(x) + Math.sin(x * .08 + u) * 8); }
+  sect.lineTo(700, base); sect.closePath();
+  ctx.save(); ctx.clip(sect);
+  bigWashLive(20, top, 680, base - top, '#eef1f4', '#a9b4c2');
+  for (let x = 40; x < 690; x += 18) { const r = Math.abs(x - cx); if (r < 80 || r > 260) continue; ctx.strokeStyle = 'rgba(90,100,120,.25)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, base); ctx.lineTo(x - 18, base - 90 - ((u * 120 + x) % 60)); ctx.stroke(); }
+  ctx.restore();
+  ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 2; ctx.stroke(sect);
+  ctx.fillStyle = 'rgba(120,170,220,.35)'; ctx.fillRect(cx - 62, top + 40, 124, base - top - 40);
+  const flow = (pts, col, k) => brushArrow(pts, col, 9, clamp(k));
+  flow([[40, base - 30], [180, base - 40], [270, base - 60]], '#FF8A2A', u * .6); flow([[680, base - 30], [540, base - 40], [450, base - 60]], '#FF8A2A', u * .6 - .1);
+  flow([[262, base - 70], [262, 520], [270, top + 70]], '#E5432B', u * .6 - .3); flow([[458, base - 70], [458, 520], [450, top + 70]], '#E5432B', u * .6 - .35);
+  flow([[280, top + 50], [140, top + 70], [40, top + 110]], '#4fb6ee', u * .6 - .7); flow([[440, top + 50], [580, top + 70], [680, top + 110]], '#4fb6ee', u * .6 - .75);
+}
+function bigWashLive(x, y, w, h, c1, c2) { const lg = ctx.createLinearGradient(0, y, 0, y + h); lg.addColorStop(0, c1); lg.addColorStop(1, c2); ctx.fillStyle = lg; ctx.fillRect(x, y, w, h); for (let i = 0; i < 24; i++) blot(ctx, x + hash(i) * w, y + hash(i + 3) * h, 40 + hash(i + 7) * 80, i % 2 ? '255,255,255' : '150,160,180', .18); }
+
+// ---------- ⑧ places ----------
+// RK Beach, Visakhapatnam: the promenade in perspective, Kailasagiri hill, blue railings, lamps, palms, waves over the wall
+const VP = [470, 610];
+const RK = (() => {
+  const TS = 2.5, c = makeCanvas(W * TS, H * TS), g = c.getContext('2d'), r = rng(51); g.TS = TS; g.scale(TS, TS);
+  bigWash(g, 0, 0, W, 640, [[0, '#2e3540'], [.6, '#56606c'], [1, '#7b858c']], ['30,36,48', '110,120,130', '60,70,84'], r, 180);
+  for (let k = 0; k < 7; k++) { const x = r() * W, y = 80 + r() * 300; for (let j = 0; j < 8; j++) blot(g, x + (r() - .5) * 260, y + (r() - .5) * 60, 60 + r() * 60, '25,30,40', .18); }
+  // Kailasagiri hill with its shrine, the city along the bay
+  const hill = handPoly([[300, 640], [360, 560], [430, 520], [500, 515], [560, 545], [640, 600], [720, 620], [720, 640]], 3, r); wash(g, hill, '#3c5a3e', { dark: '30,50,34', light: '90,120,80', box: [300, 500, 420, 140], n: 20, r }); ink(g, hill, 1.4, .7);
+  g.fillStyle = 'rgba(245,238,224,.95)'; g.fillRect(470, 500, 26, 16); g.beginPath(); g.moveTo(468, 500); g.lineTo(483, 486); g.lineTo(498, 500); g.fill();
+  for (let k = 0; k < 8; k++) blot(g, 440 + k * 12, 520 + (k % 2) * 6, 6, '255,210,140', .9);
+  for (let i = 0; i < 18; i++) { const x = 40 + i * 24, hgt = 30 + r() * 70; const b = rect(x, 640 - hgt, 18 + r() * 8, hgt, .6, r); wash(g, b, i % 2 ? '#b9b2a6' : '#a59f94', { dark: '120,115,105', light: '220,215,205', box: [x, 640 - hgt, 26, hgt], n: 4, r }); ink(g, b, 1, .6); for (let w = 0; w < 6; w++) if (r() < .5) { g.fillStyle = 'rgba(255,200,120,.85)'; g.fillRect(x + 3 + r() * 12, 640 - hgt + 6 + r() * (hgt - 12), 3, 3); } }
+  // road (left) and footpath (right) converge to the vanishing point
+  const road = handPoly([[-200, H], [VP[0] - 4, VP[1]], [VP[0] + 6, VP[1]], [380, H]], 2, r); wash(g, road, '#2a2d33', { dark: '15,16,20', light: '90,95,105', box: [-200, VP[1], 580, H - VP[1]], n: 40, r }); ink(g, road, 1.2, .6);
+  const path = handPoly([[380, H], [VP[0] + 6, VP[1]], [VP[0] + 12, VP[1]], [600, H]], 2, r); wash(g, path, '#8a5246', { dark: '100,50,40', light: '190,120,100', box: [380, VP[1], 220, H - VP[1]], n: 24, r }); ink(g, path, 1.2, .6);
+  for (let k = 0; k < 14; k++) { const q = Math.pow(k / 14, 1.8), y = lerp(VP[1], H, q), x = lerp(VP[0], 90, q), w = lerp(.5, 8, q), L = lerp(2, 60, q); g.fillStyle = 'rgba(232,228,218,.85)'; g.fillRect(x - w / 2, y, w, L); }
+  // wet reflections of the lamps
+  for (let k = 0; k < 7; k++) { const q = Math.pow((k + 1) / 8, 1.6), x = lerp(VP[0] + 10, 640, q), y = lerp(VP[1], H, q); blot(g, x - 60 * q, y + 30 * q, 40 * q + 6, '255,190,110', .25); }
+  specks(g, 20000, 0, 0, W, H, ['40,40,50', PAPER_RGB], r);
+  return c;
+})();
+function rkLive(u) {
+  // the sea to the right of the wall: rolling waves toward the shore, crashing in white on the wall
+  const sea = new Path2D(); sea.moveTo(VP[0] + 12, VP[1]); sea.lineTo(W + 40, VP[1] - 4); sea.lineTo(W + 40, H); sea.lineTo(600, H); sea.closePath();
+  ctx.save(); ctx.clip(sea);
+  bigWashLive(VP[0], VP[1] - 10, W - VP[0] + 40, H - VP[1], '#5c6a70', '#26353c');
+  for (let row = 0; row < 18; row++) {
+    const q = Math.pow(((row + (u * .35) % 1) / 18), 1.7), y = lerp(VP[1], H + 40, q), amp = lerp(1, 26, q);
+    ctx.beginPath(); for (let x = VP[0]; x <= W + 40; x += 6) { const yy = y + Math.sin(x * .03 / (q + .2) + u * 2 + row) * amp * .4 - amp * .5 * Math.exp(-Math.pow((x - lerp(VP[0] + 20, 620, q)) / (40 + 120 * q), 2)); x === VP[0] ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); }
+    ctx.strokeStyle = `rgba(240,245,248,${.25 + q * .6})`; ctx.lineWidth = 1 + q * 5; ctx.stroke();
+  }
+  ctx.restore();
+  // spray bursting over the railing, travelling down the wall
+  for (let i = 0; i < 70; i++) {
+    const ph = (u * .5 + hash(i)) % 1, q = Math.pow(hash(i * 3), 1.4), x = lerp(VP[0] + 14, 620, q) - ph * 60 * q, y = lerp(VP[1], H, q) - ph * 260 * q + ph * ph * 200 * q;
+    blot(ctx, x, y, (14 + 40 * q) * (1 - ph * .5), '245,248,250', .5 * (1 - ph));
+  }
+  // railings (blue posts) and lamp posts receding along the wall; palms on the left bending
+  for (let k = 0; k < 26; k++) { const q = Math.pow((k + 1) / 27, 1.7), x = lerp(VP[0] + 12, 610, q), y = lerp(VP[1], H, q), h = lerp(3, 70, q); ctx.fillStyle = '#2f6fb0'; ctx.fillRect(x - h * .07, y - h, h * .14, h); ctx.strokeStyle = `rgba(${INK},.6)`; ctx.lineWidth = .8; ctx.strokeRect(x - h * .07, y - h, h * .14, h); }
+  ctx.strokeStyle = 'rgba(200,208,214,.9)'; ctx.lineWidth = 2; for (const f of [.7, .4]) { ctx.beginPath(); ctx.moveTo(VP[0] + 12, VP[1] - 3 * f); ctx.lineTo(610, H - 70 * f); ctx.stroke(); }
+  for (let k = 0; k < 7; k++) { const q = Math.pow((k + 1) / 8, 1.6), x = lerp(VP[0] + 10, 560, q), y = lerp(VP[1], H, q), h = lerp(12, 420, q); ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = lerp(.6, 6, q); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - h); ctx.lineTo(x - h * .15, y - h); ctx.stroke(); blot(ctx, x - h * .15, y - h + 4, 30 * q + 6, '255,200,120', .8); }
+  for (let k = 0; k < 6; k++) { const q = Math.pow((k + 1) / 7, 1.5), x = lerp(VP[0] - 40, -20, q), y = lerp(VP[1], H + 20, q); palm(ctx, x, y, lerp(40, 620, q) / 1.0, lerp(8, 90, q), .6 + .4 * Math.sin(u * 2.4 + k), lerp(.12, 1.7, q), k + 1); }
+}
+// Konaseema: a village road by a canal, coconut palms everywhere, tiled houses, rain flooding the road
+const VIL = (() => {
+  const TS = 2.5, c = makeCanvas(W * TS, H * TS), g = c.getContext('2d'), r = rng(61); g.TS = TS; g.scale(TS, TS);
+  bigWash(g, 0, 0, W, 620, [[0, '#30373a'], [1, '#6b7470']], ['30,36,38', '110,120,115'], r, 140);
+  for (let i = 0; i < 40; i++) palm(g, r() * W, 610 + r() * 10, 50 + r() * 40, (r() - .5) * 20, .4, .25 + r() * .1, i + 10);
+  const field = handPoly([[0, 615], [W, 610], [W, H], [0, H]], 2, r); wash(g, field, '#4c7a3a', { dark: '40,70,30', light: '120,160,80', box: [0, 610, W, H - 610], n: 50, r });
+  g.strokeStyle = 'rgba(30,60,20,.25)'; g.lineWidth = 1; for (let k = 0; k < 40; k++) { const q = Math.pow(k / 40, 1.5), y = lerp(620, H, q); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  const canal = handPoly([[380, 620], [400, 620], [720, H], [460, H]], 2, r); wash(g, canal, '#6a6655', { dark: '60,55,40', light: '150,150,130', box: [380, 620, 340, H - 620], n: 30, r }); ink(g, canal, 1, .5);
+  const road = handPoly([[340, 620], [372, 620], [380, H], [60, H]], 2, r); wash(g, road, '#5a4a38', { dark: '50,40,30', light: '140,120,90', box: [60, 620, 320, H - 620], n: 30, r });
+  for (let k = 0; k < 14; k++) blot(g, 140 + r() * 220, 760 + r() * 480, 30 + r() * 50, '150,160,170', .35);   // floodwater on the road
+  house(g, 40, 760, 150, 90, r); house(g, 200, 700, 80, 46, r, .8); house(g, 290, 660, 40, 22, r, .7);
+  specks(g, 20000, 0, 0, W, H, ['40,40,30', PAPER_RGB], r);
+  return c;
+})();
+function vilLive(u) {
+  for (let k = 0; k < 5; k++) { const q = Math.pow((k + 1) / 6, 1.4); palm(ctx, lerp(420, 700, q), lerp(630, H, q), lerp(50, 640, q), lerp(10, 110, q), .7 + .3 * Math.sin(u * 2.7 + k), lerp(.2, 1.6, q), k + 80); }
+  palm(ctx, 30, 900, 420, 70, .7 + .3 * Math.sin(u * 2.3), 1.2, 95);
+  for (let i = 0; i < 30; i++) { const x = 500 + hash(i) * 200, y = 700 + hash(i + 4) * 560, q = (u * 1.5 + hash(i + 9)) % 1; ctx.strokeStyle = `rgba(230,235,240,${.5 * (1 - q)})`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(x, y, 4 + q * 18, 1.5 + q * 5, 0, 0, TAU); ctx.stroke(); }
+}
+// Kakinada fishing harbour: trawlers rafted together, nets under blue tarps, the jetty, men in raincoats
+const HAR = (() => {
+  const TS = 2.5, c = makeCanvas(W * TS, H * TS), g = c.getContext('2d'), r = rng(71); g.TS = TS; g.scale(TS, TS);
+  bigWash(g, 0, 0, W, 600, [[0, '#2f363d'], [1, '#6c757a']], ['30,36,40', '110,120,125'], r, 140);
+  for (let i = 0; i < 26; i++) palm(g, 20 + r() * 260, 590, 40 + r() * 30, (r() - .5) * 14, .4, .2, i + 30);
+  for (let i = 0; i < 10; i++) { const x = 10 + i * 30; const b = rect(x, 560, 26, 34, .5, r); wash(g, b, '#d8cfbf', { dark: '150,140,120', light: '240,235,225', box: [x, 560, 26, 34], n: 3, r }); }
+  bigWash(g, 0, 594, W, H - 594, [[0, '#55646a'], [1, '#26353a']], ['30,50,55', '110,130,135'], r, 120);
+  const jetty = handPoly([[-10, 640], [260, 600], [300, 610], [120, H], [-10, H]], 2, r); wash(g, jetty, '#8d8a84', { dark: '90,88,84', light: '190,186,180', box: [-10, 600, 310, H - 600], n: 30, r }); ink(g, jetty, 1.4, .8);
+  specks(g, 20000, 0, 0, W, H, ['40,40,50', PAPER_RGB], r);
+  return c;
+})();
+const HULLS = ['#2f6fb3', '#c43c2c', '#e2a72b', '#2f8a6a', '#e8e2d6', '#7a4fa8'];
+function boat(x, y, s, col, stripe, rock, seed) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rock); ctx.scale(s, s);
+  const hull = new Path2D(); hull.moveTo(-120, -40); hull.quadraticCurveTo(-110, 10, -70, 18); hull.lineTo(90, 18); hull.quadraticCurveTo(140, 0, 150, -48); hull.closePath();
+  ctx.fillStyle = col; ctx.fill(hull); blot(ctx, -40, -20, 70, '255,255,255', .15); ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 2.4; ctx.stroke(hull);
+  ctx.fillStyle = stripe; ctx.fillRect(-116, -32, 260, 8);
+  ctx.fillStyle = '#f1ece2'; ctx.fillRect(-60, -96, 70, 56); ctx.strokeRect(-60, -96, 70, 56); ctx.fillStyle = 'rgba(40,50,60,.8)'; ctx.fillRect(-48, -84, 46, 16);
+  ctx.fillStyle = '#1f5fb8'; ctx.beginPath(); ctx.ellipse(70, -52, 46, 16, 0, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#d8c27a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(30, -40); ctx.lineTo(30, -210); ctx.lineTo(120, -120); ctx.stroke();
+  ctx.fillStyle = hash(seed) > .5 ? '#E5432B' : '#2f8a6a'; ctx.beginPath(); ctx.moveTo(30, -210); ctx.lineTo(62, -200); ctx.lineTo(30, -190); ctx.fill();
+  ctx.restore();
+}
+function harLive(u) {
+  for (let row = 0; row < 4; row++) for (let i = 0; i < 5; i++) {
+    const q = (row + 1) / 5, x = lerp(420, 120, q) + i * lerp(70, 230, q) - 40, y = lerp(640, 1160, q), s = lerp(.35, 1.15, q), seed = row * 7 + i;
+    boat(x, y + Math.sin(u * 1.4 + seed) * 4 * q, s, HULLS[seed % HULLS.length], HULLS[(seed + 2) % HULLS.length], Math.sin(u * 1.2 + seed) * .04, seed);
+  }
+  for (const [x, y, s] of [[90, 900, 1], [170, 820, .8], [40, 1050, 1.2]]) { ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.ellipse(x, y - 40 * s, 16 * s, 34 * s, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(x, y - 86 * s, 13 * s, 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 2; ctx.stroke(); }
+}
+// home: a table with what to keep ready, rain on the window
+const HOME = (() => {
+  const TS = 2.5, c = makeCanvas(W * TS, H * TS), g = c.getContext('2d'), r = rng(81); g.TS = TS; g.scale(TS, TS);
+  bigWash(g, 0, 0, W, 760, [[0, '#d9c6a3'], [1, '#c7b08a']], ['170,140,100', '240,225,200'], r, 100);
+  const win = rect(380, 150, 260, 300, 1.2, r); wash(g, win, '#24384a', { dark: '15,25,40', light: '70,100,130', box: [380, 150, 260, 300], n: 20, r }); ink(g, win, 3, .9);
+  inkLine(g, [[510, 150], [510, 450]], 3, .9, r, .3); inkLine(g, [[380, 300], [640, 300]], 3, .9, r, .3);
+  const top = handPoly([[-20, 760], [740, 760], [740, 1290], [-20, 1290]], 2, r); wash(g, top, '#8a5634', { dark: '90,50,25', light: '170,110,70', box: [-20, 760, 760, 530], n: 40, r });
+  g.strokeStyle = 'rgba(60,30,15,.3)'; for (let k = 0; k < 14; k++) { g.lineWidth = 1 + r(); g.beginPath(); g.moveTo(0, 790 + k * 34 + r() * 8); g.bezierCurveTo(240, 780 + k * 34, 480, 800 + k * 34, 720, 790 + k * 34); g.stroke(); }
+  // three water bottles, a torch, a phone on charge, a medicine box
+  for (let i = 0; i < 3; i++) { const x = 90 + i * 70, b = rect(x, 700, 52, 190, 1, r); wash(g, b, '#9fd0f0', { dark: '90,150,200', light: '230,245,255', box: [x, 700, 52, 190], n: 6, r, a: .75 }); ink(g, b, 1.8, .85); g.fillStyle = '#2f6fb0'; g.fillRect(x + 14, 682, 24, 20); g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(x + 4, 760, 44, 30); }
+  const torch = handPoly([[330, 900], [480, 860], [490, 900], [340, 940]], 1, r); wash(g, torch, '#2b2f35', { dark: '20,20,25', light: '90,95,105', box: [330, 860, 160, 80], n: 6, r }); ink(g, torch, 1.6, .9);
+  const phone = rect(470, 980, 110, 200, 1, r); g.fillStyle = '#16181c'; g.fill(phone); ink(g, phone, 2, .9); g.fillStyle = '#1d3b2a'; g.fillRect(478, 992, 94, 176);
+  const med = rect(560, 760, 120, 90, 1, r); wash(g, med, '#f4f1ea', { dark: '200,195,185', light: '255,255,255', box: [560, 760, 120, 90], n: 4, r }); ink(g, med, 1.8, .9); g.fillStyle = RED; g.fillRect(608, 780, 24, 50); g.fillRect(595, 793, 50, 24);
+  specks(g, 20000, 0, 0, W, H, ['60,40,20', PAPER_RGB], r);
+  return c;
+})();
+function homeLive(u) {
+  ctx.save(); ctx.beginPath(); ctx.rect(380, 150, 260, 300); ctx.clip();
+  for (let i = 0; i < 40; i++) { const x = 380 + hash(i) * 260, y = 150 + ((hash(i + 3) * 300 + u * 140 * (0.5 + hash(i + 7))) % 300); ctx.strokeStyle = 'rgba(200,220,240,.6)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 2, y + 12); ctx.stroke(); }
+  if (Math.sin(u * 3) > .96) { ctx.fillStyle = 'rgba(220,230,255,.5)'; ctx.fillRect(380, 150, 260, 300); }
+  ctx.restore();
+  const g2 = ctx.createRadialGradient(480, 880, 10, 330, 860, 260); g2.addColorStop(0, 'rgba(255,240,180,.5)'); g2.addColorStop(1, 'rgba(255,240,180,0)'); ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(490, 880); ctx.lineTo(720, 760); ctx.lineTo(720, 1000); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#7ee0a0'; const lvl = clamp(u / 4); ctx.fillRect(505, 1040, 40 * (.3 + .7 * lvl), 20); ctx.strokeStyle = '#7ee0a0'; ctx.lineWidth = 2; ctx.strokeRect(503, 1038, 44, 24);
+}
+// a street in the storm: a tree bending, a hoarding swinging, a pole with sparking wires
+const STR = (() => {
+  const TS = 2.5, c = makeCanvas(W * TS, H * TS), g = c.getContext('2d'), r = rng(91); g.TS = TS; g.scale(TS, TS);
+  bigWash(g, 0, 0, W, 700, [[0, '#262c33'], [1, '#5b636b']], ['20,25,30', '100,110,120'], r, 140);
+  for (let i = 0; i < 9; i++) { const x = i * 84, h = 120 + r() * 200; const b = rect(x, 700 - h, 76, h, .8, r); wash(g, b, i % 2 ? '#6b6a66' : '#5a5956', { dark: '50,50,50', light: '140,140,135', box: [x, 700 - h, 76, h], n: 6, r }); ink(g, b, 1, .5); for (let w = 0; w < 10; w++) if (r() < .5) { g.fillStyle = 'rgba(255,200,120,.8)'; g.fillRect(x + 8 + r() * 56, 700 - h + 10 + r() * (h - 20), 6, 6); } }
+  const road = handPoly([[0, 700], [W, 700], [W, H], [0, H]], 2, r); wash(g, road, '#24272c', { dark: '12,12,15', light: '80,85,95', box: [0, 700, W, H - 700], n: 40, r });
+  for (let k = 0; k < 8; k++) blot(g, 100 + r() * 520, 800 + r() * 400, 40 + r() * 60, '255,190,110', .12);
+  specks(g, 20000, 0, 0, W, H, ['30,30,40', PAPER_RGB], r);
+  return c;
+})();
+function streetLive(u) {
+  const sw = Math.sin(u * 2.4) * .12 + Math.sin(u * 5.3) * .05;
+  ctx.save(); ctx.translate(150, 1000); ctx.rotate(sw * 1.2);
+  ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 34; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(10, -200, -10, -380); ctx.stroke(); ctx.strokeStyle = '#4a3b2c'; ctx.lineWidth = 28; ctx.stroke();
+  for (let i = 0; i < 16; i++) { const a = hash(i) * TAU, d = hash(i + 2) * 150; blot(ctx, Math.cos(a) * d * 1.2 + 40 * sw * 6, -470 + Math.sin(a) * d * .7, 90, i % 2 ? '50,90,45' : '70,110,55', .55); }
+  ctx.restore();
+  ctx.save(); ctx.translate(500, 760);
+  ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 8; for (const x of [-110, 110]) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, -300); ctx.stroke(); }
+  ctx.translate(0, -300); ctx.rotate(sw * 1.6); ctx.fillStyle = '#e8dcc6'; ctx.fillRect(-150, -150, 300, 150); ctx.fillStyle = '#c43c2c'; ctx.fillRect(-136, -136, 272, 122); ctx.strokeRect(-150, -150, 300, 150);
+  ctx.fillStyle = '#fff'; ctx.font = '800 40px Geist, sans-serif'; ctx.fillText('SALE', -60, -60); ctx.restore();
+  ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(330, 760); ctx.lineTo(330 + sw * 40, 200); ctx.stroke(); ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(280 + sw * 40, 230); ctx.lineTo(380 + sw * 40, 230); ctx.stroke();
+  ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(380 + sw * 40, 230); ctx.quadraticCurveTo(560, 330 + Math.sin(u * 3) * 30, 760, 260); ctx.stroke();
+  for (let i = 0; i < 18; i++) { const q = (u * 2.4 + i * .13) % 1, a = i * 2.1; const x = 380 + sw * 40 + Math.cos(a) * q * 60, y = 230 + q * q * 90 + Math.sin(a) * q * 20; ctx.strokeStyle = `rgba(255,${200 + i % 50},120,${1 - q})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(a) * 8, y - 4); ctx.stroke(); }
+  blot(ctx, 380 + sw * 40, 230, 40, '255,180,80', .5 * (Math.sin(u * 20) > 0 ? 1 : .3));
+}
+
+// ---------- ⑨ text in film space (1080 × 1920) ----------
+const SANS = 'Geist, Inter, sans-serif', TEF = "'Noto Sans Telugu', Geist, sans-serif";
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function title(k, te, en, top = 120) {
+  if (k <= 0) return; ctx.save(); ctx.globalAlpha = k; ctx.textBaseline = 'top'; const s = SC, dy = (1 - k) * 20 * s;
+  ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 18 * s; ctx.fillStyle = '#fff'; ctx.font = `700 ${60 * s}px ${TEF}`; ctx.fillText(te, 50 * s, top * s + dy);
+  if (en) { ctx.font = `600 ${25 * s}px ${SANS}`; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillText(en, 52 * s, (top + 84) * s + dy); }
+  ctx.restore();
+}
+function chip(x, y, text, bg, k = 1, te = false, size = 26) {
+  if (k <= 0) return 0; const s = SC; ctx.save(); ctx.globalAlpha = k; ctx.font = `600 ${size * s}px ${te ? TEF : SANS}`; const w = ctx.measureText(text).width + 44 * s, h = (size + 24) * s;
+  ctx.fillStyle = bg; rr(x * s, y * s + (1 - k) * 16 * s, w, h, h / 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(text, x * s + 22 * s, y * s + h / 2 + (1 - k) * 16 * s); ctx.restore(); return w / s;
+}
+function warn(k, te, en, top, ok) {
+  if (k <= 0) return; const s = SC; ctx.save(); ctx.globalAlpha = k; ctx.font = `700 ${38 * s}px ${TEF}`; const w1 = ctx.measureText(te).width; ctx.font = `500 ${22 * s}px ${SANS}`; const w2 = ctx.measureText(en).width;
+  const w = Math.max(w1, w2) + 130 * s, h = 112 * s, x = (cv.width - w) / 2, y = top * s + (1 - k) * 20 * s;
+  ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 40 * s; ctx.fillStyle = ok ? 'rgba(255,255,255,.95)' : 'rgba(70,14,10,.92)'; rr(x, y, w, h, 28 * s); ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.fillStyle = ok ? '#1E9E5A' : RED; ctx.beginPath(); ctx.arc(x + 54 * s, y + h / 2, 24 * s, 0, TAU); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 5 * s; ctx.lineCap = 'round'; ctx.beginPath();
+  if (ok) { ctx.moveTo(x + 42 * s, y + h / 2); ctx.lineTo(x + 51 * s, y + h / 2 + 9 * s); ctx.lineTo(x + 67 * s, y + h / 2 - 10 * s); } else { ctx.moveTo(x + 45 * s, y + h / 2 - 9 * s); ctx.lineTo(x + 63 * s, y + h / 2 + 9 * s); ctx.moveTo(x + 63 * s, y + h / 2 - 9 * s); ctx.lineTo(x + 45 * s, y + h / 2 + 9 * s); }
+  ctx.stroke(); ctx.textBaseline = 'middle'; ctx.fillStyle = ok ? '#141312' : '#fff'; ctx.font = `700 ${38 * s}px ${TEF}`; ctx.fillText(te, x + 98 * s, y + h * .38); ctx.font = `500 ${22 * s}px ${SANS}`; ctx.fillStyle = ok ? 'rgba(20,19,18,.6)' : 'rgba(255,233,226,.8)'; ctx.fillText(en, x + 98 * s, y + h * .72);
+  ctx.restore();
+}
+function label2(x, y, a, b, col, size = 22) { ctx.save(); ctx.textBaseline = 'middle'; ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 8 * SC; ctx.font = `700 ${size * SC}px ${SANS}`; ctx.fillStyle = col; ctx.fillText(a, x, y); if (b) { const w = ctx.measureText(a + ' ').width; ctx.font = `500 ${size * SC}px ${TEF}`; ctx.globalAlpha = .9; ctx.fillText(b, x + w, y); } ctx.restore(); }
+function place(x, y, te, en, alert, side = 1) {
+  const s = SC, dot = alert === 'red' ? RED : alert === 'orange' ? '#FF8A1F' : '#fff';
+  ctx.save(); ctx.fillStyle = dot; blot(ctx, x, y, 22 * s, dot === RED ? '229,67,43' : dot === '#fff' ? '255,255,255' : '255,138,31', .45); ctx.fillStyle = dot; ctx.beginPath(); ctx.arc(x, y, 8 * s, 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.9)`; ctx.lineWidth = 2 * s; ctx.stroke();
+  ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 8 * s; ctx.textBaseline = 'middle'; ctx.textAlign = side > 0 ? 'left' : 'right';
+  ctx.fillStyle = '#fff'; ctx.font = `700 ${28 * s}px ${TEF}`; ctx.fillText(te, x + side * 16 * s, y - 10 * s); ctx.font = `500 ${17 * s}px ${SANS}`; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText(en, x + side * 16 * s, y + 16 * s); ctx.restore();
+}
+
+// ---------- ⑩ narration + subtitles ----------
+const LINES = [
+  [0, 3.16, "Arnab thuphanu mana Andhra *theeram* vaipu doosukosthondhi."], [3.8, 7.51, "Asalu thuphanu ela *puduthundhi*? Mana oorlaku em jaragocchu?"],
+  [8.35, 12.17, "October 23na Bangalakhathamlo *alpapeedanam* erpadindhi."], [12.67, 16.8, "26 naatiki adhi *thuphanuga* maari, mana theeram vaipu kadhuluthondhi."],
+  [17.29, 22.12, "28na Machilipatnam, Visakhapatnam madhya theeram *daate* avakaasham undhi."], [22.65, 29.49, "Visakha nunchi Bapatla varaku *red alert*. Srikakulam, Vizianagaram, Alluri jillalaku orange alert."],
+  [30.31, 35.93, "Thuphanu modhalayyedhi *vecchani* samudhramlo. Neeru 26 degreela kanna vediga undaali."], [36.35, 39.52, "Samudhrapu neeru aaviri ai, vedi gaali *paiki* lesthundhi."],
+  [39.92, 46.5, "Kindha gaali thaggi alpapeedanam erpaduthundhi. Chuttu unna gaali aa *khaalini* nimpadaaniki doosukosthundhi."], [46.91, 50.95, "Bhoomi thiruguthundatam valla, aa gaali *gundranga* thiragadam modhalavuthundhi."],
+  [51.45, 57.43, "Paiki vellina aaviri meghaaluga maari vedini vadhuluthundhi. Aa vede thuphanuki *indhanam*."], [57.92, 61.17, "Thirige meghaala madhyalo prashaanthamaina *kannu* erpaduthundhi."],
+  [61.59, 65.69, "Kaani dhaani chuttu unde *godalone* athyantha balamaina gaalulu, kundapotha vaana."], [65.99, 73.99, "October, Novemberlo Bangalakhatham chaala *vecchaga* untundhi. Andhuke ee seasonlo thuphanulu ekkuva."],
+  [74.46, 82.56, "Gaali vegam gantaku 62 kilometerlu daatithene *peru* pedathaaru. Arnab peru Bangladesh icchindhi — artham, samudhram."], [83.2, 89.56, "Theeram daatetappudu moodu pramaadhaalu: gaalulu, varshaalu, samudhram *uppongadam*."],
+  [90.07, 96.69, "Konaseema, Kakinada, Anakapalli, Visakha, Alluri jillallo *athi bhaari* varshaalu pade avakaasham undhi."], [97.11, 103.67, "2014lo *Hudhud* Visakhanu thaakindhi. Gatha edaadhi Montha Narasapuram dhaggara theeram daatindhi."],
+  [104.15, 106.18, "Mathsyakaarulu samudhramloki *vellodhu*."], [106.58, 110.93, "Phone *charge* chesukondi. Thaaguneeru, torch, mandhulu dhaggara pettukondi."],
+  [111.34, 114.63, "Chetlu, hoardinglu, current sthambhaala dhaggara *nilabadodhu*."], [115.04, 120.76, "Vaathaavarana shaakha, APSDMA hecchharikalu follow avvandi. *Jaagratthaga* undandi."],
+];
+const VO_END = 120.76, DUR = VO_END + 2.2;
+const CHUNKS = LINES.flatMap(([a, b, sub]) => {
+  const raw = []; let inKey = false;
+  for (const tok of sub.split(' ')) { const o = tok.startsWith('*'), c = tok.replace(/[.,?!…:—]+$/, '').endsWith('*'); if (o) inKey = true; raw.push({ w: tok.replace(/\*/g, ''), key: inKey }); if (c) inKey = false; }
+  const total = raw.reduce((s, x) => s + x.w.length + 1, 0); let acc = 0;
+  const words = raw.map(x => { const at = a + (b - a) * acc / total; acc += x.w.length + 1; return { ...x, at }; });
+  const n = Math.ceil(total / 34), per = total / n, ch = [[]]; let used = 0;
+  for (const w of words) { if (used + w.w.length > per * ch.length && ch[ch.length - 1].length && ch.length < n) ch.push([]); ch[ch.length - 1].push(w); used += w.w.length + 1; }
+  return ch.map((c, i) => ({ words: c, from: c[0].at, to: i < ch.length - 1 ? ch[i + 1][0].at : b + .35 }));
+});
+function subtitle(s) {
+  const c = CHUNKS.find(x => s >= x.from - .05 && s < x.to); if (!c) return;
+  const k = E.out((s - c.from + .05) / .17), cw = cv.width, y = 1490 * SC;
+  const chars = c.words.reduce((a, b) => a + b.w.length + 1, 0), size = Math.min(54, Math.floor(940 / (chars * .5))) * SC;
+  ctx.save();
+  const band = ctx.createLinearGradient(0, y - 120 * SC, 0, y + 180 * SC); band.addColorStop(0, 'rgba(10,10,12,0)'); band.addColorStop(.45, 'rgba(10,10,12,.36)'); band.addColorStop(.6, 'rgba(10,10,12,.36)'); band.addColorStop(1, 'rgba(10,10,12,0)');
+  ctx.fillStyle = band; ctx.fillRect(0, y - 120 * SC, cw, 300 * SC);
+  ctx.font = `500 ${size}px ${SANS}`; ctx.textBaseline = 'top';
+  const gap = size * .28, ws = c.words.map(w => ctx.measureText(w.w).width), tot = ws.reduce((a, b) => a + b, 0) + gap * (c.words.length - 1);
+  let x = (cw - tot) / 2; ctx.globalAlpha = k; ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 12 * SC;
+  c.words.forEach((w, i) => { ctx.fillStyle = s >= w.at ? (w.key ? ORANGE : '#fff') : 'rgba(255,255,255,.42)'; ctx.fillText(w.w, x, y + (1 - k) * 14 * SC); x += ws[i] + gap; });
+  ctx.restore();
+}
+
+// ---------- ⑪ the shots ----------
+const bake = (img, z = 1, fx = W / 2, fy = H / 2) => { ctx.setTransform(K * z, 0, 0, K * z, K * fx * (1 - z), K * fy * (1 - z)); ctx.drawImage(img, 0, 0, W, H); };
+const view = (z = 1, fx = W / 2, fy = H / 2) => ctx.setTransform(K * z, 0, 0, K * z, K * fx * (1 - z), K * fy * (1 - z));
+const MAP_WIDE = { s: .62, x: mx(85.5), y: my(15) }, MAP_COAST = { s: 1.05, x: mx(82.6), y: my(16.6) }, MAP_ALERT = { s: 1.35, x: mx(82.3), y: my(17.0) };
+const lerpCam = (a, b, k) => ({ s: a.s * Math.pow(b.s / a.s, k), x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k) });
+function shot(i, u, len) {
+  const k = clamp(u / len), r = (a, b) => ramp(u, a, b);
+  switch (i) {
+    case 0: earthScene(u, 1 + .06 * k); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      { const s = SC, [x, y] = ortho(15.6, 84.6); ctx.save(); ctx.strokeStyle = RED; ctx.lineWidth = 3 * s; ctx.setLineDash([8 * s, 6 * s]); ctx.globalAlpha = r(.6, 1.1); ctx.beginPath(); ctx.arc(x * K, y * K, 80 * K * (1 + .05 * Math.sin(u * 4)), 0, TAU); ctx.stroke(); ctx.restore(); }
+      chip(380, 150, '● CYCLONE ARNAB', RED, r(.1, .6)); { ctx.save(); ctx.globalAlpha = r(.3, .9); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 24 * SC; ctx.fillStyle = '#fff'; ctx.font = `700 ${96 * SC}px ${TEF}`; ctx.fillText('అర్నబ్ తుఫాను', cv.width / 2, 230 * SC); ctx.restore(); } chip(330, 370, 'OCT 28 · ఆంధ్ర తీరం వైపు', 'rgba(10,12,18,.75)', r(.8, 1.3), true); return;
+    case 1: { const z = lerp(1.06, 3.2, E.inOut(k)), [x, y] = ortho(15.6, 84.6); earthScene(u + 3, z, x, y); ctx.setTransform(1, 0, 0, 1, 0, 0); title(r(.4, 1), 'ఎలా పుడుతుంది?', 'HOW IS A CYCLONE BORN?', 150); return; }
+    case 2: mapScene(u, MAP_WIDE, { draw: 0, pulse: 1, labels: ['Visakhapatnam', 'Kakinada', 'Machilipatnam'] }); title(r(.2, .8), 'అల్పపీడనం', 'OCT 23 · LOW PRESSURE · BAY OF BENGAL'); return;
+    case 3: { const d = ramp(u, 0, len * .8, 0, 1, E.inOut); mapScene(u, MAP_WIDE, { draw: .6 * d, at: Math.round(3 * d), swirl: .3 + .6 * k, labels: ['Visakhapatnam', 'Kakinada', 'Machilipatnam'] }); title(r(.2, .8), 'తుఫానుగా మారింది', 'OCT 26 · CYCLONIC STORM · ARNAB'); return; }
+    case 4: mapScene(u, lerpCam(MAP_WIDE, MAP_COAST, E.inOut(r(0, 2.5))), { draw: .6 + .4 * r(0, 2.5), at: 3 + Math.round(r(0, 2.5)), swirl: .9, red: r(1.5, 3), labels: ['Visakhapatnam', 'Kakinada', 'Konaseema', 'Machilipatnam'] }); title(r(.2, .8), 'తీరం దాటే అవకాశం', 'MAY CROSS · MACHILIPATNAM – VISAKHAPATNAM'); return;
+    case 5: mapScene(u, lerpCam(MAP_COAST, MAP_ALERT, E.inOut(k)), { draw: 1, at: 4, swirl: .7, red: 1, alerts: r(2.5, 3.5) > .5, labels: ['Srikakulam', 'Vizianagaram', 'Alluri', 'Visakhapatnam', 'Anakapalli', 'Kakinada', 'Konaseema', 'Machilipatnam', 'Bapatla'] });
+      { const w = chip(50, 120, 'RED ALERT · విశాఖ – బాపట్ల', RED, r(.2, .7), true); chip(50, 190, 'ORANGE · శ్రీకాకుళం, విజయనగరం, అల్లూరి', '#E8851F', r(2.6, 3.1), true); } return;
+    case 6: bake(SEA_SIDE, 1 + .04 * k); seaWaves(u, 740, .3 * k); ctx.setTransform(1, 0, 0, 1, 0, 0); title(r(.2, .8), 'వెచ్చని సముద్రం', 'WARM SEA · ABOVE 26°C');
+      { const s = SC, x = 900 * s, y = 420 * s, f = r(.8, 3); ctx.save(); ctx.globalAlpha = r(.5, 1); ctx.fillStyle = 'rgba(255,255,255,.9)'; rr(x, y, 110 * s, 500 * s, 55 * s); ctx.fill(); ctx.strokeStyle = `rgba(${INK},.85)`; ctx.lineWidth = 3 * s; ctx.stroke(); ctx.fillStyle = '#e5532b'; rr(x + 25 * s, y + (470 - 390 * f) * s, 60 * s, (390 * f) * s, 30 * s); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `800 ${100 * s}px ${SANS}`; ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 20 * s; ctx.textAlign = 'right'; ctx.fillText(`${Math.round(20 + 7 * f)}°C`, x - 20 * s, y + 120 * s); ctx.restore(); } return;
+    case 7: bake(SEA_SIDE); seaWaves(u + 5, 740, .3); view();
+      for (let i = 0; i < 26; i++) { const x = 60 + hash(i) * 600, ph = (u * .35 + hash(i + 2)) % 1, y = 760 - ph * 520; ctx.strokeStyle = `rgba(255,255,255,${.6 * (1 - ph)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x + 20, y - 30, x - 20, y - 60, x + 5, y - 90); ctx.stroke(); }
+      for (const x of [200, 360, 520]) brushArrow([[x, 760], [x + 10, 560], [x, 300]], '#FF8A2A', 10, r(.3, 2));
+      ctx.setTransform(1, 0, 0, 1, 0, 0); title(r(.2, .8), 'ఆవిరి పైకి లేస్తుంది', 'WARM, WET AIR RISES'); return;
+    case 8: bake(SEA_TOP); inflow(u, 0); ctx.setTransform(1, 0, 0, 1, 0, 0); title(r(.2, .8), 'అల్పపీడనం · గాలి లోపలికి', 'LOW PRESSURE · AIR RUSHES IN'); return;
+    case 9: bake(SEA_TOP); view(); spiral(ctx, 360, 700, 300, u * .5, r(.5, 3) * .6, .14, 9); inflow(u + 3, E.inOut(Math.min(1, u / 2.5))); ctx.setTransform(1, 0, 0, 1, 0, 0); title(r(.2, .8), 'భూమి తిరగడం వల్ల తిరుగుతుంది', "EARTH'S SPIN TURNS IT · ANTICLOCKWISE"); return;
+    case 10: bake(SEA_SIDE); seaWaves(u, 760, .6); view(); cloudTower(u, .35 + .6 * E.inOut(k), 1); ctx.setTransform(1, 0, 0, 1, 0, 0); title(r(.2, .8), 'వేడే ఇంధనం', "CLOUDS RELEASE HEAT · THE STORM'S FUEL"); return;
+    case 11: bake(SEA_TOP, 1 + .1 * k); spiral(ctx, 360, 700, 340, u * .6, 1, .13, 12); ctx.setTransform(1, 0, 0, 1, 0, 0); title(r(.2, .8), 'కన్ను ఏర్పడుతుంది', 'THE EYE FORMS'); return;
+    case 12: view(); cutawayDiagram(u); ctx.setTransform(1, 0, 0, 1, 0, 0); title(r(.2, .8), 'తుఫాను లోపల', 'INSIDE THE STORM');
+      chip(560, 930, 'కన్ను · Eye', 'rgba(10,14,22,.8)', r(.8, 1.2), true, 24); chip(640, 520, 'గోడ · Eyewall', RED, r(1.4, 1.8), true, 24); return;
+    case 13: mapScene(u, MAP_WIDE, { draw: 0, sst: r(.3, 2.5), labels: ['Visakhapatnam', 'Kakinada'] }); title(r(.2, .8), 'అక్టోబర్–నవంబర్ · వెచ్చని బంగాళాఖాతం', 'OCT–NOV · THE BAY IS AT ITS WARMEST'); return;
+    case 14: earthScene(u + 8, 1.6, 410, 650); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = 'rgba(3,5,10,.4)'; ctx.fillRect(0, 0, cv.width, cv.height);
+      { const s = SC, kk = r(0, .4); ctx.save(); ctx.globalAlpha = kk; ctx.fillStyle = 'rgba(255,255,255,.96)'; rr(90 * s, 560 * s, 900 * s, 470 * s, 36 * s); ctx.fill(); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#141312'; ctx.font = `800 ${120 * s}px ${SANS}`; ctx.fillText('ARNAB', cv.width / 2, 610 * s);
+        ctx.globalAlpha = kk * r(3.5, 4); ctx.fillStyle = ORANGE; ctx.font = `700 ${70 * s}px ${TEF}`; ctx.fillText('అర్నబ్ = సముద్రం', cv.width / 2, 760 * s); ctx.globalAlpha = kk * r(4, 4.5); ctx.fillStyle = 'rgba(20,19,18,.6)'; ctx.font = `500 ${30 * s}px ${SANS}`; ctx.fillText('"ocean" in Bengali · name from Bangladesh', cv.width / 2, 880 * s);
+        ctx.globalAlpha = kk * r(.6, 1); ctx.fillStyle = '#141312'; rr(cv.width / 2 - 170 * s, 940 * s, 340 * s, 56 * s, 28 * s); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `600 ${26 * s}px ${SANS}`; ctx.fillText('Named above 62 km/h', cv.width / 2, 954 * s); ctx.restore(); } return;
+    case 15: bake(RK, 1 + .12 * E.inOut(k), VP[0], VP[1]); rkLive(u); ctx.setTransform(1, 0, 0, 1, 0, 0); rain(u, 1.1); title(r(.2, .8), 'విశాఖపట్నం · ఆర్కే బీచ్', 'RK BEACH · WIND · RAIN · SURGE');
+      { let x = 50; x += chip(x, 290, 'గాలులు', RED, r(1.2, 1.6), true) + 12; x += chip(x, 290, 'వర్షం', RED, r(2.2, 2.6), true) + 12; chip(x, 290, 'సముద్రం ఉప్పొంగడం', RED, r(3.2, 3.6), true); } return;
+    case 16: bake(VIL, 1 + .1 * E.inOut(k), 380, 640); vilLive(u); ctx.setTransform(1, 0, 0, 1, 0, 0); rain(u, 1.3, -20); title(r(.2, .8), 'కోనసీమ · కాకినాడ · విశాఖ', 'EXTREMELY HEAVY RAIN LIKELY'); return;
+    case 17: mapScene(u, MAP_WIDE, { draw: 0, history: ramp(u, .3, 3, 0, 1, E.inOut), labels: ['Visakhapatnam', 'Narasapuram'] }); title(r(.2, .8), 'మనకు గుర్తున్న తుఫానులు', 'WE REMEMBER · HUDHUD 2014 · MONTHA 2025'); return;
+    case 18: bake(HAR, 1 + .08 * k, 300, 700); harLive(u); ctx.setTransform(1, 0, 0, 1, 0, 0); rain(u, 1.1); title(r(.2, .8), 'కాకినాడ హార్బర్', 'KAKINADA HARBOUR'); warn(r(.4, .9), 'సముద్రంలోకి వెళ్లొద్దు', 'Fishermen: do not go to sea', 1090); return;
+    case 19: bake(HOME, 1 + .06 * k, 360, 900); homeLive(u); ctx.setTransform(1, 0, 0, 1, 0, 0); title(r(.2, .8), 'ముందే సిద్ధంగా ఉండండి', 'CHARGE · WATER · TORCH · MEDICINES');
+      { const s = SC; let x = 60; for (const [t2, a] of [['నీరు · Water', 1.6], ['టార్చ్ · Torch', 2.6], ['ఫోన్ ఛార్జ్ · Phone', .4], ['మందులు · Medicines', 3.4]]) { x += chip(x, 1270, t2, 'rgba(10,12,18,.78)', r(a, a + .4), true, 22) + 10; if (x > 900) x = 60; } } return;
+    case 20: bake(STR); view(); streetLive(u); ctx.setTransform(1, 0, 0, 1, 0, 0); rain(u, 1.2, -22); warn(r(.3, .8), 'వీటి దగ్గర నిలబడొద్దు', 'Stay away from trees, hoardings, poles', 300); return;
+    default: earthScene(u + 20, 1 + .05 * (1 - k), 410, 650, 0); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = 'rgba(3,5,10,.3)'; ctx.fillRect(0, 0, cv.width, cv.height);
+      { ctx.save(); ctx.globalAlpha = r(2.5, 3.1); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 24 * SC; ctx.fillStyle = '#fff'; ctx.font = `700 ${92 * SC}px ${TEF}`; ctx.fillText('జాగ్రత్తగా ఉండండి', cv.width / 2, 600 * SC); ctx.restore(); }
+      chip(390, 740, 'IMD', 'rgba(10,12,18,.78)', r(.3, .8)); chip(520, 740, 'APSDMA', 'rgba(10,12,18,.78)', r(.3, .8)); return;
+  }
+}
+
+// ---------- ⑫ frame ----------
+const STARTS = LINES.map((l, i) => i === 0 ? 0 : l[0] - .15);
+function finish() {
+  const cw = cv.width, ch = cv.height, D = Math.hypot(cw, ch);
+  ctx.save(); ctx.globalCompositeOperation = 'soft-light'; const lg = ctx.createLinearGradient(0, 0, cw, ch); lg.addColorStop(0, 'rgba(255,226,176,.2)'); lg.addColorStop(.5, 'rgba(255,226,176,0)'); lg.addColorStop(1, 'rgba(30,40,80,.2)'); ctx.fillStyle = lg; ctx.fillRect(0, 0, cw, ch); ctx.restore();
+  const vg = ctx.createRadialGradient(cw * .5, ch * .45, D * .25, cw / 2, ch / 2, D * .6); vg.addColorStop(0, 'rgba(40,36,58,0)'); vg.addColorStop(1, 'rgba(40,36,58,.28)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cw, ch);
+}
+function frame(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(paperTex, 0, 0, cv.width, cv.height);
+  let i = 0; for (let n = 0; n < STARTS.length; n++) if (t >= STARTS[n]) i = n;
+  const from = STARTS[i], to = i + 1 < STARTS.length ? STARTS[i + 1] : DUR, u = t - from, len = to - from;
+  ctx.save(); shot(i, u, len); ctx.restore(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  finish();
+  ctx.save(); ctx.globalAlpha = .065; ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = grainPat; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
+  subtitle(t);
+  const dip = Math.max(i === 0 ? 0 : ramp(u, 0, .12, .45, 0, E.lin), i + 1 < STARTS.length ? ramp(u, len - .08, len, 0, .3, E.lin) : 0);
+  if (dip > 0) { ctx.fillStyle = `rgba(11,11,12,${dip})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+  const end = ramp(t, VO_END + .8, VO_END + 2, 0, 1, E.lin); if (end > 0) { ctx.globalAlpha = end; ctx.drawImage(paperTex, 0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }
+}
+
+// ---------- ⑬ sound + playback + render contract ----------
+let RAWVO = null; const loaded = fetch('cyclone/vo.wav').then(r => r.arrayBuffer()).then(b => { RAWVO = b; });
+const DEC = new WeakMap();
+function voBuf(ac) { if (!DEC.has(ac)) DEC.set(ac, loaded.then(() => ac.decodeAudioData(RAWVO.slice(0)))); return DEC.get(ac); }
+let AC = null, soundOn = false, start = performance.now(), paused = false, held = 0, prevT = 0, SRC = null;
+const now = () => paused ? held : ((performance.now() - start) / 1000) % DUR;
+async function syncAudio() { if (SRC) { try { SRC.stop(); } catch (e) { } SRC = null; } if (!soundOn || paused || !AC) return; const b = await voBuf(AC), t = now(); if (t < b.duration) { SRC = AC.createBufferSource(); SRC.buffer = b; SRC.connect(AC.destination); SRC.start(AC.currentTime + .02, t); } }
+function setTime(t) { t = ((t % DUR) + DUR) % DUR; prevT = t; if (paused) held = t; else start = performance.now() - t * 1000; syncAudio(); }
+function toggle() { if (paused) { paused = false; setTime(held); } else { held = now(); paused = true; syncAudio(); } }
+cv.addEventListener('click', toggle);
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); toggle(); } else if (e.key === 'ArrowRight') setTime(now() + 5); else if (e.key === 'ArrowLeft') setTime(now() - 5); else if (e.key === 'r' || e.key === 'R') setTime(0); });
+document.getElementById('snd').addEventListener('click', async e => { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); await AC.resume(); e.target.textContent = 'loading…'; await voBuf(AC); soundOn = !soundOn; e.target.textContent = 'sound: ' + (soundOn ? 'on' : 'off'); e.target.blur(); if (soundOn) { paused = false; setTime(0); } else syncAudio(); });
+const bar = document.getElementById('scrub');
+bar.addEventListener('input', () => { held = +bar.value * DUR; paused = true; prevT = held; syncAudio(); });
+bar.addEventListener('change', () => { paused = false; setTime(+bar.value * DUR); });
+function wavBase64(buf) {
+  const ch = buf.numberOfChannels, n = buf.length, sr = buf.sampleRate, bytes = 44 + n * ch * 2, v = new DataView(new ArrayBuffer(bytes));
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, bytes - 8, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true); v.setUint32(24, sr, true); v.setUint32(28, sr * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * ch * 2, true);
+  const data = [...Array(ch)].map((_, c) => buf.getChannelData(c)); for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < ch; c++, o += 2) v.setInt16(o, clamp(data[c][i], -1, 1) * 32767, true);
+  const u8 = new Uint8Array(v.buffer); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s);
+}
+window.__comp = { dur: DUR, w: W, h: H, capture(t, pxW) { paused = true; held = t; setPixelWidth(pxW); frame(t); return cv.toDataURL('image/png'); },
+  async audio(sr = 48000) { const ac = new OfflineAudioContext(2, Math.ceil(DUR * sr), sr), b = await voBuf(ac); const s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(0); return wavBase64(await ac.startRendering()); } };
+const qt = new URLSearchParams(location.search).get('t');
+if (qt !== null) { paused = true; held = +qt; }
+document.fonts.ready.then(() => (function loop() { const t = now(); if (!paused && t < prevT - 1) syncAudio(); prevT = t; try { frame(t); } catch (e) { console.error(e); } if (!paused) bar.value = t / DUR; requestAnimationFrame(loop); })());
+</script>
+</body>
+</html>
