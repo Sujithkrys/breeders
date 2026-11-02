@@ -105,6 +105,7 @@ import { CALIB, Calib } from "./claudemade/Calib";
 import { FULL, ClaudeFull } from "./claudemade/Full";
 import { loadFonts, toFrames } from "./utils";
 import { POL_TEST, PolavaramTest } from "./polavaram/Test";
+import { POL_DIVERSION_10, PolavaramDiversion10 } from "./polavaram/Diversion10";
 
 loadFonts();
 
@@ -180,6 +181,7 @@ export const RemotionRoot: React.FC = () => {
       <Composition id="HumansAnimals" component={HumansAnimals} durationInFrames={HUMANS_ANIMALS.frames} fps={HUMANS_ANIMALS.fps} width={HUMANS_ANIMALS.width} height={HUMANS_ANIMALS.height} />
       <Composition id="HumansCoverPlates" component={HumansCoverPlates} durationInFrames={2} fps={30} width={HUMANS_COVER.width} height={HUMANS_COVER.height} />
       <Composition id="PolavaramTest" component={PolavaramTest} durationInFrames={POL_TEST.frames} fps={POL_TEST.fps} width={1080} height={1920} />
+      <Composition id="PolavaramDiversion10" component={PolavaramDiversion10} durationInFrames={POL_DIVERSION_10.frames} fps={POL_DIVERSION_10.fps} width={POL_DIVERSION_10.width} height={POL_DIVERSION_10.height} />
       <Composition id="PowerFilm" component={PowerFilm} durationInFrames={POWER_FILM.seconds * POWER_FILM.fps} fps={POWER_FILM.fps} width={1080} height={1920} />
       <Composition id="PowerFilmCheck" component={PowerFilmCheck} durationInFrames={BEAT_COUNT} fps={POWER_FILM.fps} width={1080} height={1920} />
       <Composition id="PowerLook2" component={PowerLook2} durationInFrames={POWER_LOOK2.frames} fps={30} width={1080} height={1920} />
