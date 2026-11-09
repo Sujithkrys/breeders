@@ -115,7 +115,7 @@ export const FloodScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t, L }) => {
           unfinished end, the tail churning below */}
       <ShapeWater a={ka} y={POND} outline={[[-900, -900], [BANK_X + 1, -900], [BANK_X + 1, -9.4], [-900, -9.4]]} t={t} color={brown} distortion={3} size={1.6} speed={3} rough={0.75} env={0.12} />
       <ShapeWater a={ka} y={TAIL} outline={[[-900, 39.4], [BANK_X + 1, 39.4], [BANK_X + 1, 900], [-900, 900]]} t={t} color={brown2} distortion={3} size={1.4} speed={3} rough={0.75} env={0.12} />
-      <Torrent normals={ka.normals} x0={-62} x1={BANK_X + 0.5} z0={-10} z1={40} nx={close ? 260 : 180} nz={close ? 300 : 220} prof={prof} amp={amp} foam={foam} t={t} speed={3.2} scale={close ? 0.32 : 0.45} color={brown} foamColor={foamC} seed={1} rough={0.36} env={0.28} shade={0.7} foamK={0.7} />
+      <Torrent normals={ka.normals} x0={-62} x1={BANK_X + 0.5} z0={-10} z1={40} nx={close ? 260 : 180} nz={close ? 300 : 220} prof={prof} amp={close ? (x: number, z: number) => amp(x, z) * 0.45 : amp} foam={foam} t={t} speed={3.2} scale={close ? 0.28 : 0.45} color={brown} foamColor={foamC} seed={1} rough={0.32} env={0.3} shade={0.8} foamK={close ? 0.38 : 0.7} />
       <Torrent normals={ka.normals} x0={-260} x1={-61.5} z0={-10} z1={40} nx={100} nz={120} prof={prof} amp={amp} foam={foam} t={t} speed={3.2} scale={0.5} color={brown} foamColor={foamC} seed={2} rough={0.4} env={0.28} shade={0.6} foamK={0.7} />
       <Torrent normals={ka.normals} x0={-900} x1={-259.5} z0={-10} z1={40} nx={80} nz={60} prof={prof} amp={amp} foam={foam} t={t} speed={3.2} scale={0.5} color={brown} foamColor={foamC} seed={3} rough={0.4} env={0.28} shade={0.6} foamK={0.7} />
       {/* spray where the torrent hits the steps and the tail */}

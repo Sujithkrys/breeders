@@ -28,8 +28,8 @@ const ramp = (s: number, a: number, b: number) => cl((s - a) / (b - a));
 export function fronts(s: number) {
   const L = LN;
   return {
-    marks: s >= 0.85 ? L : 0,
-    wellsF: L * ramp(s, 1.6, 3.0), wellsR: L * ramp(s, 1.75, 3.05), sinkZ: 14,
+    marks: s >= 0.85 ? L : -5,
+    wellsF: L * ramp(s, 1.6, 3.0), wellsR: L * ramp(s, 1.75, 3.05), sinkZ: s >= 1.5 ? 14 : 0,
     front: L * ramp(s, 2.4, 3.9),
     curtain: L * ramp(s, 3.3, 4.8),
     fill: L * ramp(s, 3.55, 5.0),

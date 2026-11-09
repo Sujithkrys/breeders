@@ -1,7 +1,7 @@
 // Quarry Hill (the sandstone hill ~800 yd from the works): a stepped quarry face cut in benches. Men squat on the
 // benches dressing blocks with hammer and chisel; iron wedges sit in a line of slots along a split; a man levers the
 // split block off the face with an iron crowbar; chips fly and dust drifts in the low sun. A second frame looks low
-// across the quarry floor: squared blocks stacked, head-basket carriers, two men lifting a block slung from a pole.
+// across the quarry floor: squared blocks stacked, head-basket carriers, two men carrying a block slung from a shoulder pole.
 // Bench heights/widths and the lifting rig are illustrative.
 import React, { useMemo } from "react";
 import * as THREE from "three";
@@ -11,8 +11,9 @@ import { rnd } from "../../../steel/kit";
 import { KalLight } from "../../../kaleshwaram/env";
 import { SceneProps } from "../../kit";
 import { Labourer, labourerTravel } from "../../people";
+import { Labourer as Labourer2 } from "./people2";
 import { Blocks, Pole, Rocks, RoundTree, pilePts, rockGeoSmooth, stackBlocks } from "../works/common";
-import { Chips, P3, QM, cycT, cycU, liftPoint, phaseFor, toWorld, toolMarks, useQMats } from "./common";
+import { Chips, P3, QM, cycT, cycU, phaseFor, toWorld, toolMarks, useQMats } from "./common";
 
 const hash = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 // one bench of the quarry: a block of rock from y = -0.6 up to yTop, its worked face at z = zF, running back to zB.
@@ -100,7 +101,7 @@ export const QuarryFaceScene: React.FC<SceneProps> = (props) => {
   return (
     <>
       <KalLight a={ka} at={cam} az={0.9} span={9} sun={4.1} exposure={0.8} minEl={0.32} env={0.55} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} material={m.ground} receiveShadow><planeGeometry args={[200, 200]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} material={m.dust} receiveShadow><planeGeometry args={[200, 200]} /></mesh>
       <QuarryFace m={m} />
       <Rocks pts={floorChips} m={m.chip} seed={11} flat={0.5} />
       <Rocks pts={benchChips} m={m.chip} seed={12} flat={0.5} />
@@ -158,34 +159,21 @@ export const QuarryBlocksScene: React.FC<SceneProps> = (props) => {
     ...stackBlocks([-3.4, 0, -1.4], 2, 2, 4, 0.9, 0.5, 0.62, 6, 0.1),
   ], []);
   const floorChips = useMemo(() => [...scatter(5, 1400, -6, 6, -1.5, 6, 0, 0.012, 0.08), ...scatter(6, 200, -6, 6, -1.5, 6, 0, 0.05, 0.18)], []);
-  // two men lifting a block slung under a pole held at their hands (they stand side by side, the block between them)
-  const T0 = props.L.t ?? 3, liftU = 0.3, lp = [{ x: -0.62, seed: 21 }, { x: 0.62, seed: 22 }];
-  const LZ = 0.9, LRY = 0.55;
-  const uNow = 0.3 + (t - T0) / cycT("lift", 1, 21);   // both are synced to the same cycle
-  const [by, bz] = liftPoint(Math.min(uNow, 0.36));
-  const poleY = by + 0.06;
-  const ctr: P3 = [-0.2, 0, LZ];
-  const rot = (x: number, y: number, z: number): P3 => toWorld(ctr, LRY, [x, y, z]);
-  const blockY = Math.max(0, poleY - 0.75);
+  // two men carrying a block slung from a shoulder pole, one behind the other (side-on to the camera)
+  const T0 = props.L.t ?? 3, LRY = Math.PI / 2 - 0.45, ctr: P3 = [-0.25, 0, 0.7], HALF = 0.95;
+  const phA = 0.15, phB = phaseFor("pole", cycU("pole", T0, phA, 1, 21), T0, 1, 22);
   const carriers = [{ x: 1.9, z: 1.6, ry: Math.PI + 0.25, seed: 31, ph: 0.1 }, { x: -2.4, z: -0.2, ry: 0.2, seed: 32, ph: 0.55 }, { x: 0.7, z: -2.2, ry: Math.PI - 0.15, seed: 33, ph: 0.3 }];
   return (
     <>
       <KalLight a={ka} at={cam} az={0.75} span={10} sun={4.0} exposure={0.8} minEl={0.3} env={0.55} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} material={m.groundSand} receiveShadow><planeGeometry args={[200, 200]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} material={m.dust} receiveShadow><planeGeometry args={[200, 200]} /></mesh>
       <group position={[0, 0, -4.6]}><QuarryFace m={m} /></group>
       <Blocks b={stacks} m={m.dressed} />
       <Rocks pts={floorChips} m={m.chip} seed={14} flat={0.5} />
-      {/* the slung block, pole and ropes */}
-      <group>
-        {lp.map((l) => {
-          const ph = phaseFor("lift", liftU, T0, 1, l.seed);
-          return <Labourer key={l.seed} action="lift" p={rot(l.x, 0, -bz)} ry={LRY} t={Math.min(t, T0 + (0.36 - liftU) * cycT("lift", 1, l.seed))} seed={l.seed} phase={ph} prop={false} tint={{ dhoti: l.seed === 21 ? "#EFE6D8" : "#DCCCB6", turban: l.seed === 21 ? "#F1EADE" : "#A9432B" }} />;
-        })}
-        <Pole a={rot(-1.1, poleY, 0)} b={rot(1.1, poleY, 0)} r={0.035} m={m.bark} />
-        {[-0.22, 0.22].map((x) => <Pole key={x} a={rot(x * 0.6, poleY, 0)} b={rot(x, blockY + 0.42, 0)} r={0.011} m={m.rope} />)}
-        <mesh geometry={blockGeoR} material={m.dressed} position={rot(0, blockY + 0.21, 0)} rotation={[0, LRY, 0.03]} scale={[0.6, 0.42, 0.42]} castShadow receiveShadow />
-        <mesh position={rot(0, blockY + 0.42, 0)} rotation={[0, LRY, 0]} material={m.rope}><boxGeometry args={[0.64, 0.02, 0.44]} /></mesh>
-      </group>
+      {/* the slung block, pole and ropes (drawn by the men from their own shoulders) */}
+      <Labourer2 action="pole" p={toWorld(ctr, LRY, [0, 0, HALF])} ry={LRY} t={t} seed={21} phase={phA} tint={{ dhoti: "#EFE6D8", turban: "#F1EADE" }} poleZ={[-HALF, 0.5]} sling={{ z: -HALF, y0: 0.14, size: [0.44, 0.4, 0.66], m: m.dressed }} />
+      <Labourer2 action="pole" p={toWorld(ctr, LRY, [0, 0, -HALF])} ry={LRY} t={t} seed={22} phase={phB} tint={{ dhoti: "#DCCCB6", turban: "#A9432B" }} poleZ={[-0.35, HALF]} />
+      <Plume p={toWorld(ctr, LRY, [0, 0.05, 0])} t={t} n={24} rise={0.3} spread={1.2} size={0.4} life={2.5} wind={[0.3, 0, 0.1]} color="#E6CDA6" opacity={0.18} seed={53} />
       {carriers.map((c, i) => <Labourer key={i} action="carry" p={toWorld([c.x, 0, c.z], c.ry, [0, 0, -labourerTravel("carry", t, c.ph, 1, c.seed)])} ry={c.ry} t={t} seed={c.seed} phase={c.ph} />)}
       <Labourer action="hammer" p={[3.1, 0, 1.0]} ry={-2.2} t={t} seed={34} tint={{ turban: "#F0E8DA" }} />
       <mesh geometry={blockGeoR} material={m.dressed} position={toWorld([3.1, 0, 1.0], -2.2, [0.02, 0.27, 0.72])} rotation={[0, -2.2, 0]} scale={[0.95, 0.55, 0.7]} castShadow receiveShadow />

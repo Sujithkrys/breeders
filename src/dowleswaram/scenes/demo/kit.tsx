@@ -180,7 +180,7 @@ export const Sheet: React.FC<{ prof: P2[]; x0: number; x1: number; t: number; sp
     const a = softStreak().clone(); a.needsUpdate = true; a.repeat.set(1.6, 1);
     const b = churnTexture(); b.repeat.set(1.3, 0.9);
     return {
-      core: new THREE.MeshPhysicalMaterial({ color: tint, map: a, roughness: 0.16, metalness: 0, transparent: true, opacity, envMapIntensity: 0.22, clearcoat: 0.0, clearcoatRoughness: 0.14, depthWrite: false, side: THREE.DoubleSide }),
+      core: new THREE.MeshPhysicalMaterial({ color: tint, map: a, roughness: 0.3, metalness: 0, specularIntensity: 0.35, transparent: true, opacity, envMapIntensity: 0.18, clearcoat: 0.0, clearcoatRoughness: 0.14, depthWrite: false, side: THREE.DoubleSide }),
       white: new THREE.MeshStandardMaterial({ color: "#F4F6F2", alphaMap: b, vertexColors: true, roughness: 0.7, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }),
     };
   }, [tint, opacity]);

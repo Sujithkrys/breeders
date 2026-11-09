@@ -19,7 +19,7 @@ import { FlowRibbon } from "../site/water";
 import { Bags, CLOTH, Grass, LevelTripod, Men, ManP, RangingRods, ShapeWater, Staff, TURB, matMaterial, sandMat, useSiteMats } from "../site/common";
 import { HeadBasket, Pole, Rocks as Pile, Blocks as LooseBlocks, pilePts, stackBlocks } from "../works/common";
 import { APRON_END, COURSES, CREST_Y, SHAPES, WELL_DEPTH, Z_CREST, Z_TOE, apronY, useAnicutMats } from "../section/anicut";
-import { hook, strataSand } from "../section/mats";
+import { hook, masonryMat, strataSand } from "../section/mats";
 import { Blocks, BrickStack, DimLine, EdgeLine, Fill, GlowLine, P2, P3, Rocks, RubbleFace, faceX, poly, ringGeo } from "../section/parts";
 import { POND, Sheet, TAIL, ToeFoam } from "./water";
 import { BUND_X, CH0, CH1, FAR1, Fronts, LN, NW, PIT, R0, RI, ROWS, S, SEC, WATER, bedH, chX, clipY, fronts, groundH, pitH, ss, yRange } from "./world";
@@ -48,7 +48,7 @@ function groundMat(dt: SceneProps["dt"], f: Fronts) {
     uMark: { value: new THREE.Vector4(f.wellsF + f.sinkZ - 0.01, f.marks, f.wellsR + f.sinkZ - 0.01, f.marks) },
     uRows: { value: new THREE.Vector2(ROWS[0], ROWS[1]) }, uWS: { value: new THREE.Vector3(S, RI, R0) },
   };
-  return hook(sandMat(dt, 2.4, "#DCC8A2", 0.45), {
+  return hook(sandMat(dt, 2.4, "#CFB993", 0.5), {
     key: "bld-ground", uniforms: u,
     common: "uniform vec4 uHole; uniform vec4 uMark; uniform vec2 uRows; uniform vec3 uWS;",
     color: `{
@@ -186,9 +186,11 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
     const A = useAnicutMats(sa, dt, [0, 0, 0], "#EAD6B8", { wetK: 0.45, deepK: 1.0, key: "-bld" });
     const M = useMemo(() => ({
       ground: groundMat(dt, f),
-      face: strataSand(dt, { wl: PIT.F + 0.25, key: "bld-face", dryLift: 1.05, sat: 0.8, tint: "#F4DFBC", wetK: 0.5, deepK: 1.0 }),
+      face: strataSand(dt, { wl: PIT.F + 0.45, key: "bld-face", dryLift: 1.0, sat: 0.85, tint: "#EACDA4", wetK: 0.55, deepK: 1.0 }),
       inner: strataSand(dt, { wl: 5, key: "bld-inner", sat: 0.85, tint: "#C9B08E" }),
-      rubbleTop: triMat(dt, "rubble", 1.5, "#E2CBAA", 1.0),
+      spoil: hook(triMat(dt, "wetSand", 1.6, "#FFFFFF", 0.8), { key: "bld-spoil", color: "{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.74, 0.63, 0.48) * (0.5 + 3.2 * l); }" }),
+      locked: strataSand(dt, { wl: PIT.F + 0.25, key: "bld-lock", dryLift: 1.0, sat: 0.85, tint: "#F0D2A8", wetK: 0.5, deepK: 1.0, glow: [0, 0, 0] }),
+      rubbleTop: masonryMat(sa.rock.map, { cell: 0.26, joint: 0.04, asp: 1.6, key: "bld-rubble", seed: 5, mortar: "#DCD0B8", pal: ["#B89E80", "#A08568", "#C9B293", "#8E7C68"], bump: 0.55 }),
       wellTop: triMat(dt, "rubble", 0.8, "#CDB497", 0.9),
       timber: triMat(dt, "bark", 0.5, "#9C7E5E", 1),
       pole: triMat(dt, "bark", 0.6, "#8A7256", 1.1),
@@ -197,9 +199,9 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
       string: new THREE.MeshStandardMaterial({ color: "#F4F0E6", roughness: 0.8 }),
       limeHeap: triMat(dt, "wetSand", 1.2, "#FFFFFF", 0.5, { color: new THREE.Color(2.4, 2.35, 2.2) }),
       mat: matMaterial(m, [0.5, 0.5], "#E2D4B8"),
-    }), [dt, f, m]);
+    }), [dt, f, m, sa]);
     // the locked sand glows a little in the stage where it goes in
-    (A.locked.userData.u.uGlow.value as THREE.Color).setRGB(s >= 3.9 && s < 4.6 ? 0.28 : 0, s >= 3.9 && s < 4.6 ? 0.15 : 0, s >= 3.9 && s < 4.6 ? 0.04 : 0);
+    (M.locked.userData.u.uGlow.value as THREE.Color).setRGB(s >= 3.9 && s < 4.6 ? 0.28 : 0, s >= 3.9 && s < 4.6 ? 0.15 : 0, s >= 3.9 && s < 4.6 ? 0.04 : 0);
     const g = (x: number, z: number) => groundH(x, z, s);
     const fr = { front: FX(f.front), curtain: FX(f.curtain), fill: FX(f.fill), crest: FX(f.crest), slope: FX(f.slope), cover: FX(f.cover), talus: FX(f.talus) };
     const rk = (v: number, r: number) => (done || v >= LN - 0.01 || v <= 0 ? 0 : r);
@@ -280,6 +282,12 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
         for (let k = 0; k < 6; k++) add(k % 2 ? "throw" : "pull", CH0 - 1.8 + (k % 3) * 0.5, -2 + k * 1.9, Math.PI / 2, 1.45);
         for (let k = 0; k < 5; k++) add("carry", LN - 6 + R() * 4, -6 - k * 2.5, Math.PI / 2 + 0.2);
       }
+      // the pit at the near end: men squaring the cut face, spoil carried off up the pit side
+      if (cut) {
+        for (let k = 0; k < 3; k++) add("dig", -0.9 - R() * 0.4, 3 + k * 3.6 + R(), Math.PI / 2 + (R() - 0.5) * 0.5);
+        for (let k = 0; k < 4; k++) add(k % 2 ? "walk" : "carry", -4 - R() * 6, -1 + k * 4 + R() * 2, k % 2 ? 0.2 : Math.PI + 0.2);
+        add("lift", -2.6, 11.5, 2.2); add("idle", -6.5, 8.2, 1.2);
+      }
       return out;
     }, []);
 
@@ -325,14 +333,14 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
     const palms = useMemo(() => { const R = rnd(5), out: [number, number, number, number][] = []; for (let i = 0; i < 110; i++) out.push([FAR1 + 15 + R() * 160, 5.3, -420 + R() * 840, 11 + R() * 7]); for (let i = 0; i < 12; i++) out.push([CH1 + 60 + R() * 120, 0.3, -120 - R() * 90, 9 + R() * 4]); return out; }, []);
     const trees = useMemo(() => { const R = rnd(9); return Array.from({ length: 22 }, (_, i) => ({ x: FAR1 + 20 + R() * 80, z: -380 + i * 36 + R() * 14, h: 10 + R() * 6, k: i % 3 ? "tree4" : "tree3" })); }, []);
     // talus surface tapered at its front
-    const talusTop = useMemo(() => (x: number, z: number) => apronY(z) * (done ? 1 : 1 - ss(fr.talus, fr.talus + 8, x)), []);
+    const talusTop = useMemo(() => (x: number, z: number) => (done ? apronY(z) * 0.62 - 0.1 : apronY(z) * (1 - ss(fr.talus, fr.talus + 8, x))), []);
     const keep = useMemo(() => (x: number, _z: number, r: number) => (!cut || x - r * 1.25 > 0) && x < fr.talus + 8, []);
     const courses = useMemo(() => COURSES.map((c, k) => ({ c: [c], lag: k === 0 ? 0 : k <= 9 ? 0.45 * k : 4.05 + 0.4 * (k - 9) })), []);
     const fillPts = SEC.fill;
 
     return (
       <>
-        <KalLight a={ka} at={cam} az={az} span={done ? 70 : 46} minEl={0.32} sun={3.7} exposure={L.exposure ?? 0.8} env={0.65} />
+        <KalLight a={ka} at={cam} az={az} span={done ? 70 : 46} minEl={0.32} sun={3.7} exposure={L.exposure ?? 0.72} env={0.65} />
         <Fill cam={cam} k={0.55} color="#C8D2E6" />
         {/* the riverbed: the detailed stretch, the pit tile in front of the near end, the plain far around */}
         <Ground s={s} x0={0} x1={150} z0={-50} z1={80} dx={0.3} m={M.ground} />
@@ -350,11 +358,11 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
         {/* the anicut: front wall, curtain wall, locked sand, rubble-in-lime crest and slope, cut-stone cover, talus */}
         {fr.front > 0 ? <Staged pts={SEC.front} x0={X0} X={fr.front} rack={rk(fr.front, 10)} n={4} m={M.rubbleTop} /> : null}
         {fr.curtain > 0 ? <Staged pts={SEC.curtain} x0={X0} X={fr.curtain} rack={rk(fr.curtain, 7)} n={3} m={M.rubbleTop} /> : null}
-        {fr.fill > 0 ? <Staged pts={fillPts} x0={X0} X={fr.fill} rack={rk(fr.fill, 8)} taper m={A.locked} /> : null}
+        {fr.fill > 0 ? <Staged pts={fillPts} x0={X0} X={fr.fill} rack={rk(fr.fill, 8)} taper m={M.locked} /> : null}
         {fr.crest > 0 ? <Staged pts={SEC.crest} x0={X0} X={fr.crest} rack={rk(fr.crest, 5)} n={3} m={M.rubbleTop} /> : null}
         {fr.slope > 0 ? <Staged pts={SEC.slope} x0={X0} X={fr.slope} rack={rk(fr.slope, 5)} n={3} m={M.rubbleTop} /> : null}
         {fr.cover > 0 ? courses.map(({ c, lag }, k) => fr.cover - lag > X0 + 0.3 ? <Blocks key={k} courses={c} x0={X0} x1={fr.cover - (done ? 0 : lag)} m={A.stone} seed={4 + k} /> : null) : null}
-        {fr.talus > 0 ? <>
+        {fr.talus > 0 && !done ? <>
           <Staged pts={SHAPES.apron} x0={X0} X={fr.talus} rack={rk(fr.talus, 8)} taper m={A.rock} />
           <Rocks n={Math.round((fr.talus + 8 - X0) * (done ? 30 : 70))} x0={X0} x1={fr.talus + 8} z0={Z_TOE} z1={APRON_END} top={talusTop} s={[0.18, 0.5]} m={A.rock} seed={9} keep={keep} />
         </> : null}
@@ -389,7 +397,7 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
 
         {/* the works: bricks, spoil, rough stone, dressed blocks, lime, poles, sheer legs */}
         {bricks.map((b, i) => <BrickStack key={i} p={b.p} m={A.brick} nx={6} nz={4} ny={8} ry={0.1 * i} seed={b.seed} />)}
-        {spoil.map(([x, z, r, h], i) => <Heap key={i} p={[x, g(x, z), z]} r={r} h={h} m={M.inner} seed={i + 3} n={400} />)}
+        {spoil.map(([x, z, r, h], i) => <Heap key={i} p={[x, g(x, z), z]} r={r} h={h} m={M.spoil} seed={i + 3} n={400} />)}
         {heaps.length ? <Pile pts={heaps} m={m.rough} seed={21} /> : null}
         {blocks.length ? <LooseBlocks b={blocks} m={A.stone} /> : null}
         {s >= 2.5 && s < 6.5 ? <mesh material={M.limeHeap} position={[(s < 3.5 ? fr.front : s < 4.5 ? fr.curtain : fr.crest) + 6, g(fr.front + 6, -6.5) + 0.3, -6.5]} castShadow receiveShadow><coneGeometry args={[1.1, 0.7, 24]} /></mesh> : null}
@@ -408,7 +416,8 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
           <RealWater a={ka} y={POND} z0={-1300} z1={-1.0} x0={-700} x1={FAR1 + 5} t={t} sun={sun} color="#3E5248" distortion={1.0} size={0.7} speed={0.35} />
           <Sheet x0={-110} x1={LN + 40} dx={0.5} t={t} seed={1} />
           <Sheet x0={LN + 40} x1={FAR1 - 5} dx={2.5} t={t} live={false} seed={2} />
-          <ToeFoam x0={-110} x1={FAR1 - 5} dx={1.2} t={t} len={14} seed={1} />
+          <ToeFoam x0={-110} x1={FAR1 - 5} dx={1.2} t={t} len={9} seed={1} />
+          <Staged pts={SHAPES.apron} x0={X0} X={FAR1 - 5} m={A.rock} />
           <ShapeWater a={ka} y={TAIL} outline={[[-700, Z_TOE + 0.6], [FAR1 + 5, Z_TOE + 0.6], [FAR1 + 5, 1300], [-700, 1300]]} t={t} color="#55604E" distortion={1.6} size={1.1} speed={1.4} env={0.35} rough={0.4} />
           <Plume p={[20, TAIL + 0.4, Z_TOE + 3]} t={t} n={50} rise={2.2} spread={60} size={3} life={5} wind={[0, 0.3, 2.2]} color="#FFF0DA" opacity={0.12} seed={21} />
           <Model name="dowleswaram/models/country_boat" force L={10} p={[34, POND - 0.45, -26]} ry={0.25} />

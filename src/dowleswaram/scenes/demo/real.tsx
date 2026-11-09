@@ -87,7 +87,7 @@ const Overflow: React.FC<{ ka: KalA; t: number; pose: ReturnType<typeof wallPose
       <Boil z={zl + 0.3} y={o.tw} x0={0.05} x1={NEAR} t={t} n={Math.round(520 * fk)} />
       <Lace y={o.tw + 0.012} x0={0.02} x1={XF} z0={zl - 0.3} z1={zl + 16} t={t} speed={2.4} opacity={0.85 * fk} tile={2.2} fadeIn={0.03} fadeOut={0.8} seed={3} />
       <Spray p={[0, o.tw, zl]} x={[0.05, 14]} n={Math.round(320 * fk)} t={t} vz={[-1.6, 3.2]} vy={[1.2, 4.6 * fk]} life={1.0} size={[0.02, 0.06]} m={drop} seed={3} floor={o.tw - 0.05} stretch={1.8} dz={0.8} />
-      {[3, 12, 28, 60].map((x, i) => <Plume key={x} p={[x, o.tw + 0.6, zl + 0.6]} t={t} n={50} rise={1.6} spread={3.2 + i} size={4 + i} life={2.8} wind={[0, 0, 0.9]} color="#FFFFFF" opacity={0.16 * fk} seed={9 + i} />)}
+      {[3, 12, 28, 60].map((x, i) => <Plume key={x} p={[x, o.tw + 0.6, zl + 0.6]} t={t} n={50} rise={1.6} spread={3.2 + i} size={4 + i} life={2.8} wind={[0, 0, 0.9]} color="#FFFFFF" opacity={0.08 * fk} seed={9 + i} />)}
     </>
   );
 };
@@ -102,7 +102,7 @@ export const RiverBody: React.FC<{ ka: KalA; M: Mats; t: number; boat?: boolean 
       <Bits region={region} n={70} seed={4} />
       <WaterBox a={ka} t={t} z0={-ZR} z1={ZR} y0={-2} y1={2.8} d={XF} speed={1.0} edge={[-40, 60]} />
       <Silt t={t} z0={-14} z1={24} y0={0.2} y1={2.6} n={220} />
-      {boat ? <Boat p={[26, 2.8, -2]} ry={0.5} t={t} seed={2} /> : null}
+      {boat ? <Boat p={[42, 2.8, 8.5]} ry={0.3} t={t} seed={2} /> : null}
     </>
   );
 };
@@ -208,7 +208,7 @@ export const SeepStopBody: React.FC<{ ka: KalA; sa: SceneProps["sa"]; dt: DT; M:
       <SeepD paths={STOP_SEEP} t={t} color={BLUE} size={0.72} fade={0.32} track={0.18} />
       <GlowLine pts={[[-0.04, FRONT.foot, UPF + 0.03], [-0.04, -WELL_DEPTH, UPF + 0.03]]} r={0.04} color={[0.25, 0.85, 1.6]} />
       <GlowLine pts={[[-0.04, 0, DNF - 0.03], [-0.04, -WELL_DEPTH, DNF - 0.03]]} r={0.04} color={[0.25, 0.85, 1.6]} />
-      <Boat p={[34, WY, -9]} ry={0.35} t={t} seed={3} />
+      <Boat p={[70, WY, -2.6]} ry={0.15} t={t} seed={3} />
     </>
   );
 };

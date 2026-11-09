@@ -158,7 +158,7 @@ const KilnMen: React.FC<{ m: QM; t: number; t0: number; cut?: boolean }> = ({ m,
   const [by, bz] = liftPoint(Math.min(uTip, 0.39));
   const bw = toWorld(tipP, tipRy, [0, by, bz]);
   const pour = Array.from({ length: 7 }, (_, i) => { const a = fr(t * 0.9 + i / 7); return [bw[0] + 0.3 * Math.sin(tipRy) + (i % 3 - 1) * 0.06, bw[1] - 0.1 - 2.6 * a * a, bw[2] + 0.3 * Math.cos(tipRy) + (i % 2) * 0.05, 0.05 + (i % 3) * 0.01]; });
-  const rakeP: P3 = [0.12, 0, rOut(0) + 1.75];
+  const rakeP: P3 = [0.55, 0, rOut(0) + 1.6];
   const lp: P3 = [1.75, 0, rOut(0) + 0.55], lry = -1.75;
   const [ly, lz] = liftPoint(cycU("lift", t, phaseFor("lift", 0.22, t0, 1, 44), 1, 44));
   const lb = toWorld(lp, lry, [0, ly, lz]);
@@ -175,7 +175,7 @@ const KilnMen: React.FC<{ m: QM; t: number; t0: number; cut?: boolean }> = ({ m,
       </group>
       {pour.map(([x, y, z, s], i) => y > FILL_TOP ? <mesh key={i} geometry={lumpGeo} material={m.limeStone} position={[x, y, z]} scale={s} rotation={[i, i * 2, t * 3]} castShadow /> : null)}
       {!cut ? <Labourer action="carry" p={toWorld(rampBase, rampRy, [0, 0, 0])} ry={-0.5 + Math.PI} t={t} seed={42} phase={0.3} /> : null}
-      <Labourer action="dig" p={rakeP} ry={Math.PI} t={t} seed={43} phase={0.1} speed={0.8} tint={{ dhoti: "#E4D6C2", turban: "#B0462C" }} />
+      <Labourer action="dig" p={rakeP} ry={Math.PI + 0.33} t={t} seed={43} phase={0.1} speed={0.8} tint={{ dhoti: "#E4D6C2", turban: "#B0462C" }} />
       {cut ? null : <><Labourer action="lift" p={lp} ry={lry} t={t} seed={44} phase={phaseFor("lift", 0.22, t0, 1, 44)} prop={false} tint={{ dhoti: "#F2EADC", turban: "#EDE5D8" }} />
       <group position={lb}>
         <mesh material={m.basket} castShadow><cylinderGeometry args={[0.3, 0.17, 0.17, 18, 1, true]} /></mesh>

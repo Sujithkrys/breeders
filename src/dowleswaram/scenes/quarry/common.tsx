@@ -13,7 +13,7 @@ export const sm = (a: number, b: number, x: number) => { const k = Math.min(1, M
 
 // ---------- the Labourer's own per-man variation (copied from people.tsx so we can sync a pose) ----------
 const kOf = (seed: number) => fr(Math.sin(seed * 12.9898 + 4.1) * 43758.5453);
-const BASE_T: Record<string, number> = { hammer: 1.05, dig: 1.7, lift: 4.2, throw: 2.6, pull: 1.5, push: 1.3, walk: 1.06, carry: 1.22 };
+const BASE_T: Record<string, number> = { pole: 2.4, hammer: 1.05, dig: 1.7, lift: 4.2, throw: 2.6, pull: 1.5, push: 1.3, walk: 1.06, carry: 1.22 };
 // the cycle phase u the Labourer will be at, for action / t / phase / speed / seed
 export function cycU(action: string, t: number, phase: number, speed: number, seed: number) {
   const k = kOf(seed), T = BASE_T[action] / (speed * (0.95 + 0.1 * k));
@@ -72,6 +72,7 @@ export function useQMats(p: SceneProps) {
       ironDark: triFrom(rustSet, "rust", 0.3, "#4E4842", 1.0, { metalness: 0.35, envMapIntensity: 0.4 }),
       ironWorn: triFrom(rustSet, "rust", 0.25, "#A49E98", 0.6, { metalness: 0.55, roughness: 0.55, envMapIntensity: 0.6 }),
       screw: new THREE.MeshStandardMaterial({ color: "#2E2824", metalness: 0.5, roughness: 0.55 }),
+      spike: new THREE.MeshStandardMaterial({ color: "#9A948C", metalness: 0.6, roughness: 0.45, envMapIntensity: 0.8 }),
       brick: triMat(dt, "brick", 1.3, "#D9AE94", 1.1),
       lime: triFrom(rockSet, "rock", 0.9, "#F4F1EA", 0.6),
       limeStone: triFrom(rockSet, "rock", 0.8, "#B8B0A2", 1.1),
@@ -91,6 +92,7 @@ export function useQMats(p: SceneProps) {
       ground: gr ? groundMat(gr, "gravel", 200, 200, 2.6, "#E0C6A4") : new THREE.MeshStandardMaterial({ color: "#B59A78", roughness: 1 }),
       groundSand: gr ? groundMat(gr, "sand", 200, 200, 2.8, "#E3CDB0") : new THREE.MeshStandardMaterial({ color: "#B59A78", roughness: 1 }),
       rockN: sa.rock.normalMap,
+      dust: triFrom(sand, 1.3, "#FFF1DE", 1.1),
       trunk: new THREE.MeshStandardMaterial({ color: "#4A3E32", roughness: 1 }),
       leaf: new THREE.MeshStandardMaterial({ color: "#4E5A2E", roughness: 0.9, side: THREE.DoubleSide }),
       leaf2: new THREE.MeshStandardMaterial({ color: "#5D6634", roughness: 0.9 }),

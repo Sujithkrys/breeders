@@ -42,8 +42,8 @@ const Track: React.FC<{ m: QM; s: number }> = ({ m, s }) => {
       for (let k = 0; k < 4; k++) { const x = (k < 2 ? -1 : 1) * G / 2 + (k % 2 ? 1 : -1) * (LOG_R + 0.03); o.position.set(x, SL_Y + SL_R + 0.03, z); o.rotation.set(0, (R() - 0.5) * 0.3, (k % 2 ? -1 : 1) * 0.25); o.updateMatrix(); wedges.setMatrixAt(i * 4 + k, o.matrix); }
     }
     // square-headed spikes along the strip, alternating sides
-    const nSc = Math.floor((Z0 - Z1) / 0.32), sc = new THREE.InstancedMesh(new THREE.BoxGeometry(0.016, 0.008, 0.016), m.screw, nSc * 2);
-    for (let i = 0; i < nSc; i++) for (let k = 0; k < 2; k++) { o.position.set((k ? 1 : -1) * G / 2 + (i % 2 ? 0.012 : -0.012), TOP + 0.006, Z0 - 0.2 - i * 0.32); o.rotation.set(0, R() * 0.6, 0); o.updateMatrix(); sc.setMatrixAt(i * 2 + k, o.matrix); }
+    const nSc = Math.floor((Z0 - Z1) / 0.32), sc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.011, 0.016, 0.012, 4).rotateY(Math.PI / 4), m.spike, nSc * 2);
+    for (let i = 0; i < nSc; i++) for (let k = 0; k < 2; k++) { o.position.set((k ? 1 : -1) * G / 2 + (i % 2 ? 0.015 : -0.015), TOP + 0.007, Z0 - 0.2 - i * 0.32); o.rotation.set((R() - 0.5) * 0.15, (R() - 0.5) * 0.4, (R() - 0.5) * 0.15); o.updateMatrix(); sc.setMatrixAt(i * 2 + k, o.matrix); }
     for (const im of [logs, beds, strips, sl, wedges, sc]) { im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); }
     return [logs, beds, strips, sl, wedges, sc];
   }, [m]);
@@ -108,9 +108,10 @@ export const WheelScene: React.FC<SceneProps> = (props) => {
       {/* the rear step and the brake: a long timber lever pivoted on the beam, a wooden shoe pressed on the rear wheel */}
       <mesh position={[0, axleY + 0.02, -L / 2 - 0.28]} material={m.planks} castShadow receiveShadow><boxGeometry args={[W, 0.05, 0.42]} /></mesh>
       {[-1, 1].map((sx) => <mesh key={sx} position={[sx * (G / 2 - 0.1), axleY + 0.02, -L / 2 - 0.15]} material={m.plankDark} castShadow><boxGeometry args={[0.1, 0.1, 0.5]} /></mesh>)}
-      <Pole a={[lx, axleY - 0.02, rearZ + 0.18]} b={[lx + 0.05, axleY + 1.0 - brake * 0.3, -L / 2 - 0.5]} r={0.028} m={m.plankDark} />
-      <mesh position={[lx, axleY - 0.02, rearZ + 0.18]} rotation={[0, 0, Math.PI / 2]} material={m.ironDark} castShadow><cylinderGeometry args={[0.02, 0.02, 0.12, 8]} /></mesh>
-      <mesh position={[G / 2 + 0.02, axleY + 0.02, rearZ + WHEEL_R + 0.045]} rotation={[0.25, 0, 0]} material={m.plankDark} castShadow><boxGeometry args={[0.09, 0.2, 0.07]} /></mesh>
+      <Pole a={[lx - 0.05, axleY + WHEEL_R + 0.06, rearZ - 0.12]} b={[lx + 0.02, axleY + 1.0 - brake * 0.3, -L / 2 - 0.55]} r={0.028} m={m.plankDark} />
+      <mesh position={[lx - 0.08, axleY + WHEEL_R + 0.06, rearZ - 0.12]} rotation={[0, 0, Math.PI / 2]} material={m.ironDark} castShadow><cylinderGeometry args={[0.02, 0.02, 0.16, 8]} /></mesh>
+      <Pole a={[G / 2 + 0.02, axleY + WHEEL_R + 0.04, rearZ - 0.16]} b={[G / 2 + 0.02, axleY + 0.12, rearZ - WHEEL_R - 0.06]} r={0.016} m={m.ironDark} />
+      <mesh position={[G / 2 + 0.0, axleY + 0.06, rearZ - WHEEL_R - 0.05]} rotation={[-0.25, 0, 0]} material={m.plankDark} castShadow><boxGeometry args={[0.09, 0.22, 0.07]} /></mesh>
       <Labourer action="idle" p={[0.12, axleY + 0.045, -L / 2 - 0.3]} ry={0.25} t={t} seed={11} tint={{ dhoti: "#EDE3D2", turban: "#F0E9DD" }} />
       {/* grit and dust thrown off where iron meets iron */}
       <Plume p={[G / 2, TOP + 0.01, rearZ - 0.15]} t={t} n={40} rise={0.25} spread={0.35} size={0.12} life={1.4} wind={[0.15, 0.05, -1.6]} color="#DCC3A0" opacity={0.25} seed={61} />
