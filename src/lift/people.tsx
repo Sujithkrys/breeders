@@ -111,7 +111,7 @@ const toonOf = (m: THREE.Material) => {
   if (!toonCache.has(m)) { const s = m as THREE.MeshStandardMaterial; toonCache.set(m, new THREE.MeshToonMaterial({ map: s.map, gradientMap: RAMP, alphaTest: s.alphaTest, side: s.side })); }
   return toonCache.get(m)!;
 };
-export const Character: React.FC<{ who: Who; anim: string; t: number; p: [number, number, number]; ry?: number; scale?: number; toon?: boolean; flat?: string; animFrom?: Who; rot?: [number, number, number] }> = ({ who, anim, t, p, ry = 0, scale = 1, toon, flat, animFrom, rot }) => {
+export const Character: React.FC<{ who: Who; anim: string; t: number; p: [number, number, number]; ry?: number; scale?: number; toon?: boolean; flat?: string; animFrom?: Who; rot?: [number, number, number]; solid?: string }> = ({ who, anim, t, p, ry = 0, scale = 1, toon, flat, animFrom, rot, solid }) => {
   // hold the render until both files are in and the canvas has drawn the posed character once (the canvas only
   // redraws on frame changes, so a late-loading model must force a draw before the frame is captured)
   const [handle] = useState(() => delayRender(`character ${who} ${anim}`, { timeoutInMilliseconds: 150000 }));
@@ -127,7 +127,7 @@ export const Character: React.FC<{ who: Who; anim: string; t: number; p: [number
       const m = o as THREE.Mesh;
       if (m.isMesh) {
         // rebuild the materials from the small sheets: Mixamo's embedded 4096px textures don't survive this GPU
-        const pick = (mat: THREE.Material) => { const m0 = /hair|lash/i.test(mat.name) ? sheets.hair : sheets.body; return flat ? new THREE.MeshBasicMaterial({ color: flat }) : toon ? toonOf(m0) : m0; };
+        const pick = (mat: THREE.Material) => { const m0 = /hair|lash/i.test(mat.name) ? sheets.hair : sheets.body; return solid ? new THREE.MeshStandardMaterial({ color: solid, roughness: 0.55 }) : flat ? new THREE.MeshBasicMaterial({ color: flat }) : toon ? toonOf(m0) : m0; };
         m.material = Array.isArray(m.material) ? m.material.map(pick) : pick(m.material);
         m.castShadow = true;
         m.receiveShadow = true;
@@ -139,7 +139,7 @@ export const Character: React.FC<{ who: Who; anim: string; t: number; p: [number
     c.userData.fit = 1.75 / Math.max(1e-6, box.max.y - box.min.y);
     c.userData.foot = box.min.y;
     return c;
-  }, [skin, sheets, toon, flat]);
+  }, [skin, sheets, toon, flat, solid]);
   const mixer = useMemo(() => (body ? new THREE.AnimationMixer(body) : null), [body]);
   const action = useMemo(() => {
     if (!mixer || !motion || !motion.animations[0]) return null;

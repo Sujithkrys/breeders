@@ -105,7 +105,11 @@ import { CALIB, Calib } from "./claudemade/Calib";
 import { FULL, ClaudeFull } from "./claudemade/Full";
 import { loadFonts, toFrames } from "./utils";
 import { POL_TEST, PolavaramTest } from "./polavaram/Test";
+import { POL_FRAMES, PolavaramFrames } from "./polavaram/Frames";
+import { POL_F24, PolavaramFrames24 } from "./polavaram/Frames24";
+import { POL_FILM, PolavaramFilm } from "./polavaram/Film";
 import { POL_DIVERSION_10, PolavaramDiversion10 } from "./polavaram/Diversion10";
+import { POL_DIAPHRAGM_10, PolavaramDiaphragm10 } from "./polavaram/Diaphragm10";
 
 loadFonts();
 
@@ -180,8 +184,13 @@ export const RemotionRoot: React.FC = () => {
       <Composition id="MoonStory" component={MoonStory} durationInFrames={MOON_STORY.frames} fps={MOON_STORY.fps} width={MOON_STORY.width} height={MOON_STORY.height} />
       <Composition id="HumansAnimals" component={HumansAnimals} durationInFrames={HUMANS_ANIMALS.frames} fps={HUMANS_ANIMALS.fps} width={HUMANS_ANIMALS.width} height={HUMANS_ANIMALS.height} />
       <Composition id="HumansCoverPlates" component={HumansCoverPlates} durationInFrames={2} fps={30} width={HUMANS_COVER.width} height={HUMANS_COVER.height} />
+      <Composition id="PolavaramFilmPreview" component={PolavaramFilm} durationInFrames={POL_FILM.seconds * 6} fps={6} width={1080} height={1920} />
+      <Composition id="PolavaramFilm" component={PolavaramFilm} durationInFrames={POL_FILM.seconds * POL_FILM.fps} fps={POL_FILM.fps} width={1080} height={1920} />
+      <Composition id="PolavaramFrames24" component={PolavaramFrames24} durationInFrames={POL_F24} fps={30} width={1080} height={1920} />
+      <Composition id="PolavaramFrames" component={PolavaramFrames} durationInFrames={POL_FRAMES} fps={30} width={1080} height={1920} />
       <Composition id="PolavaramTest" component={PolavaramTest} durationInFrames={POL_TEST.frames} fps={POL_TEST.fps} width={1080} height={1920} />
       <Composition id="PolavaramDiversion10" component={PolavaramDiversion10} durationInFrames={POL_DIVERSION_10.frames} fps={POL_DIVERSION_10.fps} width={POL_DIVERSION_10.width} height={POL_DIVERSION_10.height} />
+      <Composition id="PolavaramDiaphragm10" component={PolavaramDiaphragm10} durationInFrames={POL_DIAPHRAGM_10.frames} fps={POL_DIAPHRAGM_10.fps} width={POL_DIAPHRAGM_10.width} height={POL_DIAPHRAGM_10.height} />
       <Composition id="PowerFilm" component={PowerFilm} durationInFrames={POWER_FILM.seconds * POWER_FILM.fps} fps={POWER_FILM.fps} width={1080} height={1920} />
       <Composition id="PowerFilmCheck" component={PowerFilmCheck} durationInFrames={BEAT_COUNT} fps={POWER_FILM.fps} width={1080} height={1920} />
       <Composition id="PowerLook2" component={PowerLook2} durationInFrames={POWER_LOOK2.frames} fps={30} width={1080} height={1920} />

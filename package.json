@@ -33,6 +33,7 @@
   },
   "scripts": {
     "dev": "remotion studio",
+    "steel": "remotion studio src/steel/entry.ts --port=3016 --public-dir=D:/render/steel/pubslim",
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc"

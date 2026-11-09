@@ -23,8 +23,8 @@ loadFonts();
 export const POL_TEST = { fps: 30, frames: 270 };
 
 // ---------- assets ----------
-type Assets = { concrete: TexSet; deck: TexSet; steel: TexSet; paint: TexSet; rock: TexSet; sand: TexSet; water: THREE.Texture; sky: THREE.Texture };
-function useAssets() {
+export type Assets = { concrete: TexSet; deck: TexSet; steel: TexSet; paint: TexSet; rock: TexSet; sand: TexSet; water: THREE.Texture; sky: THREE.Texture };
+export function useAssets() {
   const [a, setA] = useState<Assets | null>(null);
   const [h] = useState(() => delayRender("polavaram textures", { timeoutInMilliseconds: 120000 }));
   useEffect(() => {
@@ -44,7 +44,7 @@ const openAt = (s: number) => Math.max(0, gatePt(TH0, R, phiAt(s))[0] - ogee(gat
 const T_FLOW = (() => { for (let s = 0; s < 9; s += 0.01) if (openAt(s) > 0.04) return s; return 9; })();
 
 // ---------- materials ----------
-function useMats(a: Assets) {
+export function useMats(a: Assets) {
   return useMemo(() => {
     const std = (t: TexSet, color: string, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ ...t, color, aoMapIntensity: 0.7, ...extra });
     const wn = (rx: number, ry: number) => { const t = a.water.clone(); t.repeat.set(rx, ry); t.needsUpdate = true; return t; };
@@ -69,7 +69,8 @@ function useMats(a: Assets) {
 }
 
 // ---------- static structure: crest body, piers, trunnion blocks, deck, railings, lamps, abutments, lake, hills ----------
-const Structure: React.FC<{ m: ReturnType<typeof useMats> }> = ({ m }) => {
+// bare: only the 3-bay spillway itself (crest, piers, deck, railings, lamps) so it can be repeated along a long row
+export const Structure: React.FC<{ m: ReturnType<typeof useMats>; bare?: boolean }> = ({ m, bare }) => {
   const g = useMemo(() => {
     const concrete = [extrudeZY(crestProfile(), -32, 32, 5)];
     for (const px of PIERS) {
@@ -128,11 +129,12 @@ const Structure: React.FC<{ m: ReturnType<typeof useMats> }> = ({ m }) => {
       <mesh geometry={g.deck} material={m.deck} receiveShadow />
       <mesh geometry={g.rails} material={m.rail} castShadow />
       <mesh geometry={g.lamps} material={m.darkSteel} castShadow />
+      {bare ? null : <>
       <mesh geometry={g.rock} material={m.rock} receiveShadow castShadow />
       <mesh geometry={g.ground} material={m.ground} receiveShadow />
       <mesh geometry={g.hills} material={hillMat} receiveShadow />
       <mesh geometry={lakes} material={m.lake} receiveShadow />
-      <mesh geometry={pool} material={m.pool} />
+      <mesh geometry={pool} material={m.pool} /></>}
       {/* the road on the deck: asphalt with dashed centre line */}
       <mesh position={[0, PIER_TOP + 1.215, 9.3]} material={m.asphalt} receiveShadow><boxGeometry args={[64, 0.03, 5.6]} /></mesh>
       {Array.from({ length: 16 }, (_, k) => <mesh key={k} position={[-30 + k * 4, PIER_TOP + 1.235, 9.3]} material={m.paint}><boxGeometry args={[2, 0.01, 0.14]} /></mesh>)}
@@ -141,7 +143,7 @@ const Structure: React.FC<{ m: ReturnType<typeof useMats> }> = ({ m }) => {
 };
 
 // ---------- a radial gate, built around its trunnion axis (local origin), rotated open by phi ----------
-const Gate: React.FC<{ m: ReturnType<typeof useMats>; x: number; phi: number }> = ({ m, x, phi }) => {
+export const Gate: React.FC<{ m: ReturnType<typeof useMats>; x: number; phi: number }> = ({ m, x, phi }) => {
   const g = useMemo(() => {
     const W = BAY - 0.1, h = W / 2;
     const arc = (r0: number, r1: number, a0: number, a1: number): [number, number][] => {
@@ -195,7 +197,7 @@ const Gate: React.FC<{ m: ReturnType<typeof useMats>; x: number; phi: number }> 
 };
 
 // ---------- hydraulic hoist: barrel hinged on the pier bracket, chrome rod to the gate's top lug ----------
-const Hoist: React.FC<{ m: ReturnType<typeof useMats>; x: number; phi: number }> = ({ m, x, phi }) => {
+export const Hoist: React.FC<{ m: ReturnType<typeof useMats>; x: number; phi: number }> = ({ m, x, phi }) => {
   const a = new THREE.Vector3(x, PIER_TOP - 1.0, 3.6);
   const [gy, gz] = gatePt(TH1 - 0.03, R - 0.62, phi), b = new THREE.Vector3(x, gy, gz);
   const dir = b.clone().sub(a), len = dir.length(); dir.normalize();
@@ -218,7 +220,7 @@ const Hoist: React.FC<{ m: ReturnType<typeof useMats>; x: number; phi: number }>
 // ---------- the water released under the gate: a sheet over the crest, foam streaks, spray ----------
 const NX = 24, NZ = 140, Z1 = 33;
 const FLOW_SPEED = 13;
-function foamTexture() {
+export function foamTexture() {
   const c = document.createElement("canvas"); c.width = 256; c.height = 1024;
   const g = c.getContext("2d")!;
   g.fillStyle = "#000"; g.fillRect(0, 0, 256, 1024);
@@ -232,7 +234,7 @@ function foamTexture() {
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
-const Flow: React.FC<{ m: ReturnType<typeof useMats>; a: Assets; s: number }> = ({ a, s }) => {
+export const Flow: React.FC<{ m: ReturnType<typeof useMats>; a: Assets; s: number }> = ({ a, s }) => {
   const { geo, top, mats, clip } = useMemo(() => {
     const geo = new THREE.PlaneGeometry(1, 1, NX, NZ), top = new THREE.PlaneGeometry(1, 1, NX, NZ);
     const clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
@@ -342,7 +344,8 @@ const Sun: React.FC = () => {
   }, []);
   return <><primitive object={light} /><primitive object={light.target} /></>;
 };
-const Output: React.FC<{ focus: number; blur: number }> = ({ focus, blur }) => {
+// ao = false for flat scenes (maps): the AO pass also shades sprite label quads, drawing a box behind them
+export const Output: React.FC<{ focus: number; blur: number; ao?: boolean }> = ({ focus, blur, ao: useAo = true }) => {
   const { gl, scene, camera, size } = useThree();
   const { composer, bokeh } = useMemo(() => {
     const c = new EffectComposer(gl, new THREE.WebGLRenderTarget(size.width, size.height, { samples: 4, type: THREE.HalfFloatType }));
@@ -350,7 +353,7 @@ const Output: React.FC<{ focus: number; blur: number }> = ({ focus, blur }) => {
     const ao = new GTAOPass(scene, camera, size.width, size.height);
     ao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.5, thickness: 2, scale: 1 });
     ao.blendIntensity = 0.85;
-    c.addPass(ao);
+    if (useAo) c.addPass(ao);
     const b = new BokehPass(scene, camera, { focus: 10, aperture: 0, maxblur: 0.01 });
     c.addPass(b);
     c.addPass(new OutputPass());
@@ -364,22 +367,22 @@ const Output: React.FC<{ focus: number; blur: number }> = ({ focus, blur }) => {
   }, 1);
   return null;
 };
-const Ready: React.FC<{ h: number }> = ({ h }) => { useEffect(() => { requestAnimationFrame(() => requestAnimationFrame(() => continueRender(h))); }, [h]); return null; };
+export const Ready: React.FC<{ h: number }> = ({ h }) => { useEffect(() => { requestAnimationFrame(() => requestAnimationFrame(() => continueRender(h))); }, [h]); return null; };
 
 // ---------- the clip ----------
-const Caption: React.FC<{ s: number; a: number; b: number; children: React.ReactNode }> = ({ s, a, b, children }) => {
+export const Caption: React.FC<{ s: number; a: number; b: number; children: React.ReactNode }> = ({ s, a, b, children }) => {
   const k = sm((s - a) / 0.25) * (1 - sm((s - b) / 0.25));
   return (
     <div style={{ position: "absolute", left: 60, right: 60, top: 1160, textAlign: "center", opacity: k, fontFamily: "Inter, Geist, sans-serif", fontWeight: 700, fontSize: 64, lineHeight: 1.2, color: "#fff", textShadow: "0 2px 18px rgba(0,0,0,0.45), 0 1px 3px rgba(0,0,0,0.5)" }}>{children}</div>
   );
 };
-const O: React.FC<{ children: React.ReactNode }> = ({ children }) => <span style={{ color: "#FF7A1A" }}>{children}</span>;
-const Label: React.FC<{ s: number; a: number; b: number; text: string }> = ({ s, a, b, text }) => {
+export const O: React.FC<{ children: React.ReactNode }> = ({ children }) => <span style={{ color: "#FF7A1A" }}>{children}</span>;
+export const Label: React.FC<{ s: number; a: number; b: number; text: string }> = ({ s, a, b, text }) => {
   const k = sm((s - a) / 0.3) * (1 - sm((s - b) / 0.3));
   return <div style={{ position: "absolute", left: 0, right: 0, top: 250, textAlign: "center", opacity: k, fontFamily: "Inter, Geist, sans-serif", fontWeight: 800, fontSize: 54, letterSpacing: 1, color: "#fff", textShadow: "0 2px 14px rgba(0,0,0,0.4)" }}>{text}</div>;
 };
 
-export const PolavaramTest: React.FC = () => {
+export const PolavaramTest: React.FC<{ bare?: boolean }> = ({ bare }) => {
   const f = useCurrentFrame(), { fps, width, height } = useVideoConfig(), s = f / fps;
   const { a, h } = useAssets();
   const v = camAt(s), focus = Math.hypot(v[0] - v[3], v[1] - v[4], v[2] - v[5]);
@@ -393,11 +396,13 @@ export const PolavaramTest: React.FC = () => {
           <Ready h={h} />
         </ThreeCanvas>
       ) : null}
+      {bare ? null : <>
       <Label s={s} a={0.3} b={3.3} text="Hydraulic Hoist" />
       <Label s={s} a={5.6} b={9.5} text="Radial Gate" />
       <Caption s={s} a={0.4} b={3.4}>Cylinder <O>gate</O> ni paiki laaguthundhi</Caption>
       <Caption s={s} a={5.4} b={9.5}>Godavari neeru <O>bayataki</O> dhookuthundhi</Caption>
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 70, textAlign: "center", fontFamily: "Inter, Geist, sans-serif", fontWeight: 600, fontSize: 26, color: "rgba(255,255,255,0.75)" }}>kathavitu</div>
+      </>}
     </AbsoluteFill>
   );
 };
