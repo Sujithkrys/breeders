@@ -61,3 +61,16 @@ Source: `E:\Breeders\new references` (97 videos, 19 images). Every video was wat
 ## 7. The competition
 
 Many reels in the pile are "Claude/Opus 5.5 made this motion design" ads for skills and MCPs (#02, #04, #19, #25, #24, #47, #48, #52, #64 HookMaster, #74, #88). HookMaster (#64) does almost exactly what we do: Remotion-style launch films from a coding agent. So "made with Claude" alone is no longer novel. What still sets us apart is Indian subjects, real-looking UI, and a story with a payoff line.
+
+## Hindi 3D explainers added 2026-11-05 (r12–r15, in `new instaa references`, sheets D:\render\insta\s12–s15.jpg)
+r12 Ather battery (EV vs petrol scooter), r13 truck blind spot, r14 Air India crash (ProfessorOfHow), r15 Joshimath helicopter crash.
+What they do that our Polavaram film did not:
+- **Real-looking hero props**: scooter, Tata truck with painted cab art, A320, AS350 helicopter — library-quality models with proper PBR, filling the frame. Simple boxes only in the background (grey block cities, grass plains).
+- **Night / dusk lighting**: wet dark road with street lamps, fog, rim light on the subject, shallow DoF. Everything else falls into darkness, so only the subject reads.
+- **Physics beats**: battery dropped and cracked, 50G shock test with the scooter bouncing, water poured on the pack, scooter hitting a pothole — each a 2-s close shot with slow motion.
+- **Big 3D labels**: red/blue bold numbers in space ("Rs. 70000/-", "6 Meter", "7 Feet", "1,500 °C" style), red tag labels with white text + thin leader line, big red/yellow arrows pointing at parts, red translucent cones/volumes for zones (blind spot), dotted trail lines for paths, ✕ marks.
+- **Colour-coded mannequins**: solid green / blue / red untextured people to mark "this person" (Nataraj, pilot), realistic textured people elsewhere. Cheap and clear.
+- **Cutaways / interiors**: battery casing section, cockpit, cabin — the camera goes inside.
+- **Captions**: centred white sans two-liner with soft shadow, bottom third; presenter inserts between 3D blocks (we have none; we hold the 3D).
+- One subject per shot, slow push, 1.5–3 s per shot, nothing static.
+For steel: dusk plant with sodium lamps, furnace glow lighting wet ground; mannequin workers in colour; red labels for temperatures; cones for the hot-blast; the blast furnace / torpedo car / converter as true models (Meshy).
