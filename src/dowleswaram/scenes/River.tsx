@@ -41,7 +41,7 @@ const TAGS4 = [
 
 // ---------------------------------------------------------------- 1847: preparation; the line pegged across all four arms
 const O1847: RiverOpt = {
-  stage: "1847", full: { up: 11.8, color: "#5B6E74" }, pegs: true, families: true, rail: 0.62, railWagons: true, kilns: KILNS, heaps: [...HEAPS_Q, ...HEAPS_BANK],
+  stage: "1847", full: { up: 16.05, color: "#5B6E74" }, pegs: true, families: true, rail: 0.62, railWagons: true, kilns: KILNS, heaps: [...HEAPS_Q, ...HEAPS_BANK],
   camps: [CAMP_E, CAMP_E2, CAMP_W, CAMP_L], wellsAt: [{ arm: "Dowleswaram", f0: 0.55, f1: 0.97 }],
   smokeAt: [[2380, 1330], [2470, 1420], [-4120, 1620], [2640, 560]],
   crowds: [
@@ -56,7 +56,7 @@ const O1847: RiverOpt = {
 };
 // ---------------------------------------------------------------- 1848: Dowleswaram + Maddur dry behind sand dams
 const O1848: RiverOpt = {
-  stage: "1848", full: { up: 11.8, color: "#5B6E74" }, rail: 1, kilns: KILNS, heaps: [...HEAPS_Q, ...HEAPS_BANK, [1100, 1010, 14], [-1950, 1110, 12]], camps: [CAMP_E, CAMP_E2, CAMP_W, CAMP_L],
+  stage: "1848", full: { up: 16.05, color: "#5B6E74" }, rail: 1, kilns: KILNS, heaps: [...HEAPS_Q, ...HEAPS_BANK, [1100, 1010, 14], [-1950, 1110, 12]], camps: [CAMP_E, CAMP_E2, CAMP_W, CAMP_L],
   spur: [[1990, 900], [1700, 975], [1200, 990], [700, 1000]],
   smokeAt: [[2380, 1330], [2470, 1420], [-4120, 1620]],
   sluices: [{ at: [1880, 886], len: 28, dep: 16, ry: -0.03 }],
@@ -116,7 +116,7 @@ const O1850: RiverOpt = {
 };
 // ---------------------------------------------------------------- 1852: complete
 const O1852: RiverOpt = {
-  stage: "1852", full: { up: 12.55, down: 11.0, color: "#5B6E74" }, band: true,
+  stage: "1852", full: { up: 16.05, down: 15.3, color: "#5B6E74" }, surf: true,
   sluices: [
     { at: [1880, 886], len: 28, dep: 16, ry: -0.03 }, { at: [-1060, 975], len: 28, dep: 16, ry: 0 }, { at: [-3490, 1075], len: 28, dep: 16, ry: 0.03 },   // under-sluices at the ends
     { at: [2060, 700], len: 30, dep: 12, ry: 0.9 }, { at: [-1380, 1120], len: 22, dep: 12, ry: 0 }, { at: [-3700, 940], len: 26, dep: 12, ry: -0.8 },     // head sluices
@@ -138,7 +138,7 @@ export const RIVER_LOOKS: DowLook[] = [
     cap: <>Ikkada Godavari <O>naalugu paayalu</O></>,
   },
   {
-    id: "branches-walls", Scene: S1847P, cam: cam(-800, 2600, 7300, -800, 900, 70), az: 2.3, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.2,
+    id: "branches-walls", Scene: S1847P, cam: cam(1500, 2400, -5600, -800, 950, 66), az: 2.3, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.2,
     label: "Four walls", tags: [...TAGS4, { t: "≈3.6 km in all", at: at(-800, 14, 1500), k: "note" as const, dy: 0 }],
     cap: <>Okko paaya ki <O>okko goda</O></>,
   },
@@ -148,9 +148,8 @@ export const RIVER_LOOKS: DowLook[] = [
     cap: <>Cotton dora nethruthvamlo <O>1847</O> lo start</>,
   },
   {
-    id: "river-1848", Scene: S1848, cam: cam(4149, 1800, 5549, -800, 600, 64), az: 2.7, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
+    id: "river-1848", Scene: S1848, cam: cam(-300, 1500, -4200, -900, 950, 60), az: 2.7, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
     label: "1848", progress: { year: "1848", k: 0.3 },
-    tags: [{ t: "Temporary dam", at: at(1300, 13, 642), dy: -150 }, { t: "Work: dry", at: arm("Dowleswaram", 0.4), dy: 150 }],
     cap: <>Thaathkaalika kattalatho <O>chuttu moosi</O></>,
   },
   {
