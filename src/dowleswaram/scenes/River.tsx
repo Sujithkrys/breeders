@@ -41,7 +41,7 @@ const TAGS4 = [
 
 // ---------------------------------------------------------------- 1847: preparation; the line pegged across all four arms
 const O1847: RiverOpt = {
-  stage: "1847", pegs: true, families: true, rail: 0.62, railWagons: true, kilns: KILNS, heaps: [...HEAPS_Q, ...HEAPS_BANK],
+  stage: "1847", full: { up: 11.8, color: "#5B6E74" }, pegs: true, families: true, rail: 0.62, railWagons: true, kilns: KILNS, heaps: [...HEAPS_Q, ...HEAPS_BANK],
   camps: [CAMP_E, CAMP_E2, CAMP_W, CAMP_L], wellsAt: [{ arm: "Dowleswaram", f0: 0.55, f1: 0.97 }],
   smokeAt: [[2380, 1330], [2470, 1420], [-4120, 1620], [2640, 560]],
   crowds: [
@@ -56,7 +56,7 @@ const O1847: RiverOpt = {
 };
 // ---------------------------------------------------------------- 1848: Dowleswaram + Maddur dry behind sand dams
 const O1848: RiverOpt = {
-  stage: "1848", rail: 1, kilns: KILNS, heaps: [...HEAPS_Q, ...HEAPS_BANK, [1100, 1010, 14], [-1950, 1110, 12]], camps: [CAMP_E, CAMP_E2, CAMP_W, CAMP_L],
+  stage: "1848", full: { up: 11.8, color: "#5B6E74" }, rail: 1, kilns: KILNS, heaps: [...HEAPS_Q, ...HEAPS_BANK, [1100, 1010, 14], [-1950, 1110, 12]], camps: [CAMP_E, CAMP_E2, CAMP_W, CAMP_L],
   spur: [[1990, 900], [1700, 975], [1200, 990], [700, 1000]],
   smokeAt: [[2380, 1330], [2470, 1420], [-4120, 1620]],
   sluices: [{ at: [1880, 886], len: 28, dep: 16, ry: -0.03 }],
@@ -87,7 +87,7 @@ const O1849: RiverOpt = {
 };
 // ---------------------------------------------------------------- monsoon: the river bank to bank; nobody on the bed
 const OFLOOD: RiverOpt = {
-  stage: "flood", rail: 1, railWagons: false, kilns: KILNS, camps: [CAMP_E, CAMP_E2, CAMP_W], sun: 2.6, exposure: 0.8,
+  stage: "flood", full: { up: 15.4, color: "#7A6650", rough: 0.42, ripple: 0.7 }, rail: 1, railWagons: false, kilns: KILNS, camps: [CAMP_E, CAMP_E2, CAMP_W], sun: 2.6, exposure: 0.8,
   sluices: [{ at: [1880, 886], len: 28, dep: 16, ry: -0.03 }],
   crowds: [
     { pts: [[2050, 700], [2100, 1300], [2180, 1800]], n: 160, spread: 30, speed: 0.1, work: true, seed: 61 },
@@ -116,7 +116,7 @@ const O1850: RiverOpt = {
 };
 // ---------------------------------------------------------------- 1852: complete
 const O1852: RiverOpt = {
-  stage: "1852",
+  stage: "1852", full: { up: 12.55, down: 11.0, color: "#5B6E74" }, band: true,
   sluices: [
     { at: [1880, 886], len: 28, dep: 16, ry: -0.03 }, { at: [-1060, 975], len: 28, dep: 16, ry: 0 }, { at: [-3490, 1075], len: 28, dep: 16, ry: 0.03 },   // under-sluices at the ends
     { at: [2060, 700], len: 30, dep: 12, ry: 0.9 }, { at: [-1380, 1120], len: 22, dep: 12, ry: 0 }, { at: [-3700, 940], len: 26, dep: 12, ry: -0.8 },     // head sluices
@@ -159,9 +159,17 @@ export const RIVER_LOOKS: DowLook[] = [
     cap: <>Varadhalu <O>malli malli</O> kottinaa</>,
   },
   {
-    id: "river-1852", Scene: S1852, cam: cam(-2500, 2500, -5900, -800, 900, 70), az: 2.2, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
+    id: "river-1852", Scene: S1852, cam: cam(-2600, 1500, -2700, -500, 950, 62), az: 2.2, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
     label: "1852", progress: { year: "1852", k: 1 },
     cap: <>1852 lo <O>panulu poorthi</O></>,
+    tags: [{ t: "Anicut", at: arm("Ralli", 0.5), dy: -150 }],
+  },
+  {
+    // 1850: the masonry closed from bank to bank - low along the line from the east bank, all four walls in one row
+    id: "bank-to-bank", Scene: S1852, cam: cam(3300, 650, 1750, -3600, 980, 50), az: 2.6, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
+    label: "1850", progress: { year: "1850", k: 0.9 },
+    tags: [{ t: "East bank", at: at(2050, 18, 880), dy: -150 }, { t: "West bank", at: at(-3600, 18, 1080), dy: -150 }],
+    cap: <>1850 lo <O>gattu nunchi gattu dhaaka</O></>,
   },
 ];
 // cut in script v10 (kept for reference, not in the sheet)

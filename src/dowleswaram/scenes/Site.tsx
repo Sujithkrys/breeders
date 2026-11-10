@@ -12,9 +12,9 @@ import { FloodScene, TalusScene } from "./site/Flood";
 
 export const SITE_LOOKS: DowLook[] = [
   {
-    id: "survey-1847", Scene: SurveyScene, cam: [2.2, 1.25, -1.6, -22, -2.2, 3.0, 50, 0.12], t: 3, sky: "day", haze: [70, 900], hazeColor: "#D8CDB8", glow: 0.1,
+    id: "survey-1847", Scene: SurveyScene, cam: [4.5, 3.6, -3.8, -22, -0.9, 3.0, 50, 0.08], t: 3, sky: "day", haze: [70, 900], hazeColor: "#D8CDB8", glow: 0.1,
     label: "1847", cap: <>Cotton dora nethruthvamlo <O>1847</O> lo start</>,
-    tags: [{ t: "Anicut line", at: [-46, 2.4, 0], dx: 0, dy: -170 }],
+    tags: [{ t: "Temporary dam", at: [-27.5, 0.9, -14], dx: -40, dy: -170 }, { t: "River held outside", at: [-70, 0.45, 12], dx: 40, dy: -120 }],
   },
   {
     id: "crowd", Scene: CrowdScene, cam: [26, 11, 32, -6, 0, -10, 40, 0.05], t: 3, sky: "day", haze: [80, 700], hazeColor: "#D8C8AE", glow: 0.1,

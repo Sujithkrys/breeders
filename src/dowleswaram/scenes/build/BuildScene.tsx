@@ -430,7 +430,7 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
         {bundStakes ? <primitive object={bundStakes} /> : null}
         {bags.length ? <Bags at={bags} m={m.bag} /> : null}
         {rollers ? <primitive object={rollers} /> : null}
-        {s >= 0.8 && !done ? <ShapeWater a={ka} y={-0.5} outline={[[-24, DRAIN_Z - 0.9], [CH0 - 1, DRAIN_Z - 0.9], [CH0 - 1, DRAIN_Z + 0.9], [-24, DRAIN_Z + 0.9]]} t={t} color="#5A5A46" distortion={0.6} size={1.4} speed={0.3} dir={[1, 0]} env={0.3} rough={0.45} /> : null}
+        {s >= 0.8 && !done ? <ShapeWater a={ka} y={-0.5} outline={[[-24, DRAIN_Z - 0.9], [CH0 - 1, DRAIN_Z - 0.9], [CH0 - 1, DRAIN_Z + 0.9], [-24, DRAIN_Z + 0.9]]} t={t} color="#5E6A6A" distortion={0.6} size={1.4} speed={0.3} dir={[1, 0]} env={0.3} rough={0.45} /> : null}
 
         {/* the works: bricks, spoil, rough stone, dressed blocks, lime, poles, sheer legs */}
         {bricks.map((b, i) => <BrickStack key={i} p={b.p} m={A.brick} nx={6} nz={4} ny={8} ry={0.1 * i} seed={b.seed} />)}
@@ -458,17 +458,17 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
         {/* the river: the low-water channel (dry season) or the river held by the finished anicut */}
         {!done ? <>
           {/* the river all round: held back above the dam, turned along it into the open channel, past the site and on */}
-          <RiverWater a={ka} dam={s >= 0.8} t={t} color="#5A5A3E" />
+          <RiverWater a={ka} dam={s >= 0.8} t={t} color="#5C6D72" />
           <FlowRibbon pts={[[-14, -24], [12, -22], [40, -20], [62, -18], [77, -6], [81, 20], [82, 60], [80, 110], [70, 170]]} y={WATER + 0.01} w={18} t={t} speed={0.9} lines={0.3} lace={0.06} seed={3} />
           <FlowRibbon pts={Array.from({ length: 12 }, (_, i) => { const z = -300 + i * 50; return [330 + 20 * Math.sin(i * 0.7), z] as [number, number]; })} y={WATER + 0.01} w={60} t={t} speed={0.8} lines={0.2} lace={0.0} seed={7} />
           {s < 6.8 ? <><Model name="dowleswaram/models/country_boat" force L={9} p={[22, WATER - 0.4, -34]} ry={1.62} /><Model name="dowleswaram/models/country_boat" force L={8} p={[81, WATER - 0.4, 34]} ry={0.05} /></> : null}
         </> : <>
-          <RealWater a={ka} y={POND} z0={-1300} z1={-1.0} x0={-700} x1={FARB + 30} t={t} sun={sun} color="#4B5340" distortion={1.0} size={0.7} speed={0.35} />
+          <RealWater a={ka} y={POND} z0={-1300} z1={-1.0} x0={-700} x1={FARB + 30} t={t} sun={sun} color="#566A70" distortion={1.0} size={0.7} speed={0.35} />
           <Sheet x0={XS} x1={LN + 40} dx={0.5} t={t} seed={1} />
           <Sheet x0={LN + 40} x1={FAR1 - 5} dx={2.5} t={t} live={false} seed={2} />
           <ToeFoam x0={XS} x1={FAR1 - 5} dx={1.2} t={t} len={8} seed={1} opacity={0.5} />
           <group position={[0, -0.55, 0]}><Staged pts={SHAPES.apron} x0={X0} X={FAR1 - 5} m={A.rock} /></group>
-          <ShapeWater a={ka} y={TAIL} outline={[[-700, Z_TOE + 0.6], [FARB + 30, Z_TOE + 0.6], [FARB + 30, 1300], [-700, 1300]]} t={t} color="#55604E" distortion={1.6} size={1.1} speed={1.4} env={0.35} rough={0.4} />
+          <ShapeWater a={ka} y={TAIL} outline={[[-700, Z_TOE + 0.6], [FARB + 30, Z_TOE + 0.6], [FARB + 30, 1300], [-700, 1300]]} t={t} color="#5E6E70" distortion={1.6} size={1.1} speed={1.4} env={0.35} rough={0.4} />
           <Plume p={[20, TAIL + 0.4, Z_TOE + 3]} t={t} n={50} rise={2.2} spread={60} size={3} life={5} wind={[0, 0.3, 2.2]} color="#FFF0DA" opacity={0.12} seed={21} />
           <Model name="dowleswaram/models/country_boat" force L={10} p={[34, POND - 0.45, -26]} ry={0.25} />
           <Model name="dowleswaram/models/country_boat" force L={9} p={[150, POND - 0.45, -70]} ry={-0.3} />
@@ -594,7 +594,7 @@ const Track: React.FC<{ s: number; m: THREE.Material }> = ({ s, m }) => {
 // the river in the dry season: one rippled surface over the whole bed. Behind the dam it stands raised (the pool it
 // holds back); it falls by about half a metre through the open channel past the site and runs on downstream. Inside the
 // dam it is dropped below the ground (the work area is dry). Without a dam (stage 0) it is level.
-const RiverWater: React.FC<{ a: SceneProps["ka"]; dam: boolean; t: number; color?: string }> = ({ a, dam, t, color = "#5A5A3E" }) => {
+const RiverWater: React.FC<{ a: SceneProps["ka"]; dam: boolean; t: number; color?: string }> = ({ a, dam, t, color = "#5C6D72" }) => {
   const geo = useMemo(() => {
     const xs: number[] = [], zs: number[] = [];
     for (let x = -700; x < -60; x += 40) xs.push(x); for (let x = -60; x < 150; x += 1) xs.push(x); for (let x = 150; x <= FARB + 40; x += 30) xs.push(x);
@@ -632,8 +632,8 @@ const Dewater: React.FC<{ t: number; ka: SceneProps["ka"]; puddle: THREE.Materia
   }, []);
   const pud = useMemo(() => { const R = rnd(17), out: [number, number, number][] = []; for (let i = 0; i < 26; i++) out.push([-12 + R() * 64, -7 + R() * 50, 0.3 + R() * 0.9]); return out; }, []);
   return <>
-    <ShapeWater a={ka} y={-0.28} outline={strip.canal} t={t} color="#4E5440" distortion={0.5} size={1.6} speed={0.25} dir={[1, 0.15]} env={0.5} rough={0.2} />
-    <ShapeWater a={ka} y={-0.27} outline={strip.sump} t={t} color="#4E5440" distortion={0.4} size={1.6} speed={0.1} env={0.5} rough={0.2} />
+    <ShapeWater a={ka} y={-0.28} outline={strip.canal} t={t} color="#56676B" distortion={0.5} size={1.6} speed={0.25} dir={[1, 0.15]} env={0.5} rough={0.2} />
+    <ShapeWater a={ka} y={-0.27} outline={strip.sump} t={t} color="#56676B" distortion={0.4} size={1.6} speed={0.1} env={0.5} rough={0.2} />
     {pud.map(([x, z, r], i) => <mesh key={i} material={puddle} position={[x, groundH(x, z, 1) + 0.012, z]} rotation={[-Math.PI / 2, 0, i * 1.7]} scale={[r, r * 0.6, 1]} receiveShadow><circleGeometry args={[1, 20]} /></mesh>)}
     {BALERS.map(([bx, bz], i) => {
       const sw = Math.sin(t * 2.2 + i * 1.3), p: P3 = [bx - 0.9 + 1.4 * (0.5 + 0.5 * sw), 0.25 + 0.55 * (0.5 + 0.5 * sw), bz];

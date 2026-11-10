@@ -19,9 +19,10 @@ const base = { t: 3, sky: "clear" as const, haze: [160, 1700] as [number, number
 
 export const BUILD_LOOKS: DowLook[] = [
   {
-    id: "build-1", Scene: buildScene(0), cam: pc(10, 18, 60), ...base, az: 2.5,
-    progress: { year: "1847", k: 0 }, label: "The line", cap: <>Cotton dora nethruthvamlo <O>1847</O> lo start</>,
-    tags: [{ t: "Anicut line", at: [38, 2.4, 0], dx: 40, dy: -150 }],
+    // 1847: from over the river upstream - the river in front, the temporary dam holding it back, the line pegged inside
+    id: "build-1", Scene: buildScene(0.9), cam: pc(-90, 30, 150, 44, 0.0, [30, 0.4, 24]), ...base, az: 2.5,
+    progress: { year: "1847", k: 0 }, label: "1847", cap: <>Cotton dora nethruthvamlo <O>1847</O> lo start</>,
+    tags: [{ t: "Temporary dam", at: [30, 1.5, -11.5], dx: -40, dy: -170 }, { t: "Anicut line", at: [40, 0.6, 0], dx: 40, dy: -140 }],
   },
   {
     id: "build-2", Scene: buildScene(1), cam: pc(11, 19, 61), ...base, az: 2.5,

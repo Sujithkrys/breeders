@@ -77,7 +77,7 @@ export const CrowdScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
       <KalLight a={ka} at={[0, 0, 0, -12, 0, -22]} az={-0.55} span={70} sun={3.6} exposure={0.72} minEl={0.42} env={0.6} />
       <Terrain h={crowdH} x0={-95} x1={75} z0={-82} z1={45} dx={0.45} m={m.sand} col={col} />
       <Terrain h={crowdH} x0={-700} x1={700} z0={-700} z1={-80} dx={2} m={m.sand} col={col} />
-      <ShapeWater a={ka} y={CW} outline={[[-700, -80], [700, -80], [700, -50], [-700, -50]]} t={t} color="#5E6A58" distortion={1.2} size={1.1} speed={0.8} dir={[1, 0.2]} env={0.4} rough={0.4} />
+      <ShapeWater a={ka} y={CW} outline={[[-700, -80], [700, -80], [700, -50], [-700, -50]]} t={t} color="#5E6E70" distortion={1.2} size={1.1} speed={0.8} dir={[1, 0.2]} env={0.4} rough={0.4} />
       <FlowRibbon pts={Array.from({ length: 30 }, (_, i) => { const x = -200 + i * 14; return [x, chZ(x)] as [number, number]; })} y={CW + 0.01} w={11} t={t} speed={1.2} lines={0.4} lace={0.1} />
       <Terrain h={crowdH} x0={-700} x1={700} z0={43} z1={700} dx={4} m={m.sand} col={col} />
       <Terrain h={crowdH} x0={-700} x1={-93} z0={-82} z1={45} dx={4} m={m.sand} col={col} />

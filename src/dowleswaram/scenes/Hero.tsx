@@ -14,6 +14,8 @@ import { BANK_Y, CREST_Y, POND, TAIL, US_D, US_X0, US_X1 } from "./hero/layout";
 const RIVER = { pondColor: "#5E5B38", tailColor: "#6B6542", waterEnv: 0.1 };   // Godavari: greenish-brown, not grey sea
 const Aerial = heroScene({ ...RIVER, low: true, open: [], crowd: true, bigBank: true, lowSluice: true, grassBank: true, farBank: -700, farW: 300, exposure: 0.64, fill: 3.2, sun: 5.6, birds: [[-30, 16, 4, 16], [-80, 26, -20, 30]] });
 const Crest = heroScene({ ...RIVER, crowd: false, spray: [-120, -1.5], birds: [[-90, 9, 6, 14]], foamTile: 3 });
+const Hook = heroScene({ ...RIVER, crowd: false, bigBank: true, lowSluice: true, grassBank: true, farBank: -700, farW: 300, spray: [-120, -1.5], foamTile: 3, birds: [[-30, 16, 4, 16], [-80, 26, -20, 30]] });
+const Plain = heroScene({ ...RIVER, crowd: false, boats: "none", farBank: -420, az: 0.3, spray: [-60, -1.5], foamTile: 2.5, birds: [[-70, 12, 2, 16]] });
 const Front = heroScene({ ...RIVER, low: true, tw: 1.4, cut: -30, az: 0.3, fill: 1.2, fillColor: "#FFD9B0", farBank: -420, crowd: false, boats: "none", birds: [[-70, 12, 2, 16]] });
 const HeroLow = heroScene({ lowSluice: true });
 const Slope = heroScene({ crowd: false, spray: [-60, -1.5], foamTile: 2.5 });
@@ -28,7 +30,7 @@ const Dusk = heroScene({ ...RIVER, lowSluice: true, crowd: false, boats: "lone",
 
 export const HERO_LOOKS: DowLook[] = [
   {
-    id: "hook-aerial", Scene: Aerial, cam: [15, 45, 45, -110, 0, 10, 55, 0], t: 3, sky: "cloud", haze: [500, 6000], hazeColor: "#E2A86E", glow: 0.16,
+    id: "hook-aerial", Scene: Hook, cam: [24, 11, 30, -110, 1.5, 2, 50, 0.03], t: 3, sky: "cloud", haze: [500, 6000], hazeColor: "#E2A86E", glow: 0.16,
     cap: <>Antha <O>podavaina goda</O> ela kattaaru?</>,
   },
   {
@@ -37,17 +39,13 @@ export const HERO_LOOKS: DowLook[] = [
   },
   {
     // high enough that the cut section sits low in the frame (under the caption) and the sand face is only a strip
-    id: "not-bridge", Scene: Front, cam: [30, 30, 32, -30, 18, 11, 54, 0.03], t: 3, sky: "cloud", haze: [300, 4000], hazeColor: "#E2A86E", glow: 0.14,
+    id: "not-bridge", Scene: Plain, cam: [-12, 8, 40, -36, 2.4, -2, 46, 0.03], t: 3, sky: "cloud", haze: [300, 4000], hazeColor: "#E2A86E", glow: 0.14,
     label: "Anicut", cap: <>Bridge kaadhu - <O>neellani aape aanakatta</O></>,
-    tags: [{ t: "upstream: water held back", at: [-30, CREST_Y + 0.05, -4], dx: 40, dy: 330 }, { t: "downstream: lower", at: [-30, 1.4, 26], dx: -40, dy: 200 }],
+    tags: [{ t: "River held back - high", at: [-44, POND, -30], dx: 0, dy: -160 }, { t: "Spills over the top", at: [-24, CREST_Y, 3], dx: 60, dy: -110 }, { t: "Lower river", at: [-32, 1.3, 16], dx: -60, dy: 170 }],
   },
   {
     id: "hero-slope", Scene: Slope, cam: [-6.5, 5.6, 20.5, -15, 2.4, 9.5, 42, 0.12], t: 3.2, sky: "cloud", haze: [120, 2400], hazeColor: "#D6A77C", glow: 0.18,
     cap: <>Gunta padithe - <O>raallu kungi poodusthaayi</O></>,
-  },
-  {
-    id: "bank-to-bank", Scene: Wide, cam: [62, 26, 2, -260, -8, 4, 50, 0.05], t: 3, sky: "cloud", haze: [500, 6000], hazeColor: "#E2A86E", glow: 0.14,
-    label: "1850", cap: <>1850 lo <O>gattu nunchi gattu dhaaka</O></>,
   },
   {
     id: "hero", Scene: HeroLow, cam: [34, 8.5, 14, -63.7, -3.7, -3.3, 66, 0.1], t: 3, sky: "cloud", haze: [120, 2600], hazeColor: "#D6A77C", glow: 0.16,

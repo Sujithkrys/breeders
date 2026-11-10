@@ -76,6 +76,12 @@ function gridGeo(x0: number, x1: number, z0: number, z1: number, n: number, h: F
   }
   g.computeVertexNormals(); return g;
 }
+// dry season: the painted land (lankas, banks, the plain) drained of its green toward sand and dry scrub, so the
+// river reads as the subject and nothing reads as green fields
+function dry(m: THREE.MeshStandardMaterial) {
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n  { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(l) * vec3(1.18, 1.02, 0.80), diffuseColor.rgb, 0.18); }"); };
+  return m;
+}
 const Terrain: React.FC<{ s: RiverStage }> = ({ s }) => {
   const { core, far, mats, outer } = useMemo(() => {
     const [x0, x1, z0, z1] = s.info.core;
@@ -87,9 +93,9 @@ const Terrain: React.FC<{ s: RiverStage }> = ({ s }) => {
     const od = new Float32Array(s.outer.dem.length); for (let i = 0; i < od.length; i++) od[i] = Math.min(s.outer.dem[i], 30);
     const outer = gridGeo(ox0, ox1, oz0, oz1, oi.cols, od, 25);
     // fine detail: a little tri-planar grain over the painted maps so the near ground isn't soft
-    const ground = new THREE.MeshStandardMaterial({ map: s.ground, roughness: 0.96, metalness: 0, envMapIntensity: 0.5 });
-    const farM = new THREE.MeshStandardMaterial({ map: s.far, roughness: 0.97, envMapIntensity: 0.5 });
-    const outM = new THREE.MeshStandardMaterial({ color: s.stage === "flood" ? "#6A6C48" : "#6F7448", roughness: 1, envMapIntensity: 0.4 });
+    const ground = dry(new THREE.MeshStandardMaterial({ map: s.ground, roughness: 0.96, metalness: 0, envMapIntensity: 0.5 }));
+    const farM = dry(new THREE.MeshStandardMaterial({ map: s.far, roughness: 0.97, envMapIntensity: 0.5 }));
+    const outM = new THREE.MeshStandardMaterial({ color: s.stage === "flood" ? "#8C8068" : "#A39579", roughness: 1, envMapIntensity: 0.4 });
     return { core, far, outer, mats: { ground, farM, outM } };
   }, [s]);
   return (
@@ -113,6 +119,26 @@ const Water: React.FC<{ s: RiverStage; ka: SceneProps["ka"]; t: number }> = ({ s
     return { geo, mat, n1 };
   }, [s, ka]);
   n1.offset.set(0, -t * (s.stage === "flood" ? 0.05 : 0.012));     // ripples drift downstream (+z)
+  return <mesh geometry={geo} material={mat} renderOrder={1} receiveShadow />;
+};
+
+// the river full between its banks: a flat surface over the whole site at the season's level, stepping down at the
+// anicut line (upstream -z held higher). Opaque, so the painted sand bed and its green patches never read through.
+const FullWater: React.FC<{ s: RiverStage; ka: SceneProps["ka"]; t: number; f: NonNullable<RiverOpt["full"]> }> = ({ s, ka, t, f }) => {
+  const { geo, mat, n1 } = useMemo(() => {
+    const ends = Object.values(s.lay.arms).flat().sort((a, b) => a[0] - b[0]);
+    const lineZ = (x: number) => { if (x <= ends[0][0]) return ends[0][1]; for (let i = 1; i < ends.length; i++) if (x <= ends[i][0]) { const [a, b] = [ends[i - 1], ends[i]]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0] || 1); } return ends[ends.length - 1][1]; };
+    const { x0, x1, z0, z1 } = s.info, n = 360;
+    const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, n, n); geo.rotateX(-Math.PI / 2); geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, Y(p.getZ(i) < lineZ(p.getX(i)) + 20 ? f.up : f.down ?? f.up));
+    geo.computeVertexNormals();
+    const n1 = ka.normals.clone(); n1.wrapS = n1.wrapT = THREE.RepeatWrapping; n1.repeat.set(18000 / 40, 18000 / 40); n1.needsUpdate = true;
+    const k = f.ripple ?? 0.3;
+    const mat = new THREE.MeshStandardMaterial({ color: f.color, roughness: f.rough ?? 0.22, metalness: 0, normalMap: n1, normalScale: new THREE.Vector2(k, k), envMapIntensity: 1.0 });
+    return { geo, mat, n1 };
+  }, [s, ka]);
+  n1.offset.set(0, -t * 0.012);
   return <mesh geometry={geo} material={mat} renderOrder={1} receiveShadow />;
 };
 
@@ -433,8 +459,11 @@ const SluiceBlock: React.FC<{ at: P2; len: number; dep: number; ry: number; hf: 
 export type RiverOpt = {
   stage: Stage; az?: number; sun?: number; exposure?: number; span?: number;
   rail?: number; railWagons?: boolean; spur?: P2[]; camps?: { at: P2; n: number; ry?: number; spread?: number }[]; kilns?: P2[]; heaps?: [number, number, number][];
-  crowds?: Crowd[]; families?: boolean; boats?: Boat[]; pegs?: boolean; planLine?: boolean; wellsAt?: { arm: string; f0: number; f1: number }[]; frames?: P2[];
+  crowds?: Crowd[]; families?: boolean; boats?: Boat[]; pegs?: boolean; planLine?: boolean; band?: boolean; wellsAt?: { arm: string; f0: number; f1: number }[]; frames?: P2[];
   sluices?: { at: P2; len: number; dep: number; ry: number }[]; smokeAt?: P2[]; quarryWork?: boolean;
+  // full river: one water surface across the whole bed (only lankas and banks stand above it); [upstream, downstream]
+  // levels in m ASL, split at the anicut line; colour and roughness for the season
+  full?: { up: number; down?: number; color: string; rough?: number; ripple?: number };
 };
 function campHuts(c: { at: P2; n: number; ry?: number; spread?: number }, seed: number): Hut[] {
   const R = rnd(seed), out: Hut[] = [], cols = Math.ceil(Math.sqrt(c.n * 2)), sp = c.spread ?? 11, ry = c.ry ?? 0;
@@ -456,11 +485,11 @@ export const riverScene = (o: RiverOpt): React.FC<SceneProps> => ({ ka, dt, cam,
     return v;
   }, [s]);
   const pegs = useMemo(() => {
-    if (!s || !o.pegs) return null;
+    if (!s || !(o.pegs || o.band)) return null;
     const pts: { p: V3; s: V3; c?: THREE.Color }[] = [];
     // planLine: the four planned walls drawn across the arms as one broad orange band each (a map-style mark, drawn wider than the wall so it reads from the air)
-    const PL = !!o.planLine;
-    Object.values(s.lay.arms).forEach(([a, b]) => { const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / (PL ? 5 : 12)); for (let i = 0; i <= n; i++) { const p = lerp2(a, b, i / n); pts.push({ p: [p[0], Y(hf(p[0], p[1])), p[1]], s: PL ? [5.2, 3 * EXAG, 120] : [0.5, 2.2 * EXAG, 0.5], c: new THREE.Color(PL ? "#FF5A1F" : i % 2 ? "#F4EFE4" : "#C0392B") }); } });
+    const PL = !!o.planLine, BD = !!o.band && !PL;   // band: the finished anicut + apron, ~45 m, to scale
+    Object.values(s.lay.arms).forEach(([a, b]) => { const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / (PL || BD ? 5 : 12)); for (let i = 0; i <= n; i++) { const p = lerp2(a, b, i / n); pts.push({ p: [p[0], Y(hf(p[0], p[1])), p[1]], s: PL ? [5.2, 3 * EXAG, 120] : BD ? [5.2, Math.max(0.5, Y(BED + 4) - Y(hf(p[0], p[1]))), 45] : [0.5, 2.2 * EXAG, 0.5], c: new THREE.Color(PL ? "#FF5A1F" : BD ? "#E9DFCB" : i % 2 ? "#F4EFE4" : "#C0392B") }); } });
     const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0);
     return instanced(g, new THREE.MeshStandardMaterial({ roughness: 0.8, color: "#FFFFFF", emissive: PL ? "#FF5A1F" : "#000000", emissiveIntensity: PL ? 0.55 : 0 }), pts, false);
   }, [s, hf]);
@@ -493,7 +522,7 @@ export const riverScene = (o: RiverOpt): React.FC<SceneProps> => ({ ka, dt, cam,
       {s ? (
         <group scale={SC}>
           <Terrain s={s} />
-          <Water s={s} ka={ka} t={t} />
+          {o.full ? <FullWater s={s} ka={ka} t={t} f={o.full} /> : <Water s={s} ka={ka} t={t} />}
           <Walls s={s} dt={dt} />
           <Dams s={s} dt={dt} hf={hf} />
           <Trees s={s} hf={hf} />

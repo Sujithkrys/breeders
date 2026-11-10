@@ -198,12 +198,12 @@ export const CofferScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
       <Terrain h={cofferH} x0={-600} x1={600} z0={68} z1={600} dx={3} m={m.sand} col={col} />
       <Terrain h={cofferH} x0={-600} x1={-78} z0={-72} z1={70} dx={3} m={m.sand} col={col} />
       <Terrain h={cofferH} x0={58} x1={600} z0={-72} z1={70} dx={3} m={m.sand} col={col} />
-      <ShapeWater a={ka} y={W} outline={water.outline} holes={water.holes} t={t} color="#6E715A" distortion={1.3} size={1.1} speed={0.9} dir={[0.45, 0.9]} env={0.35} rough={0.42} />
-      <Torrent normals={ka.normals} x0={NX0} x1={NX1} z0={NZ0} z1={NZ1} nx={340} nz={250} prof={wProf} amp={wAmp} foam={wFoam} t={t} speed={0.3} scale={0.45} color="#6E715A" foamColor="#EEEBE2" seed={4} rough={0.42} env={0.38} sharp={0.9} shade={0.6} foamK={1} />
+      <ShapeWater a={ka} y={W} outline={water.outline} holes={water.holes} t={t} color="#6C7A78" distortion={1.3} size={1.1} speed={0.9} dir={[0.45, 0.9]} env={0.35} rough={0.42} />
+      <Torrent normals={ka.normals} x0={NX0} x1={NX1} z0={NZ0} z1={NZ1} nx={340} nz={250} prof={wProf} amp={wAmp} foam={wFoam} t={t} speed={0.3} scale={0.45} color="#6C7A78" foamColor="#EEEBE2" seed={4} rough={0.42} env={0.38} sharp={0.9} shade={0.6} foamK={1} />
       {/* inside the ring: the trapped pool drawn down below the river, puddles on the wet floor */}
-      <ShapeWater a={ka} y={PIN} outline={LOOP} t={t} color="#5E5E48" distortion={0.5} size={1.6} speed={0.15} env={0.45} rough={0.3} />
+      <ShapeWater a={ka} y={PIN} outline={LOOP} t={t} color="#5E6C6E" distortion={0.5} size={1.6} speed={0.15} env={0.45} rough={0.3} />
       {/* the drainage canal carrying it away downstream */}
-      <ShapeWater a={ka} y={-1.0} outline={canalWater} t={t} color="#5E5E48" distortion={0.9} size={1.8} speed={1.2} env={0.45} rough={0.32} />
+      <ShapeWater a={ka} y={-1.0} outline={canalWater} t={t} color="#5E6C6E" distortion={0.9} size={1.8} speed={1.2} env={0.45} rough={0.32} />
       <FlowRibbon pts={CANAL.filter(([, z], i) => z > 40 && i % 4 === 0)} y={-0.99} w={2.2} t={t} speed={1.4} lines={0.5} lace={0.2} seed={7} />
       {/* timber lining where the canal passes through the dam */}
       {[-1.3, 1.3].map((o) => <mesh key={o} position={[16.2 + o, -0.2, 49.6]} rotation={[0, 0.17, 0]} material={m.planks} castShadow receiveShadow><boxGeometry args={[0.12, 2.4, 6]} /></mesh>)}

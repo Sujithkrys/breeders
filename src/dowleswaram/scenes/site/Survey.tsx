@@ -13,6 +13,7 @@ import { FlowRibbon } from "./water";
 import { Grass, Grove, LevelTripod, Men, ManP, kOf, RangingRods, ShapeWater, Staff, Terrain, ss, useSiteMats } from "./common";
 
 const W = -0.18;   // channel water level
+const RIV = 0.45, FARB = 1.6;   // the river outside the temporary dam; the far bank
 const cx = (z: number) => -34 + 4 * Math.sin(z * 0.018 + 0.6);   // the live channel, 25-45 m out
 const lankaK = (x: number) => ss(-47, -56, x) * (1 - ss(-124, -134, x));   // the lanka beyond it
 const cx2 = (z: number) => -350 + 12 * Math.sin(z * 0.01);
@@ -29,7 +30,8 @@ const sandCol = (x: number, z: number, y: number) => { const wet = 1 - ss(W + 0.
 
 export const SurveyScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
   const m = useSiteMats(sa, dt);
-  const rods = useMemo(() => { const R = rnd(7), out: [number, number, number][] = []; for (let x = -6; x > -430; x -= 10) out.push([x, Math.max(sandH(x, 0), -0.6), (R() - 0.5) * 0.12]); return out; }, []);
+  const bundM = useMemo(() => new THREE.MeshStandardMaterial({ color: "#C9B48E", roughness: 1 }), []);
+  const rods = useMemo(() => { const R = rnd(7), out: [number, number, number][] = []; for (let x = -6; x > -25; x -= 10) out.push([x, Math.max(sandH(x, 0), -0.6), (R() - 0.5) * 0.12]); return out; }, []);
   const grass = useMemo(() => {
     const R = rnd(21), out: number[][] = [];
     for (let i = 0; i < 900; i++) {
@@ -37,16 +39,15 @@ export const SurveyScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
       const x = 25 - Math.pow(R(), 0.8) * 420, z = (R() - 0.5) * 220, edge = Math.abs(Math.abs(x - cx(z)) - 16);
       if (R() > 0.12 + 0.8 * Math.exp(-edge / 6) && x > -330) continue;
       if (Math.abs(z) < 1.5 && x > -40) continue;
+      if (x < -24 || Math.abs(z) > 58) continue;   // only inside the temporary dam
       const y = sandH(x, z); if (y < W + 0.05) continue;
       for (let k = 0; k < 1 + Math.floor(R() * 4); k++) out.push([x + (R() - 0.5) * 1.6, y - 0.03, z + (R() - 0.5) * 1.6, 0.35 + R() * 0.7]);
     }
     for (const [x, z, h] of [[1.6, -3.3, 0.7], [2.2, -3.0, 0.5], [0.4, -3.9, 0.8], [2.8, 0.2, 0.45], [-0.6, 1.9, 0.6], [1.0, 1.4, 0.4]]) out.push([x, sandH(x, z) - 0.03, z, h]);
     return out;
   }, []);
-  const palms = useMemo(() => { const R = rnd(5), out: [number, number, number, number][] = []; for (let i = 0; i < 70; i++) out.push([-440 - R() * 120, 1.5, -300 + R() * 600, 15 + R() * 8]); for (let i = 0; i < 9; i++) out.push([-318 - R() * 18, -0.2, -60 + R() * 120, 15 + R() * 5]); for (let i = 0; i < 16; i++) { const x = -62 - R() * 58, z = -160 + R() * 320; out.push([x, sandH(x, z) - 0.1, z, 16 + R() * 7]); } return out; }, []);
-  const broad = useMemo(() => { const R = rnd(9), out: [number, number, number, number][] = []; for (let i = 0; i < 40; i++) out.push([-445 - R() * 100, 1.4, -300 + i * 15 + R() * 10, 15 + R() * 7]); for (let i = 0; i < 46; i++) { const x = -60 - R() * 62, z = -170 + R() * 340; out.push([x, sandH(x, z) - 0.1, z, 15 + R() * 7]); } return out; }, []);
-  const lankaGrass = useMemo(() => { const R = rnd(33), out: number[][] = []; for (let i = 0; i < 2200; i++) { const x = -50 - R() * 76, z = -150 + R() * 300; if (lankaK(x) < 0.6) continue; out.push([x, sandH(x, z) - 0.05, z, 0.9 + R() * 1.3]); } return out; }, []);
-  const scrub = useMemo(() => { const R = rnd(31), out: number[][] = []; for (let i = 0; i < 700; i++) { const z = (R() - 0.5) * 300, x = cx2(z) + 26 + R() * 30; out.push([x, sandH(x, z), z, 1.2 + R() * 1.6]); } return out; }, []);
+  const palms = useMemo(() => { const R = rnd(5), out: [number, number, number, number][] = []; for (let i = 0; i < 70; i++) out.push([-590 - R() * 110, FARB, -300 + R() * 600, 15 + R() * 8]); return out; }, []);
+  const broad = useMemo(() => { const R = rnd(9), out: [number, number, number, number][] = []; for (let i = 0; i < 40; i++) out.push([-600 - R() * 100, FARB, -300 + i * 15 + R() * 10, 15 + R() * 7]); return out; }, []);
   const party = useMemo<ManP[]>(() => [
     // the observer at the eyepiece, looking straight down the telescope (his head turned square to it at the look's moment)
     { a: "idle", at: [-1.72, sandH(-1.72, 0.08), 0.08], ry: -Math.PI / 2, seed: 10, phase: 0.0769 - kOf(10) * 0.37, s: 0.97, tint: { turban: "#F0EAE0" } },
@@ -58,17 +59,14 @@ export const SurveyScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
   return (
     <>
       <KalLight a={ka} at={[0, 0, 0, -6, 0, 0]} az={0.95} span={30} sun={3.6} exposure={0.8} minEl={0.3} env={0.6} />
-      <Terrain h={sandH} x0={-112} x1={40} z0={-70} z1={70} dx={0.35} m={m.sand} col={sandCol} />
-      <Terrain h={sandH} x0={-620} x1={-108} z0={-500} z1={500} dx={2} m={m.sand} col={sandCol} />
-      <Terrain h={sandH} x0={-108} x1={60} z0={-500} z1={-69} dx={2} m={m.sand} col={sandCol} />
-      <Terrain h={sandH} x0={-108} x1={60} z0={69} z1={500} dx={2} m={m.sand} col={sandCol} />
-      {/* the channels: shallow, green-grey, drifting downstream (+z) */}
-      <ShapeWater a={ka} y={W} outline={[[-56, -500], [-12, -500], [-12, 500], [-56, 500]]} t={t} color="#5E6A58" distortion={1.3} size={1.3} speed={0.8} env={0.4} rough={0.38} />
-      <ShapeWater a={ka} y={W} outline={[[-400, -500], [-300, -500], [-300, 500], [-400, 500]]} t={t} color="#5C6450" distortion={0.8} size={0.8} speed={0.5} />
-      <FlowRibbon pts={Array.from({ length: 12 }, (_, i) => { const z = -60 + i * 11; return [cx(z) + 2, z] as [number, number]; })} y={W + 0.01} w={14} t={t} speed={1.0} lines={0.4} lace={0.12} />
+      {/* 1847: the work starts inside a temporary sand dam in the middle of the river; the river held outside it */}
+      <Terrain h={sandH} x0={-26} x1={40} z0={-60} z1={60} dx={0.35} m={m.sand} col={sandCol} />
+      <Terrain h={() => FARB} x0={-760} x1={-560} z0={-600} z1={600} dx={4} m={m.sand} col={sandCol} />
+      <ShapeWater a={ka} y={RIV} outline={[[-700, -600], [-27, -600], [-27, 600], [-700, 600]]} t={t} color="#5C6D72" distortion={1.1} size={1.2} speed={0.7} env={0.8} rough={0.24} />
+      <ShapeWater a={ka} y={RIV} outline={[[-27, -600], [400, -600], [400, -61], [-27, -61]]} t={t} color="#5C6D72" distortion={1.1} size={1.2} speed={0.7} env={0.8} rough={0.24} />
+      <ShapeWater a={ka} y={RIV} outline={[[-27, 61], [400, 61], [400, 600], [-27, 600]]} t={t} color="#5C6D72" distortion={1.1} size={1.2} speed={0.7} env={0.8} rough={0.24} />
+      {[[-27.5, 0, 3.2, 63], [7, -61.5, 35, 3.2], [7, 61.5, 35, 3.2]].map(([x, z, sx, sz], i) => <mesh key={i} position={[x, -0.25, z]} scale={[sx, 1.15, sz]} material={bundM} castShadow receiveShadow><sphereGeometry args={[1, 32, 12]} /></mesh>)}
       <Grass at={grass} m={m.grass} />
-      <Grass at={scrub} m={m.grass} />
-      <Grass at={lankaGrass} m={m.grass} />
       <RangingRods at={rods} m={m} h={2.4} />
       {/* the survey party: the level and its observer, a man with the field book, the staff down the line, a man
           walking out with rods */}

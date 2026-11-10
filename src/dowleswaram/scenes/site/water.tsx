@@ -38,7 +38,7 @@ function bodyTexture() {
 
 // pts: centre line at the water surface (upstream -> downstream); widths: full width at each point; hump: height of
 // the standing waves; jump: 0..1 position along the path of the roughest water (the hydraulic jump below the drop)
-export const Chute: React.FC<{ pts: P3[]; widths: number[]; t: number; speed?: number; hump?: number; jump?: number; seed?: number; color?: string; stand?: number; streaks?: boolean; vee?: number; gloss?: number; glassy?: boolean; ridges?: boolean; foamColor?: string; foamK?: number }> = ({ foamColor = "#F3F2EC", foamK = 1, pts, widths, t, speed = 9, hump = 0.9, jump = 0.55, seed = 1, color = "#5C6A58", stand: standK = 1, streaks = false, vee = 0, gloss = 0, glassy = false, ridges = false }) => {
+export const Chute: React.FC<{ pts: P3[]; widths: number[]; t: number; speed?: number; hump?: number; jump?: number; seed?: number; color?: string; stand?: number; streaks?: boolean; vee?: number; gloss?: number; glassy?: boolean; ridges?: boolean; foamColor?: string; foamK?: number }> = ({ foamColor = "#F3F2EC", foamK = 1, pts, widths, t, speed = 9, hump = 0.9, jump = 0.55, seed = 1, color = "#5E6E70", stand: standK = 1, streaks = false, vee = 0, gloss = 0, glassy = false, ridges = false }) => {
   const key = pts.map((q) => q.join()).join("|") + widths.join();
   const curve = useMemo(() => new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q)), false, "centripetal"), [key]);
   const length = useMemo(() => curve.getLength(), [curve]);

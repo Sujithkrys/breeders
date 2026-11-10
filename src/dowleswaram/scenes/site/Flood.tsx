@@ -219,8 +219,8 @@ export const TalusScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
       <KalLight a={ka} at={[0, 0, 0, -4, 1, 26]} az={1.06} span={48} sun={3.8} exposure={0.8} minEl={0.36} env={0.6} />
       <Wall x0={-200} x1={BANK_X + 4} stone={tm.wall} rubble={m.rubble} steps={false} />
       <Terrain h={(x, z) => bankH(x - 4, z) - 0.9} x0={BANK_X + 1} x1={140} z0={-80} z1={120} dx={0.5} m={m.sand} col={() => [0.95, 0.92, 0.86]} />
-      <ShapeWater a={ka} y={T_POND} outline={[[-900, -900], [BANK_X + 5, -900], [BANK_X + 5, -0.1], [-900, -0.1]]} t={t} color="#58583F" distortion={1.2} size={1} speed={0.6} />
-      <ShapeWater a={ka} y={T_TAIL} outline={[[-900, TOE_Z], [BANK_X + 5, TOE_Z], [BANK_X + 5, 900], [-900, 900]]} t={t} color="#666850" distortion={1.4} size={1.2} speed={0.9} env={0.35} rough={0.42} />
+      <ShapeWater a={ka} y={T_POND} outline={[[-900, -900], [BANK_X + 5, -900], [BANK_X + 5, -0.1], [-900, -0.1]]} t={t} color="#5A6A6E" distortion={1.2} size={1} speed={0.6} />
+      <ShapeWater a={ka} y={T_TAIL} outline={[[-900, TOE_Z], [BANK_X + 5, TOE_Z], [BANK_X + 5, 900], [-900, 900]]} t={t} color="#667474" distortion={1.4} size={1.2} speed={0.9} env={0.35} rough={0.42} />
       {/* the talus: a bank of rough stone below the toe, its loose top stones, the fresh heaps just dumped */}
       <Terrain h={(x, z) => (z < TOE_Z - 0.4 ? -2 : talusTop(x, z) - 0.12)} x0={-60} x1={BANK_X + 3} z0={TOE_Z - 0.6} z1={78} dx={0.4} m={tm.base} />
       <Terrain h={(x, z) => (z < TOE_Z - 0.4 ? -2 : talusTop(x, z) - 0.12)} x0={-400} x1={-59.6} z0={TOE_Z - 0.6} z1={78} dx={1.5} m={tm.base} />

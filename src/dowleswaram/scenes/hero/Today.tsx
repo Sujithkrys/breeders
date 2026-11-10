@@ -184,7 +184,8 @@ const Gantry: React.FC<{ y: number; t: number }> = ({ y, t }) => {
   );
 };
 
-export const TodayScene: React.FC<SceneProps> = ({ sa, ka, dt, t }) => {
+export const TodayScene: React.FC<SceneProps> = ({ sa, ka, dt, t, L }) => {
+  const aerial = L?.id === "delta-wide";   // the last shot from the air: no low-water flats or loose stones
   const az = 0.6, sun = sunDir(ka, az, 0.2), gr = useGround();
   const m = useMemo(() => {
     const rockSet = [sa.rock.map, sa.rock.normalMap, sa.rock.roughnessMap];
@@ -244,14 +245,13 @@ export const TodayScene: React.FC<SceneProps> = ({ sa, ka, dt, t }) => {
   const stones = useMemo(() => { const R = rnd(3), out: number[][] = []; for (let i = 0; i < 900; i++) { const cx = 20 - Math.pow(R(), 0.7) * 700, cz = BZ + 20 + Math.pow(R(), 1.2) * 110; out.push([cx + (R() - 0.5) * 8, LOW - 0.15, cz, 0.4 + R() * R() * 1.6]); } return out; }, []);
   const palms = useMemo(() => { const R = rnd(9); return Array.from({ length: 70 }, (_, i) => [X0 + 40 + R() * 120, 5.5, -420 + i * 9 + R() * 6, 12 + R() * 7] as [number, number, number, number]); }, []);
   const farPalms = useMemo(() => { const R = rnd(11); return Array.from({ length: 140 }, (_, i) => [-200 - i * 14 - R() * 10, HIGH + 1, -800 - R() * 80, 12 + R() * 6] as [number, number, number, number]); }, []);
-  const cx = px(5) - STEP / 2;   // crane bay
+  // (no gantry crane: it read as a stray yellow building)
   return (
     <>
       <KalLight a={ka} at={[0, 0, 0, -60, 6, -30]} az={az} span={160} sun={4.2} exposure={0.72} minEl={0.2} sky={0.6} env={0.55} />
       <directionalLight color="#FFA860" intensity={2.4} position={[sun.x * 100, Math.max(sun.y, 0.2) * 100, sun.z * 100]} />
       <MeshyBarrage />
       {parts.map((im, i) => <primitive key={i} object={im} />)}
-      <group position={[cx, PH + COLH + 4.5, ZG]}><Gantry y={0} t={t} /></group>
       {/* water: the pool held high behind the gates, low below the barrage; white spill under the raised gates */}
       <Matt env={0.12} rough={0.5}>
         <RealWater a={ka} y={HIGH} x0={-4200} x1={X0 + 2} z0={-3000} z1={ZG + 2.2} t={t} sun={sun} color="#5E5B38" distortion={0.8} size={0.6} speed={0.3} />
@@ -259,8 +259,8 @@ export const TodayScene: React.FC<SceneProps> = ({ sa, ka, dt, t }) => {
       </Matt>
       {OPEN.map((i) => <ToeFoam key={i} x0={px(i) - STEP + PW / 2 + 0.3} x1={px(i) - PW / 2 - 0.3} dx={0.5} t={t + i} za={ZG + 2.8} zl={ZG + 4} len={26} y={LOW + 0.05} heave={0.7} seed={i} tile={3} />)}
       {/* low-water sand flats and dark stones below the barrage, the near bank with palms, the far shore */}
-      {[[-260, 150, 260, 50, 0.12], [-600, 190, 300, 70, -0.08], [-140, 60, 120, 22, 0.1], [-60, 26, 36, 7, 0.05], [-330, 40, 90, 14, -0.06]].map(([x, z, w, d, r], i) => <mesh key={i} position={[x, LOW - 0.75, z]} rotation={[0, r, 0]} scale={[w, 0.95, d]} material={m.sand} receiveShadow><sphereGeometry args={[1, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>)}
-      <Rocks pts={stones} m={m.rock} seed={7} flat={0.55} />
+      {aerial ? null : [[-260, 150, 260, 50, 0.12], [-600, 190, 300, 70, -0.08], [-140, 60, 120, 22, 0.1], [-60, 26, 36, 7, 0.05], [-330, 40, 90, 14, -0.06]].map(([x, z, w, d, r], i) => <mesh key={i} position={[x, LOW - 0.75, z]} rotation={[0, r, 0]} scale={[w, 0.95, d]} material={m.sand} receiveShadow><sphereGeometry args={[1, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>)}
+      {aerial ? null : <Rocks pts={stones} m={m.rock} seed={7} flat={0.55} />}
       <mesh position={[X0 + 4 + 1000, 5, 0]} material={m.shore} receiveShadow><boxGeometry args={[2000, 1, 6000]} /></mesh>
       <mesh position={[-1500, HIGH - 1, -900]} scale={[2600, 3, 120]} material={m.shore}><sphereGeometry args={[1, 48, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
       <Palmyras at={palms} />

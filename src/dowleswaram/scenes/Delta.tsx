@@ -6,7 +6,7 @@
 import { O } from "../../polavaram/Test";
 import { DowLook } from "../kit";
 import { CanalScene, FamineScene, FIELD_CAM } from "./delta/FieldScene";
-import { WideScene, WIDE_CAM } from "./delta/WideScene";
+import { TodayScene, px as todayPx } from "./hero/Today";
 
 export const DELTA_LOOKS: DowLook[] = [
   {
@@ -23,8 +23,8 @@ export const DELTA_LOOKS: DowLook[] = [
     ],
   },
   {
-    id: "delta-wide", Scene: WideScene, cam: WIDE_CAM, t: 3, sky: "cloud", haze: [2500, 15000], hazeColor: "#E8B988", glow: 0.16,
+    id: "delta-wide", Scene: TodayScene, cam: [95, 62, 75, -420, 0, -70, 50, 0], t: 3, sky: "cloud", haze: [900, 8000], hazeColor: "#E6B88A", glow: 0.14,
     label: "2026", cap: <>Godavari delta ni <O>annapurna</O> chesindhi</>,
-    tags: [{ t: "Sir Arthur Cotton Barrage", at: [-2340, 20, 0], dx: -60, dy: -150 }],
+    tags: [{ t: "Sir Arthur Cotton Barrage", at: [todayPx(16), 22, -30], dx: 0, dy: -170 }],
   },
 ];
