@@ -11,6 +11,7 @@ import { SceneProps } from "../../kit";
 import { Labourer } from "../../people";
 import { Rocks, pilePts, rockGeoSmooth } from "../works/common";
 import { P3, cycU, liftPoint, phaseFor, toWorld, useQMats } from "./common";
+import { KilnBody, useKilnMats } from "./Kiln";
 
 const PR = 1.05;       // pit radius
 const LIFT_Y = 0.12;   // the paste's mean level above the ground (the bund holds it)
@@ -22,6 +23,7 @@ const DIGGERS = [{ a: FAR + 0.38, seed: 51, u: 0.5 }, { a: FAR - 0.38, seed: 52,
 function mortarH(x: number, z: number) {
   let h = 0.018 * Math.sin(x * 9.1 + z * 3.3) * Math.cos(z * 8.3 - x * 2.1) + 0.012 * Math.sin(x * 23 + z * 19) * Math.cos(x * 17 - z * 7);
   h += 0.02 * Math.pow(Math.abs(Math.sin(x * 13.7 + Math.sin(z * 5.1) * 2) * Math.sin(z * 12.9 + Math.cos(x * 4.3) * 2)), 3);   // clots
+  h += 0.024 * Math.pow(Math.abs(Math.sin(Math.hypot(x, z) * 21 + Math.atan2(x, z) * 3 + Math.sin(x * 2.3) * 1.5)), 1.6);   // turned-over furrows
   for (const d of DIGGERS) {
     const dx = Math.sin(d.a), dz = Math.cos(d.a), along = x * dx + z * dz, across = -x * dz + z * dx;
     const w = Math.exp(-Math.pow(across / 0.4, 2));
@@ -40,14 +42,14 @@ function bundH(r: number, a: number) {
 
 const lumpGeo = rockGeoSmooth(5, 1);
 export const MortarScene: React.FC<SceneProps> = (props) => {
-  const { ka, cam, t } = props, m = useQMats(props);
+  const { ka, cam, t } = props, m = useQMats(props), km = useKilnMats(m);
   const t0 = props.L.t ?? 3;
   // matt lime paste: off-white grey, no sky reflection, its grain from the rock normals (uv-mapped on the pit's plane)
   const paste = useMemo(() => {
-    const n = m.rockN.clone(); n.wrapS = n.wrapT = THREE.RepeatWrapping; n.repeat.set(4, 4); n.needsUpdate = true;
-    return new THREE.MeshStandardMaterial({ color: "#C9C3B6", roughness: 0.92, metalness: 0, normalMap: n, normalScale: new THREE.Vector2(1.3, 1.3), envMapIntensity: 0.25 });
+    const n = m.rockN.clone(); n.wrapS = n.wrapT = THREE.RepeatWrapping; n.repeat.set(1.6, 1.6); n.needsUpdate = true;
+    return new THREE.MeshStandardMaterial({ color: "#6C6862", roughness: 0.8, metalness: 0, normalMap: n, normalScale: new THREE.Vector2(0.8, 0.8), envMapIntensity: 0.25 });
   }, [m]);
-  const pasteDark = useMemo(() => { const x = paste.clone(); x.color.set("#ADA698"); return x; }, [paste]);
+  const pasteDark = useMemo(() => { const x = paste.clone(); x.color.set("#76716A"); return x; }, [paste]);
   const surf = useMemo(() => {
     const pg = new THREE.PlaneGeometry(2 * PR + 0.1, 2 * PR + 0.1, 280, 280); pg.rotateX(-Math.PI / 2);
     const p = pg.attributes.position;
@@ -65,9 +67,9 @@ export const MortarScene: React.FC<SceneProps> = (props) => {
     g.computeVertexNormals(); return g;
   }, []);
   // clots of paste on the surface, crumbs of earth and dried splashes on the bund
-  const clots = useMemo(() => { const R = rnd(71), o: number[][] = []; for (let i = 0; i < 160; i++) { const a = R() * 6.28, r = Math.sqrt(R()) * (PR - 0.08), x = Math.sin(a) * r, z = Math.cos(a) * r; o.push([x, LIFT_Y + mortarH(x, z) + 0.005, z, 0.02 + R() * 0.03]); } return o; }, []);
+  const clots = useMemo(() => { const R = rnd(71), o: number[][] = []; for (let i = 0; i < 160; i++) { const a = R() * 6.28, r = Math.sqrt(R()) * (PR - 0.08), x = Math.sin(a) * r, z = Math.cos(a) * r; o.push([x, LIFT_Y + mortarH(x, z) + 0.002, z, 0.008 + R() * R() * 0.018]); } return o; }, []);
   const crumbs = useMemo(() => { const R = rnd(72), o: number[][] = []; for (let i = 0; i < 420; i++) { const a = R() * 6.28, r = PR + 0.05 + R() * 0.9; o.push([Math.sin(a) * r, Math.max(0, bundH(Math.min(r, PR + 0.6), a)) + 0.004, Math.cos(a) * r, 0.012 + R() * R() * 0.05]); } return o; }, []);
-  const splash = useMemo(() => { const R = rnd(73), o: number[][] = []; for (let i = 0; i < 90; i++) { const a = R() * 6.28, r = PR + 0.05 + R() * 0.5; o.push([Math.sin(a) * r, bundH(r, a) + 0.004, Math.cos(a) * r, 0.02 + R() * 0.03]); } return o; }, []);
+  const splash = useMemo(() => { const R = rnd(73), o: number[][] = []; for (let i = 0; i < 50; i++) { const a = R() * 6.28, r = PR + 0.05 + R() * 0.5; o.push([Math.sin(a) * r, bundH(r, a) + 0.002, Math.cos(a) * r, 0.01 + R() * 0.015]); } return o; }, []);
   const sandHeap = useMemo(() => pilePts([1.9, 0, -2.2], 0.8, 0.45, 260, 62, 0.04, 0.08), []);
   const limeHeap = useMemo(() => pilePts([-2.2, 0, -1.9], 0.7, 0.36, 220, 63, 0.04, 0.09), []);
   // the mason, behind the pit facing the camera, lifting a basket of mortar
@@ -81,7 +83,7 @@ export const MortarScene: React.FC<SceneProps> = (props) => {
       <mesh rotation={[-Math.PI / 2, 0, 0]} material={m.dust} receiveShadow><planeGeometry args={[200, 200]} /></mesh>
       <mesh geometry={surf} material={paste} receiveShadow castShadow />
       <mesh geometry={bund} material={m.earth} receiveShadow castShadow />
-      <Rocks pts={clots} m={pasteDark} seed={74} geo={lumpGeo} flat={0.55} />
+      {void clots}{void pasteDark}
       <Rocks pts={crumbs} m={m.earth} seed={75} flat={0.6} />
       <Rocks pts={splash} m={paste} seed={76} geo={lumpGeo} flat={0.35} />
       <Rocks pts={sandHeap} m={m.sand} seed={65} flat={0.6} />
@@ -99,6 +101,8 @@ export const MortarScene: React.FC<SceneProps> = (props) => {
         <mesh material={m.basket} position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.17, 18]} /></mesh>
         <mesh position={[0, 0.14, 0]} scale={[0.27, 0.1, 0.27]} material={paste} castShadow><sphereGeometry args={[1, 24, 12]} /></mesh>
       </group>
+      {/* beyond: a lime kiln smoking, palms and trees on the works ground */}
+      <group position={[8, 0, -24]}><KilnBody m={m} km={km} t={t + 1} /></group>
       <Plume p={[-2.1, 0.3, -1.9]} t={t} n={30} rise={0.8} spread={1.2} size={0.5} life={4} wind={[0.6, 0.1, 0.3]} color="#F4F0E8" opacity={0.14} seed={67} />
       <Plume p={[0, 1.0, 0]} t={t} n={140} rise={1.5} spread={5} size={0.016} life={9} wind={[0.4, 0.2, 0.3]} color="#FFE7B8" opacity={0.9} seed={68} />
     </>

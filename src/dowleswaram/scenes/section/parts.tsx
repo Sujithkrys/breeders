@@ -121,33 +121,47 @@ export const Rocks: React.FC<{ n: number; x0: number; x1: number; z0: number; z1
 
 // ---------- a thin sheet of water running over a profile (z, y) along x ----------
 // prof: the water surface from upstream to downstream; foam(f) = white-water amount (0..1) at fraction f along it
-export const FlowSheet: React.FC<{ prof: P2[]; x0: number; x1: number; t: number; speed?: number; foam?: (f: number) => number; tint?: string; opacity?: number; ripple?: number; streak?: boolean }> = ({ prof, x0, x1, t, speed = 3, foam = (f) => f * 0.5, tint = "#7C9C92", opacity = 0.62, ripple = 0.02, streak = true }) => {
-  const { geo, base, NX, NZ } = useMemo(() => {
+// rows: standing-wave rows down a slope between z0 and z1 (ridges parallel to the crest, gently wavering along x, white
+// on their crests, as in the 1890s photos), spacing lambda, height amp
+export type Rows = { z0: number; z1: number; lambda: number; amp: number };
+export const FlowSheet: React.FC<{ prof: P2[]; x0: number; x1: number; t: number; speed?: number; foam?: (f: number) => number; tint?: string; opacity?: number; ripple?: number; streak?: boolean; rows?: Rows }> = ({ prof, x0, x1, t, speed = 3, foam = (f) => f * 0.5, tint = "#7C9C92", opacity = 0.62, ripple = 0.02, streak = true, rows }) => {
+  const { geo, base, NX, NZ, S, F0 } = useMemo(() => {
     // resample the profile every ~0.2 m
     const pts: { z: number; y: number; s: number }[] = []; let s = 0;
     for (let i = 0; i < prof.length - 1; i++) {
-      const [z0, y0] = prof[i], [z1, y1] = prof[i + 1], L = Math.hypot(z1 - z0, y1 - y0), n = Math.max(1, Math.ceil(L / 0.2));
+      const [z0, y0] = prof[i], [z1, y1] = prof[i + 1], L = Math.hypot(z1 - z0, y1 - y0), n = Math.max(1, Math.ceil(L / (rows ? 0.07 : 0.2)));
       for (let j = 0; j < n; j++) { const k = j / n; pts.push({ z: z0 + (z1 - z0) * k, y: y0 + (y1 - y0) * k, s: s + L * k }); }
       s += L;
     }
     pts.push({ z: prof[prof.length - 1][0], y: prof[prof.length - 1][1], s });
-    const NX = Math.max(2, Math.ceil((x1 - x0) / 1.5)), NZ = pts.length - 1;
+    const NX = Math.max(2, Math.ceil((x1 - x0) / (rows ? 0.3 : 1.5))), NZ = pts.length - 1;
+    const S = pts.map((q) => q.s), F0: number[] = [];
     const pos = new Float32Array((NX + 1) * (NZ + 1) * 3), uv: number[] = [], col: number[] = [], idx: number[] = [];
     for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
       const x = x0 + ((x1 - x0) * i) / NX, p = pts[j], f = p.s / s;
       pos.set([x, p.y, p.z], (j * (NX + 1) + i) * 3); uv.push(x / 5, p.s / 5);
-      col.push(1, 1, 1, Math.max(0, Math.min(1, foam(f))));
+      col.push(1, 1, 1, Math.max(0, Math.min(1, foam(f)))); F0.push(Math.max(0, Math.min(1, foam(f))));
     }
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx);
-    return { geo: g, base: pos.slice(), NX, NZ };
-  }, [prof.map((p) => p.join()).join("|"), x0, x1]);
+    return { geo: g, base: pos.slice(), NX, NZ, S, F0 };
+  }, [prof.map((p) => p.join()).join("|"), x0, x1, !!rows]);
   const P = geo.attributes.position as THREE.BufferAttribute;
   for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
     const k = (j * (NX + 1) + i) * 3, x = base[k], z = base[k + 2];
-    P.setY(j * (NX + 1) + i, base[k + 1] + ripple * (Math.sin(z * 3.1 - t * speed * 2.2 + x * 0.7) + 0.6 * Math.sin(z * 7.3 - t * speed * 4.1 - x * 1.9)));
+    let y = base[k + 1] + ripple * (Math.sin(z * 3.1 - t * speed * 2.2 + x * 0.7) + 0.6 * Math.sin(z * 7.3 - t * speed * 4.1 - x * 1.9));
+    if (rows) {
+      const ssm = (a: number, b: number, v: number) => { const q = Math.min(1, Math.max(0, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
+      const zS = ssm(rows.z0, rows.z0 + 0.8, z) * (1 - ssm(rows.z1 - 0.6, rows.z1, z));
+      const wob = 1.6 * Math.sin(x * 0.21 + 1.3) + 0.8 * Math.sin(x * 0.67 + 0.4) + 0.35 * Math.sin(x * 1.9), pulse = 0.25 * Math.sin(t * 1.7 + x * 0.1);
+      const ph = (2 * Math.PI * S[j]) / rows.lambda + wob - pulse, sn = Math.sin(ph);
+      y += zS * rows.amp * (sn > 0 ? Math.pow(sn, 1.6) : sn * 0.55) + 0.01 * Math.sin(x * 3.7 + S[j] * 5.3 - t * 8);
+      const crest = Math.pow(Math.max(0, Math.sin(ph + 0.45)), 2);
+      (geo.attributes.color as THREE.BufferAttribute).setW(j * (NX + 1) + i, Math.min(1, F0[j * (NX + 1) + i] * (1 - zS) + zS * (0.06 + 1.1 * crest)));
+    }
+    P.setY(j * (NX + 1) + i, y);
   }
-  P.needsUpdate = true; geo.computeVertexNormals();
+  P.needsUpdate = true; geo.computeVertexNormals(); if (rows) geo.attributes.color.needsUpdate = true;
   const { core, white } = useMemo(() => {
     const a = streakTexture().clone(); a.needsUpdate = true; a.repeat.set(1.4, 1);
     const b = churnTexture(); b.repeat.set(1.2, 0.8);

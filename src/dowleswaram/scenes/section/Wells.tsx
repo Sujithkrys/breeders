@@ -183,9 +183,9 @@ export const WellsScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t, L }) => {
       <BrickStack p={[-2.8, groundH(-2.8, -6.6), -6.6]} m={M.brick} nx={5} nz={4} ny={9} ry={-0.2} seed={9} />
       {/* the bund's stakes, the river beyond */}
       <primitive object={stakeMesh} />
-      <Model name="dowleswaram/models/country_boat" force L={9} p={[44, 0.5, -30]} ry={0.35} />
-      <Model name="dowleswaram/models/country_boat" force L={8} p={[85, 0.5, -55]} ry={-0.2} />
-      <RealWater a={ka} y={0.8} z0={-700} z1={-11.9} x0={-400} x1={800} t={t} sun={sun} color="#3A5248" distortion={2} size={0.6} speed={0.8} />
+      <Model name="dowleswaram/models/country_boat" force L={9} p={[44, -0.5, -34]} ry={0.35} />
+      <Model name="dowleswaram/models/country_boat" force L={8} p={[85, -0.5, -55]} ry={-0.2} />
+      <RealWater a={ka} y={-0.4} z0={-700} z1={-16.5} x0={-400} x1={800} t={t} sun={sun} color="#3A5248" distortion={2} size={0.6} speed={0.8} />
     </>
   );
 };

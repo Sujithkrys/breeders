@@ -35,3 +35,4 @@ if n:
         d.rectangle([x, y, x + 46, y + 38], fill='#FF5A1F'); d.text((x + 9, y + 4), str(i + 1), fill='white', font=font)
     sheet.save('$OUT' + '_sheet.jpg', quality=90); print('$OUT' + '_sheet.jpg', sheet.size)
 PY
+rm -f "$OUT"/element-*.jpeg   # keep-*.jpg and the sheet are kept; duplicates go (D: is nearly full)

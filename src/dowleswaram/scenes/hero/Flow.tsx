@@ -41,10 +41,10 @@ export const Sheet: React.FC<{ x0: number; x1: number; dx: number; t: number; li
         const ph = (2 * Math.PI * (p.s - sC)) / LAMBDA + wob - pulse, sn = Math.sin(ph);
         const ridge = sn > 0 ? Math.pow(sn, 1.6) : sn * 0.55;
         const chop = 0.012 * Math.sin(x * 3.7 + p.s * 5.3 - tt * 8 + seed) + 0.008 * Math.sin(x * 7.1 - p.s * 2.9 - tt * 11);
-        pos.setY(k, p.y + zS * (0.055 + 0.025 * Math.sin(x * 0.05 + 1)) * ridge + chop * (0.4 + zS));
+        pos.setY(k, p.y + 0.004 * ridge + chop * (0.25 + 0.4 * zS));   // a thin smooth sheet over the S-curve: no rows of ridges
         const crest = Math.pow(Math.max(0, Math.sin(ph + 0.45)), 2);
         const edge = ss(CREST_END - 0.25, CREST_END + 0.4, p.z) * (1 - ss(CREST_END + 0.4, CREST_END + 1.2, p.z)), toe = ss(TOE_Z - 0.8, TOE_Z + 0.4, p.z);
-        cf.setW(k, 0.06 + zS * (0.32 + 1.25 * crest) + 0.35 * edge + 0.8 * toe);
+        cf.setW(k, 0.05 + zS * (0.22 + 0.0 * crest) + 0.3 * edge + 0.85 * toe);
       }
     }
     pos.needsUpdate = true; cf.needsUpdate = true;
@@ -69,7 +69,7 @@ export const Sheet: React.FC<{ x0: number; x1: number; dx: number; t: number; li
     const a = streakTexture().clone(); a.needsUpdate = true; a.repeat.set(6, 1.2);
     const b = streakTexture().clone(); b.needsUpdate = true; b.repeat.set(8, 0.7); b.colorSpace = THREE.NoColorSpace;
     return {
-      body: new THREE.MeshStandardMaterial({ color: "#5E6C66", map: a, vertexColors: true, roughness: 0.06, metalness: 0, envMapIntensity: 1.25, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      body: new THREE.MeshStandardMaterial({ color: "#66705E", map: a, vertexColors: true, roughness: 0.2, metalness: 0, envMapIntensity: 0.75, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
       foam: new THREE.MeshStandardMaterial({ color: "#F4EFE4", alphaMap: b, vertexColors: true, roughness: 0.75, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     };
   }, []);
@@ -100,7 +100,7 @@ function breakup(m: THREE.MeshStandardMaterial, lo = 0.12, hi = 0.5) {
 
 // the wide white tail below the toe: a heaving churned band from the toe downstream
 // (za: where it starts, zl: where the water lands, len: how far the white runs out beyond the landing)
-export const ToeFoam: React.FC<{ x0: number; x1: number; dx: number; t: number; live?: boolean; len?: number; seed?: number; za?: number; zl?: number; heave?: number; y?: number; tile?: number; stretch?: number; opacity?: number; streak?: boolean }> = ({ x0, x1, dx, t, live = true, len = 12, seed = 1, za: zA, zl, heave = 0.8, y: yB = TAIL + 0.06, tile = 6, stretch = 1, opacity = 1, streak = false }) => {
+export const ToeFoam: React.FC<{ x0: number; x1: number; dx: number; t: number; live?: boolean; len?: number; seed?: number; za?: number; zl?: number; heave?: number; y?: number; tile?: number; stretch?: number; opacity?: number; streak?: boolean; feather?: number }> = ({ x0, x1, dx, t, live = true, len = 12, seed = 1, za: zA, zl, heave = 0.8, y: yB = TAIL + 0.06, tile = 6, stretch = 1, opacity = 1, streak = false, feather = 0 }) => {
   const LAND = zl ?? LAND_Z, NX = Math.max(1, Math.round((x1 - x0) / dx)), NZ = 40, za = zA ?? TOE_Z - 0.2, zb = LAND + len;
   const { geo, pos } = useMemo(() => {
     const n = (NX + 1) * (NZ + 1), pos = new THREE.BufferAttribute(new Float32Array(n * 3), 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 4), idx: number[] = [];
@@ -108,13 +108,14 @@ export const ToeFoam: React.FC<{ x0: number; x1: number; dx: number; t: number; 
       const k = i * (NZ + 1) + j, x = x0 + (i / NX) * (x1 - x0), v = Math.pow(j / NZ, 1.4), z = za + v * (zb - za);
       pos.setXYZ(k, x, yB, z); uv[k * 2] = x / tile; uv[k * 2 + 1] = (z * stretch) / tile;
       const near = 1 - ss(LAND + 0.5, zb, z), ramp = ss(za, LAND - 0.2, z);
-      col.set([1, 1, 1, Math.min(1, (0.4 + 0.6 * ramp) * Math.pow(near, 1.2))], k * 4);
+      const side = feather > 0 ? ss(x0, x0 + feather, x) * (1 - ss(x1 - feather, x1, x)) * (0.75 + 0.25 * Math.sin(z * 0.9 + x * 0.4)) : 1;
+      col.set([1, 1, 1, Math.min(1, (0.4 + 0.6 * ramp) * Math.pow(near, 1.2) * side)], k * 4);
     }
     for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) { const a = i * (NZ + 1) + j, b = a + NZ + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", pos); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setAttribute("color", new THREE.BufferAttribute(col, 4)); g.setIndex(idx);
     g.computeVertexNormals(); g.computeBoundingSphere();
     return { geo: g, pos };
-  }, [x0, x1, NX, za, zb, LAND, yB, tile, stretch]);
+  }, [x0, x1, NX, za, zb, LAND, yB, tile, stretch, feather]);
   if (live) {
     for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++) {
       const k = i * (NZ + 1) + j, x = x0 + (i / NX) * (x1 - x0), z = pos.getZ(k);

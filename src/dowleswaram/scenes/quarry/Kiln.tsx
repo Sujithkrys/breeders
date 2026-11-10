@@ -14,7 +14,7 @@ import { Pole, Rocks, RoundTree, pilePts, rockGeoSmooth } from "../works/common"
 import { KZ, P3, QM, cycU, fr, kilnPlaster, kilnPlasterAlpha, kilnStrata, liftPoint, phaseFor, toWorld, useQMats } from "./common";
 
 const H = 2.8, R_IN = 0.82;
-const rOut = (y: number) => 1.24 + 0.05 * Math.sin((Math.PI * y) / H) - 0.1 * (y / H) + 0.025 * Math.exp(-Math.pow((y - 1.1) / 0.08, 2)) + 0.025 * Math.exp(-Math.pow((y - 2.05) / 0.08, 2));
+const rOut = (y: number) => 1.3 + 0.03 * Math.sin((Math.PI * y) / H) - 0.2 * (y / H) + 0.012 * Math.sin(y * 9.3);
 const FILL_TOP = 2.55;
 const CH = { w: 0.5, h: 0.62 };   // the draw hole
 
@@ -56,7 +56,8 @@ export function useKilnMats(m: QM) {
     for (const x of [st, se]) { x.repeat.set(1 / R_IN, 1 / (FILL_TOP + 0.14)); x.wrapS = x.wrapT = THREE.ClampToEdgeWrapping; x.needsUpdate = true; }
     const strata = new THREE.MeshStandardMaterial({ map: st, emissiveMap: se, emissive: "#FFFFFF", emissiveIntensity: 2.2, roughness: 0.95, side: THREE.DoubleSide });
     const hole = new THREE.MeshStandardMaterial({ color: "#120806", emissive: "#FF5A14", emissiveIntensity: 0.7, roughness: 1 });
-    return { plaster, brickCut, lining, strata, hole };
+    const wash = m.rubble.clone(); wash.onBeforeCompile = m.rubble.onBeforeCompile; wash.customProgramCacheKey = () => "tri-rubble-wash"; wash.color.set("#F3ECE2");
+    return { plaster, brickCut, lining, strata, hole, wash };
   }, [m]);
 }
 
@@ -93,18 +94,18 @@ export const KilnBody: React.FC<{ m: QM; km: ReturnType<typeof useKilnMats>; t: 
   const slide = Array.from({ length: 10 }, (_, i) => { const u = fr(t * 0.18 + i / 10); return [cut ? -0.12 + (i % 3) * 0.04 : -0.15 + (i % 4) * 0.1, 0.06 + 0.25 * (1 - u) * (1 - u), 0.25 + u * (rOut(0) + 0.45), 0.045 + (i % 3) * 0.012]; });
   return (
     <group>
-      <mesh geometry={g.outer} material={m.brick} castShadow receiveShadow />
+      <mesh geometry={g.outer} material={km.wash} castShadow receiveShadow />
       <mesh geometry={g.plaster} material={km.plaster} castShadow receiveShadow />
       <mesh geometry={g.inner} material={km.lining} receiveShadow />
       <mesh geometry={g.rim} material={m.mortarDry} castShadow receiveShadow />
       {/* iron bands round the drum (ref 71) */}
-      {[1.12, 2.06].map((y) => <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} material={m.ironDark}><torusGeometry args={[rOut(y) + 0.03, 0.009, 6, 96, cut ? Math.PI * 1.5 : Math.PI * 2]} /></mesh>)}
       <mesh geometry={hood} material={m.brick} castShadow receiveShadow />
       {!cut ? <mesh position={[0, 0, rOut(0) - 0.12]} material={km.hole}><boxGeometry args={[CH.w, CH.h * 2 - 0.1, 0.02]} /></mesh> : null}
-      <Rocks pts={mouth} m={m.lime} seed={93} geo={lumpGeo} />
+      <Rocks pts={mouth} m={m.quick} seed={93} geo={lumpGeo} />
+      <Plume p={[0, 0.15, rOut(0) + 0.7]} t={t} n={30} rise={0.35} spread={0.7} size={0.3} life={2.2} wind={[0.3, 0.05, 0.2]} color="#F7F5F0" opacity={0.22} seed={96} />
       <Rocks pts={coals} m={m.emberHot} seed={94} />
       <Rocks pts={topPts} m={m.limeStone} seed={95} geo={lumpGeo} />
-      {slide.map(([x, y, z, s], i) => <mesh key={i} geometry={lumpGeo} material={i % 4 === 0 ? m.ember : m.lime} position={[x, y, z]} scale={s} rotation={[i, t * 0.5 + i, 0]} castShadow />)}
+      {slide.map(([x, y, z, s], i) => <mesh key={i} geometry={lumpGeo} material={i % 5 === 0 ? m.ember : m.quick} position={[x, y, z]} scale={s} rotation={[i, t * 0.5 + i, 0]} castShadow />)}
       {caps && lumpsA && lumpsB ? (
         <>
           <mesh geometry={caps.wA} material={km.brickCut} castShadow receiveShadow />
@@ -157,9 +158,9 @@ const KilnMen: React.FC<{ m: QM; t: number; t0: number; cut?: boolean }> = ({ m,
   const uTip = cycU("lift", t, phaseFor("lift", 0.36, t0, 1, 41), 1, 41);
   const [by, bz] = liftPoint(Math.min(uTip, 0.39));
   const bw = toWorld(tipP, tipRy, [0, by, bz]);
-  const pour = Array.from({ length: 7 }, (_, i) => { const a = fr(t * 0.9 + i / 7); return [bw[0] + 0.3 * Math.sin(tipRy) + (i % 3 - 1) * 0.06, bw[1] - 0.1 - 2.6 * a * a, bw[2] + 0.3 * Math.cos(tipRy) + (i % 2) * 0.05, 0.05 + (i % 3) * 0.01]; });
-  const rakeP: P3 = [0.55, 0, rOut(0) + 1.6];
-  const lp: P3 = [1.75, 0, rOut(0) + 0.55], lry = -1.75;
+  const pour = Array.from({ length: 7 }, (_, i) => { const a = fr(t * 0.9 + i / 7); return [bw[0] + 0.6 * Math.sin(tipRy) + (i % 3 - 1) * 0.06, bw[1] - 0.05 - 2.6 * a * a, bw[2] + 0.6 * Math.cos(tipRy) + (i % 2) * 0.05, 0.05 + (i % 3) * 0.01]; });
+  const rakeP: P3 = [1.2, 0, 2.0];
+  const lp: P3 = [2.3, 0, 0.5], lry = -2.0;
   const [ly, lz] = liftPoint(cycU("lift", t, phaseFor("lift", 0.22, t0, 1, 44), 1, 44));
   const lb = toWorld(lp, lry, [0, ly, lz]);
   const limePts = useMemo(() => pilePts([0, 0.06, 0], 0.2, 0.12, 14, 45, 0.05, 0.08), []);
@@ -167,22 +168,22 @@ const KilnMen: React.FC<{ m: QM; t: number; t0: number; cut?: boolean }> = ({ m,
   return (
     <>
       <Labourer action="lift" p={tipP} ry={tipRy} t={Math.min(t, t0 + 0.4)} seed={41} phase={phaseFor("lift", 0.36, t0, 1, 41)} prop={false} tint={{ dhoti: "#EDE4D6", turban: "#F2EBDF" }} />
-      <group position={bw} rotation={[0, tipRy, 0]}>
-        <group rotation={[0.7, 0, 0]}>
+      <group position={toWorld(tipP, tipRy, [0, by + 0.05, bz + 0.18])} rotation={[0, tipRy, 0]}>
+        <group rotation={[1.0, 0, 0]}>
           <mesh material={m.basket} castShadow><cylinderGeometry args={[0.3, 0.17, 0.17, 18, 1, true]} /></mesh>
           <Rocks pts={limePts} m={m.limeStone} seed={46} geo={lumpGeo} />
         </group>
       </group>
       {pour.map(([x, y, z, s], i) => y > FILL_TOP ? <mesh key={i} geometry={lumpGeo} material={m.limeStone} position={[x, y, z]} scale={s} rotation={[i, i * 2, t * 3]} castShadow /> : null)}
       {!cut ? <Labourer action="carry" p={toWorld(rampBase, rampRy, [0, 0, 0])} ry={-0.5 + Math.PI} t={t} seed={42} phase={0.3} /> : null}
-      <Labourer action="dig" p={rakeP} ry={Math.PI + 0.33} t={t} seed={43} phase={0.1} speed={0.8} tint={{ dhoti: "#E4D6C2", turban: "#B0462C" }} />
+      <Labourer action="dig" p={rakeP} ry={Math.atan2(-1.2, -0.3)} t={t} seed={43} phase={0.1} speed={0.8} tint={{ dhoti: "#E4D6C2", turban: "#B0462C" }} />
       {cut ? null : <><Labourer action="lift" p={lp} ry={lry} t={t} seed={44} phase={phaseFor("lift", 0.22, t0, 1, 44)} prop={false} tint={{ dhoti: "#F2EADC", turban: "#EDE5D8" }} />
       <group position={lb}>
         <mesh material={m.basket} castShadow><cylinderGeometry args={[0.3, 0.17, 0.17, 18, 1, true]} /></mesh>
-        <Rocks pts={limePts} m={m.lime} seed={47} geo={lumpGeo} />
+        <Rocks pts={limePts} m={m.quick} seed={47} geo={lumpGeo} />
       </group></>}
       {/* lime dust where the rake drags */}
-      <Plume p={[0.1, 0.1, rOut(0) + 0.75]} t={t} n={40} rise={0.6} spread={0.8} size={0.35} life={2.4} wind={[0.5, 0.1, 0.2]} color="#F2EEE6" opacity={0.3} seed={48} />
+      <Plume p={[0.2, 0.1, rOut(0) + 0.6]} t={t} n={40} rise={0.6} spread={0.8} size={0.35} life={2.4} wind={[0.5, 0.1, 0.2]} color="#F2EEE6" opacity={0.3} seed={48} />
     </>
   );
 };

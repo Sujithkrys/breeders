@@ -97,26 +97,25 @@ export const Inkwell: React.FC<{ p: [number, number, number] }> = ({ p }) => {
     </group>
   );
 };
-// a dip pen lying along +x (nib at the +x end): turned rosewood holder, steel ferrule, pointed steel nib inked at the tip
+// a period dip pen lying along +x (nib at the +x end): one turned piece of wood tapering to a wooden grip, the steel
+// nib pushed straight into it (no metal ferrule), ink dark on the nib's point
 export const Pen: React.FC<{ p: [number, number, number]; ry: number }> = ({ p, ry }) => {
   const g = useMemo(() => {
-    const h = lathe([[0, 0], [0.24, 0.05], [0.3, 2], [0.36, 7], [0.45, 12], [0.46, 14.8], [0.4, 15.6], [0, 15.6]], 28); h.rotateZ(-Math.PI / 2);
-    const f = lathe([[0.36, 0], [0.43, 0.1], [0.43, 1.6], [0.36, 1.7], [0, 1.7]], 28); f.rotateZ(-Math.PI / 2); f.translate(15.4, 0, 0);
-    const nibS = new THREE.Shape(); nibS.moveTo(-0.3, 0); nibS.quadraticCurveTo(-0.28, 1.1, 0, 2.2); nibS.quadraticCurveTo(0.28, 1.1, 0.3, 0); nibS.lineTo(-0.3, 0);
-    const n = new THREE.ExtrudeGeometry(nibS, { depth: 0.04, bevelEnabled: false }); n.rotateZ(-Math.PI / 2); n.rotateX(Math.PI / 2); n.translate(16.6, 0.02, 0);
-    const tip = new THREE.ConeGeometry(0.1, 0.55, 8); tip.rotateZ(-Math.PI / 2); tip.translate(18.5, 0.02, 0);
+    const h = lathe([[0, 0], [0.2, 0.05], [0.26, 1.5], [0.3, 6], [0.36, 11], [0.4, 14.2], [0.38, 15.6], [0.3, 16.6], [0.22, 17.1], [0, 17.15]], 28); h.rotateZ(-Math.PI / 2);
+    const nibS = new THREE.Shape(); nibS.moveTo(-0.2, 0); nibS.quadraticCurveTo(-0.2, 0.9, 0, 1.75); nibS.quadraticCurveTo(0.2, 0.9, 0.2, 0); nibS.lineTo(-0.2, 0);
+    const n = new THREE.ExtrudeGeometry(nibS, { depth: 0.03, bevelEnabled: false }); n.rotateZ(-Math.PI / 2); n.rotateX(Math.PI / 2); n.translate(16.85, 0.0, 0);
+    const tip = new THREE.ConeGeometry(0.07, 0.5, 8); tip.rotateZ(-Math.PI / 2); tip.translate(18.4, 0.0, 0);
     return {
-      h, f, n, tip,
-      wood: new THREE.MeshPhysicalMaterial({ color: "#4A2617", roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.3 }),
-      steel: new THREE.MeshStandardMaterial({ color: "#8A8C8E", roughness: 0.42, metalness: 0.85, side: THREE.DoubleSide }),
-      ink: new THREE.MeshStandardMaterial({ color: "#121316", roughness: 0.3, metalness: 0.5 }),
+      h, n, tip,
+      wood: new THREE.MeshPhysicalMaterial({ color: "#6B4128", roughness: 0.5, clearcoat: 0.2, clearcoatRoughness: 0.45 }),
+      steel: new THREE.MeshStandardMaterial({ color: "#5E5A56", roughness: 0.5, metalness: 0.7, side: THREE.DoubleSide }),
+      ink: new THREE.MeshStandardMaterial({ color: "#121316", roughness: 0.3, metalness: 0.4 }),
     };
   }, []);
   return (
-    <group position={[p[0], p[1] + 0.46, p[2]]} rotation={[0, ry, 0]}>
-      <group rotation={[0, 0, -0.024]}>
+    <group position={[p[0], p[1] + 0.4, p[2]]} rotation={[0, ry, 0]}>
+      <group rotation={[0, 0, -0.022]}>
         <mesh geometry={g.h} material={g.wood} castShadow receiveShadow />
-        <mesh geometry={g.f} material={g.steel} castShadow />
         <mesh geometry={g.n} material={g.steel} castShadow />
         <mesh geometry={g.tip} material={g.ink} />
       </group>

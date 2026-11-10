@@ -11,6 +11,7 @@ import { continueRender, delayRender, staticFile } from "remotion";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { Model } from "../../../steel/models";
 import { Rocks, pilePts } from "../works/common";
 
@@ -411,6 +412,7 @@ const iron = new THREE.MeshStandardMaterial({ color: "#D8D0C8", vertexColors: tr
 const ironPlain = new THREE.MeshStandardMaterial({ color: "#3C3733", roughness: 0.6, metalness: 0.5 });
 const stoneM = new THREE.MeshStandardMaterial({ color: "#A08468", roughness: 0.95 });
 const ropeM = new THREE.MeshStandardMaterial({ color: "#9A8058", roughness: 1 });
+const slingGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.06);
 const poleM = new THREE.MeshStandardMaterial({ color: "#7A6448", roughness: 0.85 });
 const HANDLE = 1.05;
 const handleGeo = new THREE.CylinderGeometry(0.022, 0.025, HANDLE, 8).translate(0, HANDLE / 2, 0);
@@ -502,7 +504,7 @@ export const Labourer: React.FC<{ action: Action; p?: P3; ry?: number; t: number
         {T.pole && poleZ ? <Bar a={V(T.pole.x, T.pole.y + 0.03, poleZ[0])} b={V(T.pole.x, T.pole.y + 0.03, poleZ[1])} r={0.038} m={poleM} /> : null}
         {T.pole && sling ? <>
           {[-1, 1].map((k) => <Bar key={k} a={V(T.pole!.x, T.pole!.y + 0.01, sling.z)} b={V(T.pole!.x + k * sling.size[0] * 0.35, sling.y0 + sling.size[1], sling.z + k * 0.04)} r={0.012} m={ropeM} />)}
-          <mesh position={[T.pole.x, sling.y0 + sling.size[1] / 2, sling.z]} rotation={[0, 0.02, 0.04]} scale={sling.size} material={sling.m} castShadow receiveShadow><boxGeometry args={[1, 1, 1]} /></mesh>
+          <mesh position={[T.pole.x, sling.y0 + sling.size[1] / 2, sling.z]} rotation={[0, 0.02, 0.04]} scale={sling.size} material={sling.m} geometry={slingGeo} castShadow receiveShadow />
           <mesh position={[T.pole.x, sling.y0 + sling.size[1] + 0.005, sling.z]} scale={[sling.size[0] + 0.02, 0.025, sling.size[2] + 0.02]} material={ropeM}><boxGeometry args={[1, 1, 1]} /></mesh>
         </> : null}
         {T.rope ? <><Bar a={V(0, T.rope.y0 - 0.03, 0.0)} b={V(0, T.rope.y0 - 0.03 + T.rope.k * 4, 4)} r={0.014} m={ropeM} /><Bar a={V(0, T.rope.y0 - 0.03, 0.0)} b={V(0.12, 0.015, -0.9)} r={0.014} m={ropeM} /><Bar a={V(0.12, 0.015, -0.9)} b={V(0.3, 0.015, -1.9)} r={0.014} m={ropeM} /></> : null}

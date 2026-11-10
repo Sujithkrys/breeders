@@ -28,12 +28,20 @@ function section() {
   sh.lineTo(TOE_Z, -1.6); sh.lineTo(0, -1.6);
   return sh;
 }
-const GL = -6.5, GR = 6.5;            // the two finished masonry ends; the closure works fill the gap between them
+const GL = -6.5, GR = 6.5;
+// the section as a flat face in the plane x (for the broken ends)
+function capGeo(x: number) { const g = new THREE.ShapeGeometry(section(), 4); g.rotateY(-Math.PI / 2); g.translate(x, 0, 0); return g; }            // the two finished masonry ends; the closure works fill the gap between them
 const UP_Y = 2.9, DN_Y = 0.3;    // the pond held up behind the closure / the river below
 const OPEN0 = 0.6;                // the closure is done (mats down, stone over them) from GL to here; open beyond
 const CH = (OPEN0 + GR) / 2;      // centre of the last opening
 const HZ = 1.0, HTOP = 5.4;       // the line of horses (z) and their tops
 
+// the phase that puts a "throw" labourer (people.tsx timing) at fraction u of his cycle at time t
+const T_THROW = 3.3;
+function throwPhase(seed: number, t: number, u: number) {
+  const k = ((Math.sin(seed * 12.9898 + 4.1) * 43758.5453) % 1 + 1) % 1, T = 2.6 / (0.95 + 0.1 * k);
+  return u - t / T - k * 0.37;
+}
 // far bank: palmyras and broadleaf trees in the haze
 const FAR = Array.from({ length: 30 }, (_, i) => ({ x: -330 + i * 14 + ((i * 37) % 9), z: -300 - ((i * 53) % 30), k: i % 5 === 2 ? "tree2" : i % 7 === 4 ? "tree4" : "tree3", h: i % 5 === 2 ? 13 : 14 + (i % 4) * 2.5, ry: i * 1.7 }));
 
@@ -92,7 +100,7 @@ export const ClosingScene: React.FC<SceneProps> = ({ ka, sa, dt, cam, t }) => {
       bank: triMat(dt, "wetSand", 5, "#C9B08A", 1),
       palm: triMat(dt, "bark", 0.9, "#8C7A66", 1.2),
       rope: new THREE.MeshStandardMaterial({ color: "#8E7650", roughness: 1 }),
-      mat: new THREE.MeshStandardMaterial({ map: matTex, color: "#D2B47A", roughness: 1, side: THREE.DoubleSide }),
+      mat: new THREE.MeshStandardMaterial({ map: matTex, color: "#BDAE8E", roughness: 1, side: THREE.DoubleSide }),
       matWet: new THREE.MeshStandardMaterial({ map: matTex, color: "#6E5C3C", roughness: 0.8, side: THREE.DoubleSide }),
       wood: triMat(dt, "planks", 1.4, "#8C7056", 1),
       trunk: new THREE.MeshStandardMaterial({ color: "#3E342A", roughness: 1 }),
@@ -134,15 +142,12 @@ export const ClosingScene: React.FC<SceneProps> = ({ ka, sa, dt, cam, t }) => {
     const out: { a: Action; p: P3; ry: number; seed: number; ph: number }[] = [];
     for (let i = 0; i < 7; i++) out.push({ a: i % 2 ? "walk" : "carry", p: [GL - 4 - i * 2.6, CREST_Y, i % 2 ? 3.9 : 1.6], ry: i % 2 ? -Math.PI / 2 : Math.PI / 2, seed: 40 + i, ph: i * 0.19 });
     for (let i = 0; i < 6; i++) out.push({ a: i % 2 ? "walk" : "carry", p: [GR + 4 + i * 2.7, CREST_Y, i % 2 ? 3.9 : 1.6], ry: i % 2 ? Math.PI / 2 : -Math.PI / 2, seed: 50 + i, ph: i * 0.23 });
-    for (const [x, z, a] of [[-3.2, 2.6, "throw"], [-1.4, 3.6, "throw"], [-4.6, 4.4, "lift"], [-6.2, 2.0, "lift"], [-0.4, 1.9, "throw"]] as [number, number, Action][]) {
-      const kx = (x - GL) / (OPEN0 - GL); out.push({ a, p: [x, (CREST_Y - 0.35) * (1 - 0.5 * kx * kx) * (1 - Math.pow(Math.abs(z - HZ - 2.2) / 5.2, 2)) - 0.1, z], ry: Math.PI / 2, seed: 60 + out.length, ph: x * 0.1 });
-    }
-    for (const [z, a] of [[1.0, "throw"], [2.6, "lift"], [4.2, "throw"]] as [number, Action][]) out.push({ a, p: [GR + 0.7, CREST_Y, z], ry: -Math.PI / 2, seed: 70 + z, ph: z * 0.3 });
+    // (nobody stands on the closure heap: the gap is 20-30 ft deep, all work there is from the boats, the frames and the finished ends)
+    // the two men at the right end's edge are timed to be mid-throw at T_THROW (one just releasing, one winding up)
+    for (const [z, a, seed, u] of [[1.5, "throw", 71, 0.78], [3.3, "throw", 73, 0.55], [7.0, "lift", 75, 0.4]] as [number, Action, number, number][]) out.push({ a, p: [GR + 0.7, CREST_Y, z], ry: -Math.PI / 2, seed, ph: a === "throw" ? throwPhase(seed, T_THROW, u) : z * 0.3 });
     return out;
   }, []);
   const throwers: Throw[] = useMemo(() => [
-    { from: [-2.4, 3.6, 2.6], to: [CH - 1.8, 2.0, 2.0], per: 1.5, ph: 0 }, { from: [-0.6, 3.4, 3.6], to: [CH - 1, 1.7, 3.5], per: 1.7, ph: 0.6 }, { from: [0.4, 3.2, 1.9], to: [CH - 0.5, 2.2, 0.5], per: 1.6, ph: 1.1 },
-    { from: [GR - 0.1, 5.0, 1.0], to: [CH + 1, 2.3, 0.6], per: 1.6, ph: 0.3 }, { from: [GR - 0.1, 5.0, 4.2], to: [CH + 1.5, 1.8, 4], per: 1.4, ph: 0.9 },
     { from: [3.2, 4.0, -6.6], to: [CH - 0.5, UP_Y, -3.2], per: 1.3, ph: 0.4 }, { from: [5.6, 4.0, -6.8], to: [CH + 1.2, UP_Y, -3.4], per: 1.6, ph: 1.0 },
   ], []);
   const boats: { p: P3; ry: number; crew: [number, number, Action][] }[] = [
@@ -154,6 +159,8 @@ export const ClosingScene: React.FC<SceneProps> = ({ ka, sa, dt, cam, t }) => {
     <>
       <KalLight a={ka} at={cam} az={az} span={34} sun={3.6} exposure={0.78} minEl={0.22} />
       {/* the two finished ends: cut-stone crest and ogee fall, a small upstand along the upstream edge */}
+      {/* the broken ends of the finished masonry at the gap: rough rubble faces, not a clean box */}
+      {[GL + 0.02, GR - 0.02].map((x) => <mesh key={x} geometry={capGeo(x)} material={m.rough} />)}
       <mesh geometry={geoL} material={m.stone} castShadow receiveShadow />
       <mesh geometry={geoR} material={m.stone} castShadow receiveShadow />
       {[[-140, GL], [GR, 140]].map(([a, b], i) => <mesh key={i} position={[(a + b) / 2, CREST_Y + UPST / 2, 0.22]} material={m.stone} castShadow receiveShadow><boxGeometry args={[b - a, UPST, 0.44]} /></mesh>)}
@@ -170,10 +177,11 @@ export const ClosingScene: React.FC<SceneProps> = ({ ka, sa, dt, cam, t }) => {
       </Matt>
       {/* through the opening: a dark glassy tongue drawn down between the horse legs, breaking below into sharp
           standing-wave ridges and lace foam drifting off downstream */}
-      <Matt env={0.14} rough={0.62}>
-        <HChute pts={[[CH, UP_Y - 0.03, -10], [CH, UP_Y - 0.25, -1.5], [CH, 2.15, 3.5], [CH, 1.3, 8], [CH + 0.2, 0.62, 12.5], [CH + 0.6, DN_Y + 0.05, 17], [CH + 0.9, DN_Y - 0.35, 21]]}
-          widths={[GR - OPEN0 + 9, GR - OPEN0 + 0.6, GR - OPEN0, GR - OPEN0, GR - OPEN0 + 1.5, GR - OPEN0 + 5, GR - OPEN0 + 7]} t={t} speed={11} hump={0.3} jump={0.62} seed={2} color="#3F4232" stand={0.8} tile={2.4} foamK={0.3} />
+      <Matt env={0.04} rough={0.7}>
+        <HChute pts={[[CH, UP_Y - 0.03, -10], [CH, UP_Y - 0.25, -1.5], [CH, 2.15, 3.5], [CH, 1.3, 8], [CH + 0.2, 0.62, 12.5], [CH + 0.6, DN_Y - 0.25, 16], [CH + 0.9, DN_Y - 1.2, 19]]}
+          widths={[GR - OPEN0 + 9, GR - OPEN0 + 0.6, GR - OPEN0, GR - OPEN0, GR - OPEN0 + 1.5, GR - OPEN0 + 5, GR - OPEN0 + 7]} t={t} speed={11} hump={0.3} jump={0.62} seed={2} color="#5C5236" stand={0.8} tile={2.4} foamK={0.4} />
       </Matt>
+      {[[GR - 3.8, 2.3, 1.5], [GR - 3.6, 2.3, 3.3]].map((q, i) => <Sparks key={`sp${i}`} p={q as P3} dir={[0.2, 1, 0]} t={t + i * 0.5} n={140} speed={2.4} spread={0.7} life={0.7} size={0.04} seed={i + 30} color="#F4EEE2" />)}
       {[[OPEN0 + 0.4, 2.4, 1.5], [CH - 1.2, 1.3, 9.5], [CH + 1.4, 1.2, 10.5], [CH, 1.0, 13], [GR - 0.6, 2.5, 1.2]].map((q, i) => <Sparks key={i} p={q as P3} dir={[0, 1, 0.6]} t={t + i * 0.37} n={120} speed={2.6} spread={1.2} life={0.8} size={0.035} seed={i + 3} color="#FFF6E0" />)}
       {/* the closure: a line of palmyra horses across the gap, grass-and-bamboo mats on their upstream face over the
           closed part (one more being floated in), rough stone heaped behind and over them */}
@@ -195,7 +203,7 @@ export const ClosingScene: React.FC<SceneProps> = ({ ka, sa, dt, cam, t }) => {
         <group key={i} position={[b.p[0], UP_Y - 0.75, b.p[2]]} rotation={[0, b.ry, 0]}>
           <Model name="dowleswaram/models/country_boat" force L={12} />
           <group position={[0, 0.75, 0]}><Rocks pts={boatLoad} m={m.rough} seed={50 + i} geo={ROCK[2]} /></group>
-          {b.crew.map(([x, z, a], k) => <Labourer key={k} action={a} p={[x, 0.78, z]} ry={a === "throw" || a === "lift" ? 0 : (k % 2 ? Math.PI / 2 : -Math.PI / 2)} t={t} seed={80 + i * 5 + k} phase={k * 0.31} />)}
+          {b.crew.map(([x, z, a], k) => <Labourer key={k} action={a} p={[x, 0.78, z]} ry={a === "throw" || a === "lift" ? 0 : (k % 2 ? Math.PI / 2 : -Math.PI / 2)} t={t} seed={80 + i * 5 + k} phase={a === "throw" ? throwPhase(80 + i * 5 + k, T_THROW, k % 2 ? 0.72 : 0.6) : k * 0.31} />)}
           <Pole a={[-5.2, 0.6, -0.8]} b={[-6.6, 6.2, -1.6]} r={0.045} m={m.wood} />
         </group>
       ))}

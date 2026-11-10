@@ -10,7 +10,7 @@ import { HAVE, addDetail, useModel } from "../../../steel/models";
 import { rnd } from "../../../steel/kit";
 import { DT, TexName, extrudeX, triMat } from "../../kit";
 import { Blocks } from "../works/common";
-import { APRON_L, BANK_X, BANK_Y, CREST_END, CREST_Y, FAR_X, NEAR_X, POND, POST_STEP, PROF, TAIL, TOE_Y, TOE_Z, US_D, US_K, US_X0, US_X1, VENT_SILL, VENT_W, VENT_X } from "./layout";
+import { APRON_L, BANK_X, BANK_Y, CREST_END, CREST_Y, FAR_X, NEAR_X, POND, POST_STEP, PROF, TAIL, TOE_Y, TOE_Z, US_D, US_H, US_K, US_X0, US_X1, VENT_SILL, VENT_W, VENT_X } from "./layout";
 
 const DM = "dowleswaram/models/";
 for (const n of ["undersluice", "country_boat", "stone_blocks", "basket"]) HAVE[DM + n] = true;
@@ -80,12 +80,12 @@ function apronGeo(x0: number, x1: number) {
   s.moveTo(z0, -0.8); s.lineTo(z0, TOE_Y - 0.25); s.lineTo(z0 + 2.5, TOE_Y - 0.45); s.lineTo(z0 + 5.5, TAIL - 0.15); s.lineTo(z1, 0.35); s.lineTo(z1 + 2.5, -0.3); s.lineTo(z1 + 2.5, -0.8); s.lineTo(z0, -0.8);
   return extrudeX(s, x0, x1);
 }
-export const CodeAnicut: React.FC<{ dt: DT; rockM: THREE.Material }> = ({ dt, rockM }) => {
+export const CodeAnicut: React.FC<{ dt: DT; rockM: THREE.Material; tint?: string; posts?: boolean }> = ({ dt, rockM, tint = "#E9D2B4", posts: showPosts = false }) => {   // no iron posts: in 1852 they were still only an estimate
   const m = useMemo(() => ({
-    skin: stoneTri(dt, "cutStone", 2.6, "#E9D2B4", 0.9, 2.2, 0.55, { vertexColors: true }),
+    skin: stoneTri(dt, "cutStone", 2.6, tint, 0.9, 2.2, 0.55, { vertexColors: true }),
     coping: stoneTri(dt, "cutStone", 1.6, "#DCC3A2", 1.0, 2.0, 0.5),
     iron: new THREE.MeshStandardMaterial({ color: "#2B2622", metalness: 0.35, roughness: 0.62, envMapIntensity: 0.5 }),
-  }), [dt]);
+  }), [dt, tint]);
   const geo = useMemo(() => ({ near: anicutGeo(NEAR_X, 0), far: anicutGeo(FAR_X, NEAR_X + 0.02), apNear: apronGeo(NEAR_X, -0.2), apFar: apronGeo(FAR_X, NEAR_X + 0.02) }), []);
   // coping course along the upstream edge (dressed blocks ~3 ft long) and the cast-iron posts every 8 ft
   const coping = useMemo(() => { const R = rnd(29), out: number[][] = []; for (let x = -0.5; x > NEAR_X; x -= 0.95) out.push([x, CREST_Y - 0.12, 0.32, 0.92, 0.3 + R() * 0.03, 0.62, (R() - 0.5) * 0.01]); return out; }, []);
@@ -105,7 +105,7 @@ export const CodeAnicut: React.FC<{ dt: DT; rockM: THREE.Material }> = ({ dt, ro
       <mesh geometry={geo.apNear} material={rockM} receiveShadow castShadow />
       <mesh geometry={geo.apFar} material={rockM} receiveShadow />
       <Blocks b={coping} m={m.coping} />
-      <primitive object={posts} />
+      {showPosts ? <primitive object={posts} /> : null}
     </>
   );
 };
@@ -125,7 +125,15 @@ export const StoneModel: React.FC<{ name: string; L: number; p: [number, number,
 };
 
 // the under-sluice (cutwaters upstream: the model has them at +z, so it is turned end for end), shutters, walls
-export const Sluice: React.FC<{ dt: DT; open: number[]; rubble: THREE.Material }> = ({ dt, open, rubble }) => {
+// the under-sluice as built (Walch plate 8, ref 11): a solid masonry block the height of the training wall, pierced at
+// bed level by a row of small round-arched vents about 6 ft high, timber gates on the upstream face
+export const VS = 0.55, VH = 1.95;   // vent sill and height (straight part + the round head)
+function lowSluiceGeo() {
+  const sh = new THREE.Shape(); sh.moveTo(US_X0, -1.2); sh.lineTo(US_X1, -1.2); sh.lineTo(US_X1, US_H); sh.lineTo(US_X0, US_H); sh.lineTo(US_X0, -1.2);
+  for (const x of VENT_X) { const r = VENT_W / 2, h = new THREE.Path(); h.moveTo(x - r, VS); h.lineTo(x - r, VS + VH - r); h.absarc(x, VS + VH - r, r, Math.PI, 0, true); h.lineTo(x + r, VS); h.lineTo(x - r, VS); sh.holes.push(h); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: US_D, bevelEnabled: false, curveSegments: 16 }); g.computeVertexNormals(); return g;
+}
+export const Sluice: React.FC<{ dt: DT; open: number[]; rubble: THREE.Material; low?: boolean }> = ({ dt, open, rubble, low = false }) => {
   const m = useMemo(() => ({
     wall: stoneTri(dt, "cutStone", 3.0, "#E8D2B6", 0.95),
     coping: stoneTri(dt, "cutStone", 1.6, "#D9C2A2", 1.1),
@@ -169,8 +177,20 @@ export const Sluice: React.FC<{ dt: DT; open: number[]; rubble: THREE.Material }
     return out;
   }, []);
   const shutterZ = US_D * 0.42, GH = POND + 0.6 - VENT_SILL;
+  const lowGeo = useMemo(() => lowSluiceGeo(), []);
   return (
     <>
+      {low ? <>
+        <mesh geometry={lowGeo} material={m.wall} castShadow receiveShadow />
+        {/* voussoir rings round each vent head and a coping along the top */}
+        {VENT_X.map((x) => <mesh key={x} position={[x, VS + VH - VENT_W / 2, US_D + 0.01]} material={m.quoin}><ringGeometry args={[VENT_W / 2, VENT_W / 2 + 0.38, 24, 1, 0, Math.PI]} /></mesh>)}
+        <mesh position={[(US_X0 + US_X1) / 2, US_H + 0.08, US_D / 2]} material={m.coping} castShadow receiveShadow><boxGeometry args={[US_X1 - US_X0 + 0.3, 0.16, US_D + 0.3]} /></mesh>
+        {/* timber gates on the upstream face: shut ones over their vent, open ones hauled up above it */}
+        {VENT_X.map((x, i) => { const up = open.includes(i), y0 = up ? VS + VH + 0.15 : VS - 0.05, hh = VH + 0.15; return <group key={i}>
+          <mesh position={[x, y0 + hh / 2, -0.12]} material={m.planks} castShadow receiveShadow><boxGeometry args={[VENT_W + 0.3, hh, 0.16]} /></mesh>
+          {[0.25, 0.5, 0.75].map((f) => <mesh key={f} position={[x, y0 + hh * f, -0.21]} material={m.iron}><boxGeometry args={[VENT_W + 0.2, 0.05, 0.02]} /></mesh>)}
+        </group>; })}
+      </> : <>
       <StoneModel name="undersluice" L={US_X1 - US_X0} p={[(US_X0 + US_X1) / 2, 0, (0.266 * US_K) / 2]} ry={Math.PI} detail={dt.cutStone[0]} tint="#B49C8C" />
       {/* timber shutters in cast-iron grooves: shut ones down on the sill, open ones hauled up clear of the water */}
       {VENT_X.map((x, i) => {
@@ -181,6 +201,7 @@ export const Sluice: React.FC<{ dt: DT; open: number[]; rubble: THREE.Material }
           {[-1, 1].map((sx) => <mesh key={sx} position={[x + sx * (VENT_W / 2 + 0.07), VENT_SILL + GH / 2, shutterZ]} material={m.iron} castShadow><boxGeometry args={[0.1, GH, 0.24]} /></mesh>)}
         </group>;
       })}
+      </>}
       <mesh geometry={divide} material={m.wall} castShadow receiveShadow />
       <mesh geometry={flank} material={rubble} castShadow receiveShadow />
       <Blocks b={flankQuoins} m={m.quoin} />

@@ -64,8 +64,8 @@ export const Sheet: React.FC<{ x0: number; x1: number; dx: number; t: number; li
     const a = streakTexture().clone(); a.needsUpdate = true; a.repeat.set(6, 1.2);
     const b = streakTexture().clone(); b.needsUpdate = true; b.repeat.set(8, 0.7); b.colorSpace = THREE.NoColorSpace;
     return {
-      body: new THREE.MeshStandardMaterial({ color: "#5E6C66", map: a, vertexColors: true, roughness: 0.06, metalness: 0, envMapIntensity: 1.25, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-      foam: new THREE.MeshStandardMaterial({ color: "#F4EFE4", alphaMap: b, vertexColors: true, roughness: 0.75, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      body: new THREE.MeshStandardMaterial({ color: "#56604E", map: a, vertexColors: true, roughness: 0.06, metalness: 0, envMapIntensity: 1.25, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      foam: new THREE.MeshStandardMaterial({ color: "#EDE6D8", alphaMap: b, vertexColors: true, roughness: 0.75, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     };
   }, []);
   body.map!.offset.set(seed * 0.21, -(t * 3.2) / 5); foam.alphaMap!.offset.set(seed * 0.37, -(t * 3.8) / 5);

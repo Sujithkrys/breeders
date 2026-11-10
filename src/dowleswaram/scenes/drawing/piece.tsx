@@ -28,17 +28,17 @@ function roughGeo(k: number) {
     let g: THREE.BufferGeometry = new THREE.BoxGeometry(1, 1, 1, 7, 3, 4);
     g.deleteAttribute("normal"); g.deleteAttribute("uv"); g = mergeVertices(g);
     const p = g.attributes.position as THREE.BufferAttribute, ph = [R() * 9, R() * 9, R() * 9, R() * 9];
-    const chip = Array.from({ length: 8 }, () => 0.04 + R() * 0.12);
+    const chip = Array.from({ length: 8 }, () => 0.02 + R() * 0.06);
     for (let i = 0; i < p.count; i++) {
       let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       const ex = Math.abs(x) > 0.49, ey = Math.abs(y) > 0.49, ez = Math.abs(z) > 0.49;
       const corner = (x > 0 ? 1 : 0) + (y > 0 ? 2 : 0) + (z > 0 ? 4 : 0);
       if ((ex ? 1 : 0) + (ey ? 1 : 0) + (ez ? 1 : 0) >= 2) {        // knock the arrises back, more at some corners
-        const c = 0.05 + chip[corner] * 0.6;
+        const c = 0.03 + chip[corner] * 0.5;
         if (ex) x *= 1 - c * (ey || ez ? 1 : 0); if (ey) y *= 1 - c * 1.4; if (ez) z *= 1 - c * (ex || ey ? 1 : 0);
       }
       const n = Math.sin(x * 7 + ph[0]) * Math.sin(z * 6 + ph[1]) * 0.5 + Math.sin(x * 15 + z * 11 + ph[2]) * 0.3 + Math.sin(x * 3.3 - z * 4.1 + ph[3]) * 0.4;
-      if (ey && y > 0) y += n * 0.05 - 0.02;                       // the dressed top: gently uneven
+      if (ey && y > 0) y += n * 0.025 - 0.01;                       // the dressed top: gently uneven
       else if (ez) z *= 1 + n * 0.025; else if (ex) x *= 1 + n * 0.02;
       p.setXYZ(i, x, y, z);
     }
@@ -59,10 +59,10 @@ export const RoughBlocks: React.FC<{ courses: Course[]; x0: number; x1: number; 
     courses.forEach((c) => {
       let x = x0 - R() * 0.9;
       while (x < x1) {
-        const L = 0.55 + Math.pow(R(), 1.4) * 1.5, gap = 0.03 + R() * 0.025;
+        const L = 0.55 + Math.pow(R(), 1.4) * 1.5, gap = 0.014 + R() * 0.012;
         const xa = Math.max(x0, x), xe = Math.min(x1, x + L), Lr = xe - xa - gap;
         if (Lr > 0.14) {
-          const th = c.th * (0.9 + R() * 0.15), wv = c.w - 0.03 - R() * 0.03;
+          const th = c.th * (0.9 + R() * 0.15), wv = c.w - 0.015 - R() * 0.015;
           o.position.set((xa + xe - gap) / 2, c.y + (R() - 0.4) * 0.03, c.z + (R() - 0.5) * 0.03);
           o.rotation.set(c.phi + (R() - 0.5) * 0.03, (R() - 0.5) * 0.025, (R() - 0.5) * 0.02); o.updateMatrix();
           inner.position.set(0, -th / 2, 0); inner.scale.set(Lr, th, wv); inner.updateMatrix();
@@ -84,7 +84,7 @@ export type Offsets = Partial<Record<Part, P3>>;
 export const TALUS_END = Z_TOE + 9;                     // the talus is cut short here (the full apron runs ~75 ft)
 const CREST_N = 10;                                    // COURSES[0..9] = coping + 9 crest courses; the rest = the slope
 const curve = (z0: number, z1: number, n: number, f: (z: number) => number, dy = 0): P2[] => Array.from({ length: n + 1 }, (_, i) => { const z = z0 + ((z1 - z0) * i) / n; return [z, f(z) + dy]; });
-export const APRON_SHAPE: P2[] = [[Z_TOE, -0.05], [Z_TOE, TOE_Y - 0.06], ...curve(Z_TOE + 0.4, TALUS_END, 16, (z) => apronY(z) - 0.12), [TALUS_END + 0.8, -0.05]];
+export const APRON_SHAPE: P2[] = [[Z_TOE, -0.05], [Z_TOE, TOE_Y - 0.06], ...curve(Z_TOE + 0.4, TALUS_END, 16, (z) => apronY(z) - 0.4), [TALUS_END + 0.8, -0.05]];
 // the whole outline of the section as drawn: front well, front wall, crest, slope, toe wall, rear well, the base
 export const OUTLINE: P2[] = [
   [WELLS.front - WELLS.r, -WELL_DEPTH], [-FRONT.foot, FRONT.foot], [0, FRONT.foot], [0, CREST_Y + 0.28],
@@ -108,6 +108,9 @@ export const AnicutPiece: React.FC<{
     const wellH = WELL_DEPTH - 0.2, n = Math.max(1, Math.round(len / WELL_D));
     return {
       front: ex(SHAPES.front), skin: ex(SHAPES.skin), locked: ex(SHAPES.locked), apron: ex(APRON_SHAPE),
+      // the lime mortar bed under the cut-stone cover (shows in the joints): crest, and down the slope
+      bedCrest: ex([[0.02, CREST_Y - 0.3048 - 0.02], [Z_CREST, CREST_Y - 0.3048 - 0.02], [Z_CREST, CREST_Y - 0.09], [0.02, CREST_Y - 0.09]]),
+      bedSlope: ex([...curve(Z_CREST, Z_TOE - 0.02, 24, slopeY, -0.3048 - 0.02), ...curve(Z_TOE - 0.02, Z_CREST, 24, slopeY, -0.09)]),
       bedUp: ex([[-2.2, -WELL_DEPTH], [WELLS.front - WELLS.r, -WELL_DEPTH], [WELLS.front - WELLS.r, 0], [-2.2, 0]]),
       bedDown: ex([[WELLS.rear + WELLS.r, -WELL_DEPTH], [TALUS_END + 1.2, -WELL_DEPTH], [TALUS_END + 1.2, -0.05], [WELLS.rear + WELLS.r, -0.05]]),
       half: { ring: ringGeo(WELLS.r, WELLS.rI, wellH, -Math.PI / 2, Math.PI / 2), fill: ringGeo(WELLS.rI, 0, WELL_DEPTH, -Math.PI / 2, Math.PI / 2), curb: ringGeo(WELLS.r, WELLS.rI - 0.06, 0.2, -Math.PI / 2, Math.PI / 2) },
@@ -117,7 +120,7 @@ export const AnicutPiece: React.FC<{
   }, [len]);
   const crestC = useMemo(() => COURSES.slice(0, CREST_N), []), slopeC = useMemo(() => COURSES.slice(CREST_N), []);
   const top = useMemo(() => (_x: number, z: number) => apronY(z), []);
-  const keep = useMemo(() => (x: number, _z: number, r: number) => x - r * 1.1 > 0 && x + r * 0.6 < len, [len]);
+  const keep = useMemo(() => (x: number, _z: number, r: number) => x - r * 0.6 > 0 && x + r * 0.4 < len, [len]);
   const o = (p: Part): P3 => off[p] ?? [0, 0, 0];
   const show = (p: Part) => !skip.includes(p);
   return (
@@ -151,12 +154,12 @@ export const AnicutPiece: React.FC<{
           <RubbleFace pts={SHAPES.skin} h={[0.16, 0.36]} len={[1.0, 2.8]} m={M.rubble} seed={11 + seed} rough={0.18} />
         </group>
       ) : null}
-      {show("crest") ? <group position={o("crest")}><RoughBlocks courses={crestC} x0={0} x1={len} m={M.stone} seed={4 + seed} /></group> : null}
-      {show("slope") ? <group position={o("slope")}><RoughBlocks courses={slopeC} x0={0} x1={len} m={M.stone} seed={6 + seed} /></group> : null}
+      {show("crest") ? <group position={o("crest")}><RoughBlocks courses={crestC} x0={0} x1={len} m={M.stone} seed={4 + seed} /><mesh geometry={g.bedCrest} material={M.lime} receiveShadow castShadow /></group> : null}
+      {show("slope") ? <group position={o("slope")}><RoughBlocks courses={slopeC} x0={0} x1={len} m={M.stone} seed={6 + seed} /><mesh geometry={g.bedSlope} material={M.lime} receiveShadow castShadow /></group> : null}
       {show("talus") ? (
         <group position={o("talus")}>
           <mesh geometry={g.apron} material={M.rock} castShadow receiveShadow />
-          <Rocks n={nRocks} x0={0} x1={len} z0={Z_TOE + 0.2} z1={TALUS_END} top={top} s={[0.16, 0.45]} m={M.rock} seed={9 + seed} keep={keep} />
+          <Rocks n={nRocks} x0={0} x1={len} z0={Z_TOE + 0.2} z1={TALUS_END} top={top} s={[0.32, 0.85]} m={M.rock} seed={9 + seed} keep={keep} />
         </group>
       ) : null}
     </>

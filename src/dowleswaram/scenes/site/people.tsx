@@ -446,7 +446,7 @@ const TURBANS = [null, "#8E2A22", "#C4682C", "#A8442E", "#D8CFC0", "#7A4A30"] as
 const DHOTIS = ["#FFFFFF", "#F2E8DA", "#E2D3BE", "#FFF6EA", "#D8C6AE"];
 export type ManP = { a: Action; at: P3; ry: number; seed: number; phase?: number; s?: number; tint?: { dhoti?: string; turban?: string | null }; prop?: boolean; speed?: number };
 export const T0 = 3;   // the look's own moment: each man stands at `at` then (walkers keep walking along their facing)
-const kOf = (seed: number) => fr(Math.sin(seed * 12.9898 + 4.1) * 43758.5453);
+export const kOf = (seed: number) => fr(Math.sin(seed * 12.9898 + 4.1) * 43758.5453);
 export const Men: React.FC<{ list: ManP[]; t: number; w: WorkMats }> = ({ list, t, w }) => {
   const [handle] = useState(() => delayRender("site men", { timeoutInMilliseconds: 300000 }));
   const { advance } = useThree();

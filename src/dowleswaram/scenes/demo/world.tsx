@@ -16,7 +16,7 @@ import { ripple, samples } from "./kit";
 
 export const XF = 240;            // the far bank (across the river)
 export const AZ = 2.55;           // the sun: low, behind the camera's right shoulder, so the cut face is lit
-export const ZR = 420;            // how far the river runs up and downstream of the cut
+export const ZR = 1200;           // how far the river runs up and downstream of the cut
 export const DEEP = -60;          // the bottom of the cut
 
 export const useSun = (ka: KalA) => useMemo(() => sunDir(ka, AZ, 0.38), [ka]);
@@ -60,7 +60,7 @@ export const FarBank: React.FC = () => {
 // it out to +-ZR; down to DEEP; from the cut (x = 0) across to the far bank
 export function bedTop(top: P2[]): P2[] {
   const z0 = top[0][0], z1 = top[top.length - 1][0];
-  return [...samples(-ZR, z0 - 4, ripple, 2), ...samples(z0 - 4 + 0.1, z0 - 0.05, ripple, 0.1), ...top, ...samples(z1 + 0.05, z1 + 4, ripple, 0.1), ...samples(z1 + 4.1, ZR, ripple, 2)];
+  return [...samples(-ZR, z0 - 40, ripple, 4), ...samples(z0 - 39.5, z0 - 4, ripple, 0.5), ...samples(z0 - 4 + 0.1, z0 - 0.05, ripple, 0.1), ...top, ...samples(z1 + 0.05, z1 + 4, ripple, 0.1), ...samples(z1 + 4.5, z1 + 40, ripple, 0.5), ...samples(z1 + 40.5, ZR, ripple, 4)];
 }
 export const Ground: React.FC<{ top: P2[]; m: THREE.Material; x1?: number }> = ({ top, m, x1 = XF + 2 }) => {
   const key = top.map((p) => p.join()).join("|");
@@ -80,3 +80,18 @@ export const Boat: React.FC<{ p: [number, number, number]; ry: number; t: number
     <Pole a={[-L * 0.46, 0.6, 0.3]} b={[-L * 0.64, 5.2, 0.8]} r={0.04} m={poleM} />
   </group>
 );
+
+// ---------- life beyond the cut: a dry sandbank (lanka) in the river with a few people watching from it, birds ----------
+// (people only ever on dry sand, never in the water: placed by fractions u, w of the bank's half-length / half-width,
+// well inside its waterline)
+export const Shoal: React.FC<{ c: [number, number, number]; s: [number, number, number]; t: number; people?: [number, number, number, string?][] }> = ({ c, s, t, people = [] }) => {
+  const m = useMemo(() => new THREE.MeshStandardMaterial({ color: "#D8C6A4", roughness: 0.95, metalness: 0, envMapIntensity: 0.6 }), []);
+  const topY = (x: number, z: number) => c[1] + s[1] * Math.sqrt(Math.max(0, 1 - ((x - c[0]) / s[0]) ** 2 - ((z - c[2]) / s[2]) ** 2));
+  return (
+    <>
+      <mesh material={m} position={c} scale={s} receiveShadow castShadow><sphereGeometry args={[1, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
+      {people.map(([u, w, ry, a], i) => { const x = c[0] + u * s[0], z = c[2] + w * s[2]; return <Labourer key={i} action={(a as "idle" | "carry" | "walk") ?? "idle"} p={[x, topY(x, z), z]} ry={ry} t={t} seed={i * 3 + 1} phase={i * 0.37} tint={i % 3 === 1 ? { turban: "#8E2A22" } : i % 3 === 2 ? { dhoti: "#D8CBB0", turban: null } : undefined} />; })}
+    </>
+  );
+};
+export { Birds } from "../hero/birds";

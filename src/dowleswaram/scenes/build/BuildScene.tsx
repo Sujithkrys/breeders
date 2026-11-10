@@ -9,36 +9,39 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { rnd } from "../../../steel/kit";
 import { Model } from "../../../steel/models";
 import { Plume } from "../../../steel/life";
-import { Heap } from "../../../steel/world";
 import { KalLight, RealWater, sunDir } from "../../../kaleshwaram/env";
 import { SceneProps, triMat } from "../../kit";
 import { Palmyras } from "../hero/palms";
 import { Birds } from "../hero/birds";
 import { Action } from "../site/people";
 import { FlowRibbon } from "../site/water";
-import { Bags, CLOTH, Grass, LevelTripod, Men, ManP, RangingRods, ShapeWater, Staff, TURB, matMaterial, sandMat, useSiteMats } from "../site/common";
+import { Bags, CLOTH, Grass, Hut, LevelTripod, Men, ManP, RangingRods, ShapeWater, Staff, TURB, matMaterial, sandMat, useSiteMats } from "../site/common";
 import { HeadBasket, Pole, Rocks as Pile, Blocks as LooseBlocks, pilePts, stackBlocks } from "../works/common";
 import { APRON_END, COURSES, CREST_Y, SHAPES, WELL_DEPTH, Z_CREST, Z_TOE, apronY, useAnicutMats } from "../section/anicut";
-import { hook, masonryMat, strataSand } from "../section/mats";
+import { hook, masonryMat, stoneMat, strataSand } from "../section/mats";
 import { Blocks, BrickStack, DimLine, EdgeLine, Fill, GlowLine, P2, P3, Rocks, RubbleFace, faceX, poly, ringGeo } from "../section/parts";
 import { POND, Sheet, TAIL, ToeFoam } from "./water";
-import { BUND_X, CH0, CH1, FAR1, Fronts, LN, NW, PIT, R0, RI, ROWS, S, SEC, WATER, bedH, chX, clipY, fronts, groundH, pitH, ss, yRange } from "./world";
+import { CH0, DRAIN_Z, CH1, FAR1, FARB, W0, XB, XS, ZD, ZU, islandX, onLanka, Fronts, LN, NW, PIT, R0, RI, ROWS, S, SEC, WATER, bedH, chX, clipY, fronts, groundH, pitH, ss, yRange } from "./world";
 
+const BLEN: [number, number] = [0.6, 1.0];
 const TOP = CREST_Y - 4 * 0.3048;   // top of the front wall = underside of the skin (2.44 m)
+const PUDDLES: [number, number, number][] = [[-1.6, 2.4, 0.5], [-2.4, 7.5, 0.7], [-1.3, 12.0, 0.45], [-4.5, 4.6, 0.35], [-3.2, 16.5, 0.6]];   // seepage on the pit floor
 
 // ---------- ground ----------
-const Ground: React.FC<{ s: number; x0: number; x1: number; z0: number; z1: number; dx: number; m: THREE.Material }> = ({ s, x0, x1, z0, z1, dx, m }) => {
+const Ground: React.FC<{ s: number; x0: number; x1: number; z0: number; z1: number; dx: number; m: THREE.Material; pit?: boolean }> = ({ s, x0, x1, z0, z1, dx, m, pit }) => {
   const geo = useMemo(() => {
     const NX = Math.round((x1 - x0) / dx), NZ = Math.round((z1 - z0) / dx);
     const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, NX, NZ); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
     const p = g.attributes.position, c = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), z = p.getZ(i), y = groundH(x, z, s); p.setY(i, y);
-      const wet = Math.max(1 - ss(WATER + 0.05, WATER + 0.5, y), 0.45 * ss(-0.4, -2.0, y)), k = 1 - 0.34 * wet;
-      c.set([k, k * 0.96, k * 0.91], i * 3);
+      const x = p.getX(i), z = p.getZ(i), y = pit ? pitH(x, z, s) : groundH(x, z, s); p.setY(i, y);
+      const blot = ss(0.35, 0.95, (0.5 + 0.5 * Math.sin(x * 0.13 + z * 0.21 + 1.3) * Math.sin(x * 0.071 - z * 0.113)) * (0.7 + 0.3 * Math.sin(x * 0.9 + z * 0.6)));
+      const nearPit = Math.exp(-Math.pow(Math.max(0, Math.hypot(Math.max(0, x - 1), Math.max(0, PIT.z0 - z, z - PIT.z1)) - 0) / 6, 2)) * ss(-26, -10, x);
+      const wet = Math.max(1 - ss(WATER + 0.05, WATER + 0.5, y), 0.5 * ss(-0.4, -2.0, y), 0.22 * blot, 0.3 * nearPit), k = 1 - 0.36 * wet;
+      c.set([k, k * 0.95, k * 0.89], i * 3);
     }
     g.setAttribute("color", new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); return g;
-  }, [s, x0, x1, z0, z1, dx]);
+  }, [s, x0, x1, z0, z1, dx, pit]);
   return <mesh geometry={geo} material={m} receiveShadow />;
 };
 // the riverbed's sand with the sinking wells' mouths opened and the wells-to-be marked out in lime rings
@@ -48,7 +51,7 @@ function groundMat(dt: SceneProps["dt"], f: Fronts) {
     uMark: { value: new THREE.Vector4(f.wellsF + f.sinkZ - 0.01, f.marks, f.wellsR + f.sinkZ - 0.01, f.marks) },
     uRows: { value: new THREE.Vector2(ROWS[0], ROWS[1]) }, uWS: { value: new THREE.Vector3(S, RI, R0) },
   };
-  return hook(sandMat(dt, 2.4, "#CFB993", 0.5), {
+  return hook(sandMat(dt, 2.4, "#E0B97E", 0.6), {
     key: "bld-ground", uniforms: u,
     common: "uniform vec4 uHole; uniform vec4 uMark; uniform vec2 uRows; uniform vec3 uWS;",
     color: `{
@@ -115,7 +118,7 @@ const Wells: React.FC<WellsP> = ({ f, s, cut, brick, fill, sand, timber }) => {
     const rings: THREE.Matrix4[] = [], tops: THREE.Matrix4[] = [], digs: THREE.Matrix4[] = [], o = new THREE.Object3D();
     ROWS.forEach((z, r) => {
       const W = r === 0 ? f.wellsF : f.wellsR, cover = r === 0 ? f.front : f.curtain;
-      for (let i = cut ? 1 : 0; i < NW; i++) {
+      for (let i = cut ? 1 : W0; i < NW; i++) {
         const x = i * S; if (x + R0 < cover - 0.5) continue;
         if (x <= W) {
           o.position.set(x, -0.25, z); o.scale.set(1, 0.31, 1); o.updateMatrix(); rings.push(o.matrix.clone());
@@ -143,21 +146,6 @@ const Wells: React.FC<WellsP> = ({ f, s, cut, brick, fill, sand, timber }) => {
   </>;
 };
 
-// cast-iron grooved posts along the crest's upstream edge, 8 ft apart
-const Posts: React.FC<{ x0: number; x1: number; m: THREE.Material }> = ({ x0, x1, m }) => {
-  const mesh = useMemo(() => {
-    const st = 8 * 0.3048, n = Math.max(0, Math.floor((x1 - x0) / st)), im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), m, Math.max(1, n * 2)), o = new THREE.Object3D();
-    im.count = n * 2;
-    for (let i = 0; i < n; i++) {
-      const x = x0 + 0.35 + i * st;
-      o.position.set(x, CREST_Y + 0.14 + 0.3, 0.3); o.scale.set(0.11, 0.6, 0.05); o.updateMatrix(); im.setMatrixAt(i * 2, o.matrix);
-      o.position.set(x, CREST_Y + 0.14 + 0.3, 0.36); o.scale.set(0.035, 0.6, 0.12); o.updateMatrix(); im.setMatrixAt(i * 2 + 1, o.matrix);
-    }
-    im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); return im;
-  }, [x0, x1, m]);
-  return <primitive object={mesh} />;
-};
-
 // a palmyra sheer-legs (three poles to an apex) with a rope and basket hanging from it
 const SheerLegs: React.FC<{ at: P3; h: number; hang: number; m: THREE.Material; rope: THREE.Material; basket: THREE.Material; fill?: THREE.Material; rot?: number }> = ({ at, h, hang, m, rope, basket, fill, rot = 0 }) => {
   const apex: P3 = [at[0], at[1] + h, at[2]];
@@ -178,19 +166,22 @@ const HeadBasketLike: React.FC<{ m: THREE.Material; fill?: THREE.Material }> = (
 export const buildScene = (stage: number): React.FC<SceneProps> => {
   const Comp: React.FC<SceneProps> = ({ sa, ka, dt, cam, t, L }) => {
     const s = stage, f = useMemo(() => fronts(s), []);
-    const cut = s >= 1.9 && s < 7.95, done = s >= 7.95;
-    const X0 = done ? -110 : 0;
+    const cut = false, done = s >= 7.95;
+    const X0 = XS;   // the anicut runs out of the island
     const FX = (v: number) => (done ? LN : v);   // fronts (stage 8: everything to the end of the detailed stretch)
     const az = L.az ?? 2.35, sun = useMemo(() => sunDir(ka, az, 0.32), [ka, az]);
     const m = useSiteMats(sa, dt);
     const A = useAnicutMats(sa, dt, [0, 0, 0], "#EAD6B8", { wetK: 0.45, deepK: 1.0, key: "-bld" });
     const M = useMemo(() => ({
       ground: groundMat(dt, f),
-      face: strataSand(dt, { wl: PIT.F + 0.45, key: "bld-face", dryLift: 1.0, sat: 0.85, tint: "#EACDA4", wetK: 0.55, deepK: 1.0 }),
+      face: strataSand(dt, { wl: PIT.F + 0.45, key: "bld-face", dryLift: 1.0, sat: 0.55, tint: "#FFFFFF", wetK: 0.6, deepK: 1.0 }),
       inner: strataSand(dt, { wl: 5, key: "bld-inner", sat: 0.85, tint: "#C9B08E" }),
-      spoil: hook(triMat(dt, "wetSand", 1.6, "#FFFFFF", 0.8), { key: "bld-spoil", color: "{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.74, 0.63, 0.48) * (0.5 + 3.2 * l); }" }),
-      locked: strataSand(dt, { wl: PIT.F + 0.25, key: "bld-lock", dryLift: 1.0, sat: 0.85, tint: "#F0D2A8", wetK: 0.5, deepK: 1.0, glow: [0, 0, 0] }),
-      rubbleTop: masonryMat(sa.rock.map, { cell: 0.26, joint: 0.04, asp: 1.6, key: "bld-rubble", seed: 5, mortar: "#DCD0B8", pal: ["#B89E80", "#A08568", "#C9B293", "#8E7C68"], bump: 0.55 }),
+      spoil: sandMat(dt, 1.6, "#BCA27E", 0.5),
+      farStone: triMat(dt, "cutStone", 2.6, "#E6C8A2", 0.9),
+      cutStone: stoneMat(sa, dt, "#F2D29A", 1.6, 0.6),
+      rut: new THREE.MeshStandardMaterial({ color: "#8E7556", roughness: 1, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      locked: strataSand(dt, { wl: PIT.F + 0.25, key: "bld-lock", dryLift: 1.0, sat: 0.7, tint: "#FFFFFF", wetK: 0.5, deepK: 1.0, glow: [0, 0, 0] }),
+      rubbleTop: masonryMat(sa.rock.map, { cell: 0.3, joint: 0.05, asp: 1.5, key: "bld-rubble", seed: 5, mortar: "#EEE6D2", pal: ["#CDA86E", "#B8925C", "#DDBD86", "#A68456"], bump: 0.8 }),
       wellTop: triMat(dt, "rubble", 0.8, "#CDB497", 0.9),
       timber: triMat(dt, "bark", 0.5, "#9C7E5E", 1),
       pole: triMat(dt, "bark", 0.6, "#8A7256", 1.1),
@@ -199,7 +190,10 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
       string: new THREE.MeshStandardMaterial({ color: "#F4F0E6", roughness: 0.8 }),
       limeHeap: triMat(dt, "wetSand", 1.2, "#FFFFFF", 0.5, { color: new THREE.Color(2.4, 2.35, 2.2) }),
       mat: matMaterial(m, [0.5, 0.5], "#E2D4B8"),
+      puddle: new THREE.MeshPhysicalMaterial({ color: "#3A433A", roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 0.9 }),
     }), [dt, f, m, sa]);
+    // the damp-sand photo is dark: lift the cut faces to a pale river-sand tan
+    M.face.color.setRGB(3.9, 3.75, 4.1); M.locked.color.setRGB(3.0, 2.8, 2.9);
     // the locked sand glows a little in the stage where it goes in
     (M.locked.userData.u.uGlow.value as THREE.Color).setRGB(s >= 3.9 && s < 4.6 ? 0.28 : 0, s >= 3.9 && s < 4.6 ? 0.15 : 0, s >= 3.9 && s < 4.6 ? 0.04 : 0);
     const g = (x: number, z: number) => groundH(x, z, s);
@@ -210,22 +204,30 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
     const people = useMemo(() => {
       const R = rnd(11 + Math.round(s * 10)), out: ManP[] = [];
       const tint = () => ({ dhoti: CLOTH[Math.floor(R() * 5)], turban: TURB[Math.floor(R() * TURB.length)] });
-      const add = (a: Action, x: number, z: number, ry: number, y?: number, ph?: number) => out.push({ a, at: [x, y ?? g(x, z), z], ry, seed: out.length + 5, phase: ph ?? R(), tint: tint() });
+      // 1847 (stages 0-2): men, women and children at work; from 1848 the workers are men
+      const SARI = ["#B8573A", "#8C5A7A", "#C9A050", "#A84C5E", "#6E7A8C"];
+      const add = (a: Action, x: number, z: number, ry: number, y?: number, ph?: number) => {
+        const w = s < 2.5 && R() < 0.3, kid = s < 2.5 && !w && (a === "carry" || a === "walk" || a === "idle") && R() < 0.22, c = SARI[Math.floor(R() * SARI.length)];
+        out.push({ a, at: [x, y ?? g(x, z), z], ry, seed: out.length + 5, phase: ph ?? R(), tint: w ? { dhoti: c, turban: c } : tint(), s: kid ? 0.68 : w ? 0.94 : 1 });
+      };
       if (s < 0.5) {
         // the survey party: the level and its observer, the field book, a peg being driven, the staff down the line
-        add("idle", -1.6, 1.85, Math.PI / 2 + 0.25, undefined, 0.1);
-        add("idle", -3.4, 0.6, 1.2, undefined, 0.5);
-        add("hammer", 7.8, -0.62, 0.0);
-        add("idle", 16.1, 0.42, -Math.PI / 2 - 0.2);
-        add("walk", 24, -1.3, Math.PI / 2 - 0.05);
-        add("idle", 4.2, 14.3, -2.4);
-        add("hammer", 11.5, Z_TOE - 0.62, 0.05);
-        add("walk", 36, 15.2, -Math.PI / 2 + 0.1);
+        add("idle", -11, 1.05, Math.PI / 2 + 0.15, undefined, 0.1);
+        add("idle", -13.2, 1.9, 1.0, undefined, 0.5);
+        add("idle", -12.4, -1.3, 0.6, undefined, 0.8);
+        add("hammer", 1.8, -0.62, 0.0);
+        add("idle", 6.1, 0.42, -Math.PI / 2 - 0.2);
+        add("walk", 14, -1.3, Math.PI / 2 - 0.05);
+        add("hammer", 4.2, Z_TOE - 0.62, 0.05);
+        add("walk", 20, 15.2, -Math.PI / 2 + 0.1);
+        add("idle", -17.5, 9.5, 2.4); add("lift", -15.8, 10.6, -2.2);
       } else if (s < 1.5) {
         // the bund: sand carried along its top, stakes driven on the water side; rings marked out; bricks arriving
-        for (let k = 0; k < 9; k++) { const z = -26 + k * 6.5 + R() * 2, x = BUND_X + 0.5 * chX(z) - 0.3; add(k % 3 === 2 ? "walk" : "carry", x, z, k % 3 === 2 ? Math.PI : 0, 1.45); }
-        for (let k = 0; k < 4; k++) { const z = -14 + k * 11, x = BUND_X + 0.5 * chX(z) + 0.6; add("hammer", x, z, Math.PI / 2, 1.38); }
+        for (let k = 0; k < 9; k++) { const x = -12 + k * 8 + R() * 2; add(k % 3 === 2 ? "walk" : "carry", x, ZU, k % 3 === 2 ? -Math.PI / 2 : Math.PI / 2, 1.45); }
+        for (let k = 0; k < 4; k++) add("hammer", 2 + k * 14, ZU - 0.6, Math.PI, 1.38);
         for (let k = 0; k < 7; k++) { const x = 6 + k * 7.5 + R() * 2, z = k % 2 ? ROWS[0] - 1.3 : ROWS[1] + 1.3; add(k % 3 ? "dig" : "idle", x, z, k % 2 ? 0.2 : Math.PI - 0.2); }
+        add("lift", -13.4, 7.2, -2.0); add("carry", -9, 3.5, Math.PI / 2 - 0.1, undefined, 0.2); add("carry", -6, 9.5, Math.PI / 2 + 0.1, undefined, 0.6); add("walk", -4, 6.0, -Math.PI / 2);
+        add("dig", -0.3, ROWS[0] - 1.25, 0.1); add("idle", 1.9, ROWS[1] + 1.4, Math.PI - 0.3);
         for (let k = 0; k < 10; k++) { const x = 4 + R() * 50, z = -8 + R() * 30; if (Math.abs(z - ROWS[0]) < 1.4 || Math.abs(z - ROWS[1]) < 1.4) continue; add(R() < 0.6 ? "carry" : "walk", x, z, R() < 0.5 ? Math.PI / 2 : -Math.PI / 2); }
       } else if (s < 2.5) {
         // wells sinking: diggers inside, haulers on the ropes, spoil carried off; crews in the pit
@@ -279,9 +281,20 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
         for (let k = 0; k < 7; k++) { const z = Z_TOE + 2 + k * 2.8, x = T - 2 + (k % 2) * 3; add(k % 2 ? "throw" : "lift", x, z, Math.PI / 2 + (R() - 0.5) * 0.6, apronY(z) * 0.6 + 0.3); }
         for (let k = 0; k < 8; k++) add("carry", T + 4 + R() * 18, Z_TOE + 3 + R() * 18, -Math.PI / 2 + (R() - 0.5) * 0.4);
         for (let k = 0; k < 5; k++) add("walk", 2 + k * 8 + R(), 3.6, Math.PI / 2, CREST_Y);
-        for (let k = 0; k < 6; k++) add(k % 2 ? "throw" : "pull", CH0 - 1.8 + (k % 3) * 0.5, -2 + k * 1.9, Math.PI / 2, 1.45);
+        for (let k = 0; k < 5; k++) add(k % 2 ? "throw" : "lift", LN - 1.2 - (k % 2) * 0.8, 0.9 + k * 1.0, Math.PI / 2, CREST_Y);
         for (let k = 0; k < 5; k++) add("carry", LN - 6 + R() * 4, -6 - k * 2.5, Math.PI / 2 + 0.2);
+        // the gap is closed from boats and from both finished ends (nobody in the water)
+        add("throw", CH0 + 5.8, -6.5, Math.PI / 2 + 0.3, WATER + 0.25); add("lift", CH0 + 8.2, -6.4, Math.PI / 2, WATER + 0.25);
+        add("throw", CH0 + 16, 8.5, Math.PI - 0.3, WATER + 0.25); add("idle", CH0 + 18.6, 8.4, -Math.PI / 2, WATER + 0.25);
+        for (let k = 0; k < 4; k++) add(k % 2 ? "throw" : "lift", CH1 + 2.0 + (k % 2) * 0.8, 0.9 + k * 1.1, -Math.PI / 2, CREST_Y);
       }
+      // close to camera: a crew passing along the cart track at the head of the works
+      if (s >= 0.8 && s < 7.95) {
+        add("carry", -30.5, 16.2, Math.PI / 2 - 0.1, undefined, 0.1); add("carry", -32.2, 14.6, Math.PI / 2 - 0.05, undefined, 0.45);
+        add("walk", -28.6, 18.0, -Math.PI / 2 - 0.2, undefined, 0.7); add(s < 2.5 ? "lift" : "hammer", -29.4, 12.6, 0.9);
+        add("carry", -19.5, 12.2, Math.PI / 2 - 0.15, undefined, 0.3); add("walk", -17.2, 15.0, -Math.PI / 2 - 0.2, undefined, 0.6);
+      }
+      if (done) { add("idle", -30.2, 15.4, Math.PI / 2 - 0.3); add("idle", -31.0, 16.4, Math.PI / 2 - 0.1, undefined, 0.5); }
       // the pit at the near end: men squaring the cut face, spoil carried off up the pit side
       if (cut) {
         for (let k = 0; k < 3; k++) add("dig", -0.9 - R() * 0.4, 3 + k * 3.6 + R(), Math.PI / 2 + (R() - 0.5) * 0.5);
@@ -301,50 +314,67 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
       return out.map(([x, y, z, sz]) => [x, y + g(x, z), z, sz]);
     }, []);
     const blocks = useMemo(() => (s >= 4.5 && s < 6.5 ? [...stackBlocks([fr.cover + 3.5, CREST_Y, 2.2], 2, 3, 2, 0.75, 0.3, 0.5, 3, 0.02), ...stackBlocks([fr.cover + 7, g(fr.cover + 7, -4.4), -4.4], 2, 3, 3, 0.75, 0.3, 0.5, 4, 0.1), ...stackBlocks([fr.cover + 12, g(fr.cover + 12, -5), -5], 2, 4, 2, 0.75, 0.3, 0.5, 5, -0.05)] : []), []);
-    const rods = useMemo(() => { const out: P3[] = []; for (let x = -2; x < 450; x += 10) if (s < 1.5 || x > CH0 - 2) out.push([x, Math.max(g(x, 0), WATER - 0.3), 0]); return out; }, []);
+    const fgPile = useMemo(() => (s >= 0.8 ? pilePts([-31.2, 0, 12.6], 1.5, s < 2.5 ? 0.6 : 0.9, 140, 41, 0.14, 0.3).map(([x, y, z, sz]) => [x, y + g(x, z), z, sz]) : []), []);
+    const rods = useMemo(() => { const out: P3[] = []; for (let x = -2; x < 640; x += 10) { const y = g(x, 0); if (y > WATER + 0.05) out.push([x, y, 0]); } return out; }, []);
     const pegs = useMemo(() => {
       if (s >= 2.5) return null;
-      const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.025, 0.03, 0.42, 6), M.timber, 2 * NW), o = new THREE.Object3D(); let n = 0;
-      ROWS.forEach((z) => { for (let i = 0; i < NW; i++) { const x = i * S; if (s >= 1.5 && x < f.wellsF + f.sinkZ + 1) continue; o.position.set(x, g(x, z) + 0.12, z); o.rotation.set(Math.sin(i * 1.3) * 0.08, 0, Math.sin(i * 2.1) * 0.08); o.updateMatrix(); im.setMatrixAt(n++, o.matrix); } });
+      const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.025, 0.03, 0.42, 6), M.timber, 2 * (NW - W0)), o = new THREE.Object3D(); let n = 0;
+      ROWS.forEach((z) => { for (let i = W0; i < NW; i++) { const x = i * S; if (s >= 1.5 && x < f.wellsF + f.sinkZ + 1) continue; o.position.set(x, g(x, z) + 0.12, z); o.rotation.set(Math.sin(i * 1.3) * 0.08, 0, Math.sin(i * 2.1) * 0.08); o.updateMatrix(); im.setMatrixAt(n++, o.matrix); } });
       im.count = n; im.castShadow = true; im.computeBoundingSphere(); return im;
+    }, []);
+    // the temporary sand dam round the work: points along its crest line with the outward (river-side) normal
+    type RP = { x: number; z: number; nx: number; nz: number; tx: number; tz: number };
+    const ring = useMemo(() => {
+      const out: RP[] = [];
+      if (s < 0.8 || s >= 7.95) return out;
+      for (let x = islandX(ZU) + 2; x < XB + 0.5 * chX(ZU); x += 0.6) out.push({ x, z: ZU, nx: 0, nz: -1, tx: 1, tz: 0 });
+      for (let z = ZU; z < ZD; z += 0.6) out.push({ x: XB + 0.5 * chX(z), z, nx: 1, nz: 0, tx: 0, tz: 1 });
+      for (let x = XB + 0.5 * chX(ZD); x > islandX(ZD) + 2; x -= 0.6) out.push({ x, z: ZD, nx: 0, nz: 1, tx: -1, tz: 0 });
+      return out;
     }, []);
     const bundStakes = useMemo(() => {
-      if (s < 0.8 || s >= 7.95) return null;
-      const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.06, 1.6, 7), M.pole, 400), o = new THREE.Object3D(), R = rnd(4); let n = 0;
-      for (let z = -60; z < 90; z += 0.6) { if (s >= 6.8 && z > -6 && z < 41) continue; const x = BUND_X + 0.5 * chX(z) + 1.05; o.position.set(x, 1.15, z); o.rotation.set((R() - 0.5) * 0.12, R() * 6, (R() - 0.5) * 0.15); o.updateMatrix(); if (n < 400) im.setMatrixAt(n++, o.matrix); }
-      im.count = n; im.castShadow = true; im.computeBoundingSphere(); return im;
-    }, []);
+      if (!ring.length) return null;
+      const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.06, 1.6, 7), M.pole, ring.length), o = new THREE.Object3D(), R = rnd(4);
+      ring.forEach((q, i) => { o.position.set(q.x + q.nx * 1.05, 1.15, q.z + q.nz * 1.05); o.rotation.set((R() - 0.5) * 0.12, R() * 6, (R() - 0.5) * 0.15); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+      im.castShadow = true; im.computeBoundingSphere(); return im;
+    }, [ring]);
     const bundMats = useMemo(() => {
-      if (s < 0.8 || s >= 7.95) return null;
-      const pos: number[] = [], uv: number[] = [], idx: number[] = [];
-      let k = 0;
-      for (let z = -60; z < 90; z += 1.5) {
-        if (s >= 6.8 && z > -7 && z < 42) continue;
-        const xa = BUND_X + 0.5 * chX(z) + 1.0, xb = BUND_X + 0.5 * chX(z + 1.5) + 1.0;
-        for (const [x, zz] of [[xa, z], [xb, z + 1.5]]) { pos.push(x, 1.42, zz, x + 1.6, 0.25, zz); }
-        uv.push(0, 0, 0, 1.4, 1.3, 0, 1.3, 1.4); idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); k += 4;
+      if (!ring.length) return null;
+      const pos: number[] = [], uv: number[] = [], idx: number[] = []; let k = 0;
+      for (let i = 0; i < ring.length - 2; i += 2) {
+        const a = ring[i], b = ring[i + 2]; if (a.nx !== b.nx || a.nz !== b.nz) continue;
+        for (const q of [a, b]) pos.push(q.x + q.nx * 1.0, 1.42, q.z + q.nz * 1.0, q.x + q.nx * 2.6, 0.25, q.z + q.nz * 2.6);
+        uv.push(0, 0, 0, 1.4, 1.0, 0, 1.0, 1.4); idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); k += 4;
       }
       const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
-    }, []);
-    const bags = useMemo(() => { if (s < 0.8 || s >= 7.95) return []; const out: number[][] = []; for (let z = -40; z < 70; z += 0.66) { if (s >= 6.8 && z > -7 && z < 42) continue; const x = BUND_X + 0.5 * chX(z) + 0.55; out.push([x, 1.4, z, Math.PI / 2]); } return out; }, []);
-    const bricks = useMemo(() => (s >= 0.8 && s < 2.5 ? [6, 15, 24, 33, 42, 51].map((x, i) => ({ p: [x, g(x, -3.0), -3.0] as P3, seed: i + 3 })).concat(s >= 1.5 ? [{ p: [f.wellsF + f.sinkZ + 2, g(f.wellsF + f.sinkZ + 2, 3.3), 3.3] as P3, seed: 20 }, { p: [f.wellsR + f.sinkZ + 3, g(f.wellsR + f.sinkZ + 3, 11.0), 11.0] as P3, seed: 21 }] : []) : []), []);
+    }, [ring]);
+    // grass rollers (fascines) along the dam's water toe, half in the river
+    const rollers = useMemo(() => {
+      if (!ring.length) return null;
+      const list = ring.filter((_, i) => i % 4 === 0), im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.32, 2.4, 14), m.thatch, list.length), o = new THREE.Object3D(), R = rnd(8);
+      list.forEach((q, i) => { o.position.set(q.x + q.nx * 2.35 + (R() - 0.5) * 0.1, WATER, q.z + q.nz * 2.35); o.rotation.set(q.tz ? Math.PI / 2 : 0, 0, q.tx ? Math.PI / 2 : 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+      im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); return im;
+    }, [ring]);
+    const bags = useMemo(() => ring.filter((q) => q.nz <= 0).map((q) => [q.x + q.nx * 0.55, 1.4, q.z + q.nz * 0.55, q.tx ? 0 : Math.PI / 2]), [ring]);
+    const bricks = useMemo(() => (s >= 0.8 && s < 2.5 ? [6, 15, 24, 33, 42, 51].map((x, i) => ({ p: [x, g(x, -3.0), -3.0] as P3, seed: i + 3 })).concat(s < 1.5 ? [{ p: [-12.2, g(-12.2, 5.6), 5.6] as P3, seed: 30 }, { p: [-10.8, g(-10.8, 4.4), 4.4] as P3, seed: 31 }] : []).concat(s >= 1.5 ? [{ p: [f.wellsF + f.sinkZ + 2, g(f.wellsF + f.sinkZ + 2, 3.3), 3.3] as P3, seed: 20 }, { p: [f.wellsR + f.sinkZ + 3, g(f.wellsR + f.sinkZ + 3, 11.0), 11.0] as P3, seed: 21 }] : []) : []), []);
     const spoil = useMemo(() => (s >= 1.5 && s < 2.5 ? [[f.wellsF + 4, -2.9, 1.3, 0.55], [f.wellsF + 10, -3.2, 1.5, 0.6], [f.wellsR + 3, 16.6, 1.4, 0.55], [f.wellsR + 9, 16.9, 1.5, 0.6], [-6, 12, 2.0, 0.8]] : []), []);
-    const grass = useMemo(() => { const R = rnd(3), out: number[][] = []; for (let i = 0; i < 700; i++) { const x = -30 + R() * 420, z = -120 + R() * 260; if (x < LN + 6 && z > -15 && z < 45) continue; if (Math.abs(x - chX(z) - (CH0 + CH1) / 2) < 16) continue; const y = bedH(x, z, s); for (let k = 0; k < 1 + Math.floor(R() * 3); k++) out.push([x + (R() - 0.5) * 1.4, y - 0.03, z + (R() - 0.5) * 1.4, 0.35 + R() * 0.6]); } return out; }, []);
-    const palms = useMemo(() => { const R = rnd(5), out: [number, number, number, number][] = []; for (let i = 0; i < 110; i++) out.push([FAR1 + 15 + R() * 160, 5.3, -420 + R() * 840, 11 + R() * 7]); for (let i = 0; i < 12; i++) out.push([CH1 + 60 + R() * 120, 0.3, -120 - R() * 90, 9 + R() * 4]); return out; }, []);
-    const trees = useMemo(() => { const R = rnd(9); return Array.from({ length: 22 }, (_, i) => ({ x: FAR1 + 20 + R() * 80, z: -380 + i * 36 + R() * 14, h: 10 + R() * 6, k: i % 3 ? "tree4" : "tree3" })); }, []);
+    const grass = useMemo(() => { const R = rnd(3), out: number[][] = []; for (let i = 0; i < 2600 && out.length < 1400; i++) { const x = 95 + R() * 170, z = -120 + R() * 300, y = bedH(x, z, s); if (y < WATER + 0.25) continue; for (let k = 0; k < 1 + Math.floor(R() * 3); k++) out.push([x + (R() - 0.5) * 1.4, y - 0.03, z + (R() - 0.5) * 1.4, 0.4 + R() * 0.7]); } return out; }, []);
+    // palmyras only on the lanka and the far bank, at true scale (15-25 m)
+    const palms = useMemo(() => { const R = rnd(5), out: [number, number, number, number][] = []; for (let i = 0; i < 400 && out.length < 70; i++) { const x = 140 + R() * 100, z = -80 + R() * 220; if (!onLanka(x, z)) continue; out.push([x, bedH(x, z, s) - 0.1, z, 15 + R() * 10]); } for (let i = 0; i < 240; i++) { const x = FARB + 15 + Math.pow(R(), 1.4) * 220, z = -700 + R() * 1400; out.push([x, bedH(x, z, s) - 0.1, z, 15 + R() * 10]); } return out; }, []);
+    const trees = useMemo(() => { const R = rnd(9); return Array.from({ length: 40 }, (_, i) => ({ x: FARB + 20 + R() * 90, z: -700 + i * 35 + R() * 14, h: 14 + R() * 8, k: i % 3 ? "tree4" : "tree3" })); }, []);
     // talus surface tapered at its front
-    const talusTop = useMemo(() => (x: number, z: number) => (done ? apronY(z) * 0.62 - 0.1 : apronY(z) * (1 - ss(fr.talus, fr.talus + 8, x))), []);
+    const talusTop = useMemo(() => (x: number, z: number) => (done ? apronY(z) * 0.85 : apronY(z) * (1 - ss(fr.talus, fr.talus + 8, x))), []);
     const keep = useMemo(() => (x: number, _z: number, r: number) => (!cut || x - r * 1.25 > 0) && x < fr.talus + 8, []);
     const courses = useMemo(() => COURSES.map((c, k) => ({ c: [c], lag: k === 0 ? 0 : k <= 9 ? 0.45 * k : 4.05 + 0.4 * (k - 9) })), []);
     const fillPts = SEC.fill;
 
     return (
       <>
-        <KalLight a={ka} at={cam} az={az} span={done ? 70 : 46} minEl={0.32} sun={3.7} exposure={L.exposure ?? 0.72} env={0.65} />
+        <KalLight a={ka} at={cam} az={az} span={done ? 70 : 55} minEl={0.3} sun={3.6} exposure={L.exposure ?? 0.84} env={0.6} />
         <Fill cam={cam} k={0.55} color="#C8D2E6" />
         {/* the riverbed: the detailed stretch, the pit tile in front of the near end, the plain far around */}
         <Ground s={s} x0={0} x1={150} z0={-50} z1={80} dx={0.3} m={M.ground} />
-        <Ground s={s} x0={-45} x1={0} z0={-50} z1={80} dx={0.3} m={M.ground} />
+        <Ground s={s} x0={-45} x1={0} z0={-50} z1={80} dx={0.3} m={M.ground} pit />
         <Ground s={s} x0={-700} x1={-45} z0={-1300} z1={1300} dx={4} m={M.ground} />
         <Ground s={s} x0={150} x1={1400} z0={-1300} z1={1300} dx={4} m={M.ground} />
         <Ground s={s} x0={-45} x1={150} z0={-1300} z1={-50} dx={3} m={M.ground} />
@@ -361,22 +391,24 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
         {fr.fill > 0 ? <Staged pts={fillPts} x0={X0} X={fr.fill} rack={rk(fr.fill, 8)} taper m={M.locked} /> : null}
         {fr.crest > 0 ? <Staged pts={SEC.crest} x0={X0} X={fr.crest} rack={rk(fr.crest, 5)} n={3} m={M.rubbleTop} /> : null}
         {fr.slope > 0 ? <Staged pts={SEC.slope} x0={X0} X={fr.slope} rack={rk(fr.slope, 5)} n={3} m={M.rubbleTop} /> : null}
-        {fr.cover > 0 ? courses.map(({ c, lag }, k) => fr.cover - lag > X0 + 0.3 ? <Blocks key={k} courses={c} x0={X0} x1={fr.cover - (done ? 0 : lag)} m={A.stone} seed={4 + k} /> : null) : null}
-        {fr.talus > 0 && !done ? <>
-          <Staged pts={SHAPES.apron} x0={X0} X={fr.talus} rack={rk(fr.talus, 8)} taper m={A.rock} />
-          <Rocks n={Math.round((fr.talus + 8 - X0) * (done ? 30 : 70))} x0={X0} x1={fr.talus + 8} z0={Z_TOE} z1={APRON_END} top={talusTop} s={[0.18, 0.5]} m={A.rock} seed={9} keep={keep} />
+        {fr.cover > 0 ? courses.map(({ c, lag }, k) => fr.cover - lag > X0 + 0.3 ? <Blocks key={k} courses={c} x0={X0} x1={fr.cover - (done ? 0 : lag)} m={M.cutStone} seed={4 + k} len={BLEN} gap={0.022} /> : null) : null}
+        {fr.cover > 0 ? <group position={[0, -0.02, 0]}><Staged pts={SEC.cover} x0={X0} X={fr.cover - (done ? 0 : 0.6)} m={A.lime} /></group> : null}
+        {fr.talus > 0 ? <>
+          {/* the loose-boulder apron, 70-80 ft of big rough stones tipped below the slope (not paved) */}
+          <group position={[0, -0.4, 0]}><Staged pts={SHAPES.apron} x0={X0} X={fr.talus} rack={rk(fr.talus, 8)} taper m={A.rock} /></group>
+          <Rocks n={Math.round((fr.talus + 8 - X0) * 46)} x0={X0} x1={fr.talus + 8} z0={Z_TOE - 0.2} z1={APRON_END} top={talusTop} s={[0.32, 0.85]} m={A.rock} seed={9} keep={keep} />
         </> : null}
-        {s >= 6.9 ? <Posts x0={X0} x1={done ? 260 : LN} m={A.iron} /> : null}
         {/* the cut through the work at the near end: every stone of the rubble in lime shows */}
         {cut && fr.front > 0 ? <RubbleFace pts={SEC.front} h={[0.22, 0.4]} len={[1.3, 3.0]} m={A.rubble} seed={3} rough={0.08} /> : null}
         {cut && fr.curtain > 0 ? <RubbleFace pts={SEC.curtain} h={[0.2, 0.36]} len={[1.2, 2.6]} m={A.rubble} seed={5} rough={0.1} /> : null}
         {cut && fr.crest > 0 ? <RubbleFace pts={SEC.crest} h={[0.16, 0.34]} len={[1.0, 2.8]} m={A.rubble} seed={11} rough={0.15} /> : null}
         {cut && fr.slope > 0 ? <RubbleFace pts={SEC.slope} h={[0.16, 0.34]} len={[1.0, 2.8]} m={A.rubble} seed={13} rough={0.15} /> : null}
         {cut && s >= 3.9 && s < 4.6 ? <GlowLine pts={useMemo(() => [...SEC.fill, SEC.fill[0]].map(([z, y]) => [-0.03, y, z] as P3), [])} r={0.03} color={[2.2, 1.15, 0.38]} /> : null}
-        {s >= 5 && s < 6.5 ? <DimLine xd={-0.4} y={CREST_Y + 1.0} z0={0} z1={Z_CREST} down={0.85} w={0.05} /> : null}
+        {s >= 5 && s < 6.5 ? <DimLine xd={0.3} y={CREST_Y + 0.4} z0={0} z1={Z_CREST} down={0.3} w={0.045} /> : null}
 
         {/* the far stretch, built from the other side (stage 7) and the whole line (stage 8) */}
-        {s >= 6.8 ? <FarStretch x0={done ? LN : CH1 + 1} x1={FAR1 - 5} A={A} rubble={M.rubbleTop} /> : null}
+        {s >= 6.8 ? courses.map(({ c }, k) => <Blocks key={`f${k}`} courses={c} x0={done ? LN : CH1 + 1} x1={FAR1} m={M.cutStone} seed={40 + k} len={BLEN} gap={0.022} />) : null}
+        {s >= 6.8 ? <FarStretch x0={done ? LN : CH1 + 1} x1={FAR1} A={A} rubble={M.rubbleTop} cover={M.farStone} coverFrom={FAR1 - 0.3} /> : null}
         {s >= 6.8 && !done ? <Gap t={t} m={m} pole={M.pole} mat={M.mat} rock={A.rock} /> : null}
 
         {/* survey: ranging rods across the river, pegs and strings along the two well lines */}
@@ -384,20 +416,22 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
         {pegs ? <primitive object={pegs} /> : null}
         {s < 1.5 ? ROWS.map((z) => <mesh key={z} material={M.string} position={[19, g(19, z) + 0.2, z]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.006, 0.006, 40, 4]} /></mesh>) : null}
         {s < 0.5 ? <>
-          <LevelTripod p={[-1.6, g(-1.6, 1.2), 1.2]} ry={Math.PI} m={m} />
-          <Staff p={[16.1, g(16.1, 0.02), 0.02]} ry={Math.PI / 2} m={m} />
-          {[0, 1, 2, 3].map((i) => <mesh key={i} position={[-3.0 + i * 0.03, g(-3, 2.2) + 0.03 + (i % 2) * 0.04, 2.2]} rotation={[0, 0.5 + i * 0.03, Math.PI / 2]} material={m.rod} castShadow><cylinderGeometry args={[0.022, 0.022, 2.4, 8]} /></mesh>)}
-          <Model name="dowleswaram/models/bullock_cart" force L={4.6} p={[-9, g(-9, 22), 22]} ry={2.6} />
+          <LevelTripod p={[-11, g(-11, 0.3), 0.3]} ry={Math.PI} m={m} />
+          <Staff p={[6.1, g(6.1, 0.02), 0.02]} ry={Math.PI / 2} m={m} />
+          {[0, 1, 2, 3, 4, 5].map((i) => <mesh key={i} position={[-14.2 + i * 0.03, g(-14, 3.2) + 0.03 + (i % 2) * 0.04, 3.2 + i * 0.05]} rotation={[0, 0.5 + i * 0.03, Math.PI / 2]} material={m.rod} castShadow><cylinderGeometry args={[0.022, 0.022, 2.4, 8]} /></mesh>)}
+          <Model name="dowleswaram/models/bullock_cart" force L={4.6} p={[-19, g(-19, 13), 13]} ry={2.6} />
         </> : null}
 
         {/* the bund along the channel: sand, mats on the water face, a line of stakes, sand bags on its edge */}
         {bundMats ? <mesh geometry={bundMats} material={M.mat} castShadow receiveShadow /> : null}
         {bundStakes ? <primitive object={bundStakes} /> : null}
         {bags.length ? <Bags at={bags} m={m.bag} /> : null}
+        {rollers ? <primitive object={rollers} /> : null}
+        {s >= 0.8 && !done ? <ShapeWater a={ka} y={-0.5} outline={[[-24, DRAIN_Z - 0.9], [CH0 - 1, DRAIN_Z - 0.9], [CH0 - 1, DRAIN_Z + 0.9], [-24, DRAIN_Z + 0.9]]} t={t} color="#5A5A46" distortion={0.6} size={1.4} speed={0.3} dir={[1, 0]} env={0.3} rough={0.45} /> : null}
 
         {/* the works: bricks, spoil, rough stone, dressed blocks, lime, poles, sheer legs */}
         {bricks.map((b, i) => <BrickStack key={i} p={b.p} m={A.brick} nx={6} nz={4} ny={8} ry={0.1 * i} seed={b.seed} />)}
-        {spoil.map(([x, z, r, h], i) => <Heap key={i} p={[x, g(x, z), z]} r={r} h={h} m={M.spoil} seed={i + 3} n={400} />)}
+        {spoil.map(([x, z, r, h], i) => <SandHeap key={i} p={[x, g(x, z) - 0.05, z]} r={r} h={h} m={M.spoil} seed={i + 3} />)}
         {heaps.length ? <Pile pts={heaps} m={m.rough} seed={21} /> : null}
         {blocks.length ? <LooseBlocks b={blocks} m={A.stone} /> : null}
         {s >= 2.5 && s < 6.5 ? <mesh material={M.limeHeap} position={[(s < 3.5 ? fr.front : s < 4.5 ? fr.curtain : fr.crest) + 6, g(fr.front + 6, -6.5) + 0.3, -6.5]} castShadow receiveShadow><coneGeometry args={[1.1, 0.7, 24]} /></mesh> : null}
@@ -406,19 +440,31 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
         {s >= 4.5 && s < 6.5 ? <SheerLegs at={[fr.cover + 1.2, CREST_Y, 2.8]} h={4.2} hang={CREST_Y + 1.4 + 0.4 * Math.sin(t)} m={M.pole} rope={M.rope} basket={M.basket} fill={m.rough} /> : null}
         {s >= 1.5 && s < 7.95 ? [[-6, 26], [-9, 30]].map(([x, z], i) => <HeadBasket key={i} p={[x, g(x, z), z]} m={m.w} stone={i === 0} tilt={[0.2 * i, 0.1]} />) : null}
         {s >= 0.8 && s < 7.95 ? <Model name="dowleswaram/models/bullock_cart" force L={4.6} p={[s < 3.5 ? 30 : 48, g(30, -14), -14]} ry={-1.2} /> : null}
+        {s >= 0.8 && s < 1.5 ? <Model name="dowleswaram/models/bullock_cart" force L={4.6} p={[-16.5, g(-16.5, 8.5), 8.5]} ry={2.4} /> : null}
+        {cut ? PUDDLES.map(([x, z, r], i) => <mesh key={i} material={M.puddle} position={[x, PIT.F + 0.05, z]} rotation={[-Math.PI / 2, 0, i * 1.3]} scale={[r, r * 0.55, 1]}><circleGeometry args={[1, 24]} /></mesh>) : null}
+        {cut ? <mesh material={m.planks} position={[-14.6, PIT.F / 2 + 0.05, 17]} rotation={[0, 0, -Math.atan2(-PIT.F, -PIT.F / 1.1)]} castShadow receiveShadow><boxGeometry args={[Math.hypot(PIT.F, PIT.F / 1.1) + 0.6, 0.07, 0.8]} /></mesh> : null}
         <Men list={people} t={t} w={m.w} />
+        {!done ? <Track s={s} m={M.rut} /> : null}
+        {s >= 0.8 && !done ? <>
+          <Pile pts={fgPile} m={m.rough} seed={23} />
+          {[[-29.6, 14.4, 0], [-29.1, 15.0, 1], [-29.9, 15.3, 2]].map(([x, z, i]) => <HeadBasket key={i} p={[x, g(x, z) + (i === 2 ? 0.17 : 0), z]} m={m.w} stone={i !== 1} tilt={[i * 0.15, 0.1 * i]} />)}
+          <Model name="dowleswaram/models/bullock_cart" force L={4.6} p={[-33.5, g(-33.5, 18.2), 18.2]} ry={Math.PI / 2 - 0.12} />
+        </> : null}
 
         {/* the river: the low-water channel (dry season) or the river held by the finished anicut */}
         {!done ? <>
-          <ShapeWater a={ka} y={WATER} outline={[[CH0 - 6, -1300], [CH1 + 6, -1300], [CH1 + 6, 1300], [CH0 - 6, 1300]]} t={t} color="#5E6550" distortion={1.1} size={1.1} speed={0.6} env={0.35} rough={0.42} />
-          <FlowRibbon pts={Array.from({ length: 14 }, (_, i) => { const z = -80 + i * 13; return [(CH0 + CH1) / 2 + chX(z), z] as [number, number]; })} y={WATER + 0.01} w={15} t={t} speed={0.8} lines={0.22} lace={0.0} />
+          {/* the river all round: held back above the dam, turned along it into the open channel, past the site and on */}
+          <RiverWater a={ka} dam={s >= 0.8} t={t} color="#5A5A3E" />
+          <FlowRibbon pts={[[-14, -24], [12, -22], [40, -20], [62, -18], [77, -6], [81, 20], [82, 60], [80, 110], [70, 170]]} y={WATER + 0.01} w={18} t={t} speed={0.9} lines={0.3} lace={0.06} seed={3} />
+          <FlowRibbon pts={Array.from({ length: 12 }, (_, i) => { const z = -300 + i * 50; return [330 + 20 * Math.sin(i * 0.7), z] as [number, number]; })} y={WATER + 0.01} w={60} t={t} speed={0.8} lines={0.2} lace={0.0} seed={7} />
+          {s < 6.8 ? <><Model name="dowleswaram/models/country_boat" force L={9} p={[22, WATER - 0.4, -34]} ry={1.62} /><Model name="dowleswaram/models/country_boat" force L={8} p={[81, WATER - 0.4, 34]} ry={0.05} /></> : null}
         </> : <>
-          <RealWater a={ka} y={POND} z0={-1300} z1={-1.0} x0={-700} x1={FAR1 + 5} t={t} sun={sun} color="#3E5248" distortion={1.0} size={0.7} speed={0.35} />
-          <Sheet x0={-110} x1={LN + 40} dx={0.5} t={t} seed={1} />
+          <RealWater a={ka} y={POND} z0={-1300} z1={-1.0} x0={-700} x1={FARB + 30} t={t} sun={sun} color="#4B5340" distortion={1.0} size={0.7} speed={0.35} />
+          <Sheet x0={XS} x1={LN + 40} dx={0.5} t={t} seed={1} />
           <Sheet x0={LN + 40} x1={FAR1 - 5} dx={2.5} t={t} live={false} seed={2} />
-          <ToeFoam x0={-110} x1={FAR1 - 5} dx={1.2} t={t} len={9} seed={1} />
-          <Staged pts={SHAPES.apron} x0={X0} X={FAR1 - 5} m={A.rock} />
-          <ShapeWater a={ka} y={TAIL} outline={[[-700, Z_TOE + 0.6], [FAR1 + 5, Z_TOE + 0.6], [FAR1 + 5, 1300], [-700, 1300]]} t={t} color="#55604E" distortion={1.6} size={1.1} speed={1.4} env={0.35} rough={0.4} />
+          <ToeFoam x0={XS} x1={FAR1 - 5} dx={1.2} t={t} len={8} seed={1} opacity={0.5} />
+          <group position={[0, -0.55, 0]}><Staged pts={SHAPES.apron} x0={X0} X={FAR1 - 5} m={A.rock} /></group>
+          <ShapeWater a={ka} y={TAIL} outline={[[-700, Z_TOE + 0.6], [FARB + 30, Z_TOE + 0.6], [FARB + 30, 1300], [-700, 1300]]} t={t} color="#55604E" distortion={1.6} size={1.1} speed={1.4} env={0.35} rough={0.4} />
           <Plume p={[20, TAIL + 0.4, Z_TOE + 3]} t={t} n={50} rise={2.2} spread={60} size={3} life={5} wind={[0, 0.3, 2.2]} color="#FFF0DA" opacity={0.12} seed={21} />
           <Model name="dowleswaram/models/country_boat" force L={10} p={[34, POND - 0.45, -26]} ry={0.25} />
           <Model name="dowleswaram/models/country_boat" force L={9} p={[150, POND - 0.45, -70]} ry={-0.3} />
@@ -426,6 +472,8 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
 
         {/* the far bank: palmyras and trees in the haze; kans grass on the bars; birds; dust off the works */}
         <Grass at={grass} m={m.grass} />
+        {/* the island the work starts from: the workers' huts */}
+        {[[-44, 3], [-47.5, 9.5], [-52, 1]].map(([x, z], i) => <Hut key={i} p={[x, g(x, z), z]} r={1.6 + 0.2 * i} ry={i * 1.3} m={m} />)}
         <Palmyras at={palms} />
         {trees.map((q, i) => <Model key={i} name={q.k} force h={q.h} p={[q.x, bedH(q.x, q.z, s) - 0.2, q.z]} ry={i * 1.7} />)}
         <Birds c={[40, 24, -30]} r={14} t={t} n={7} />
@@ -437,12 +485,13 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
 };
 
 // the far part of the line: full section, simple materials (it stays in the haze)
-const FarStretch: React.FC<{ x0: number; x1: number; A: ReturnType<typeof useAnicutMats>; rubble: THREE.Material }> = ({ x0, x1, A, rubble }) => {
-  const g = useMemo(() => ({ front: stagedGeo(SEC.front, x0, x1, 0, 0)!, cover: stagedGeo(SEC.cover, x0, x1, 0, 0)!, curtain: stagedGeo(SEC.curtain, x0, x1, 0, 0)!, apron: stagedGeo(SHAPES.apron, x0, x1, 0, 0)! }), [x0, x1]);
+const FarStretch: React.FC<{ x0: number; x1: number; A: ReturnType<typeof useAnicutMats>; rubble: THREE.Material; cover: THREE.Material; coverFrom: number }> = ({ x0, x1, A, rubble, cover, coverFrom }) => {
+  const g = useMemo(() => ({ front: stagedGeo(SEC.front, x0, x1, 0, 0)!, cover: stagedGeo(SEC.cover, coverFrom, x1, 0, 0)!, body: mergeGeometries([stagedGeo(SEC.crest, x0, coverFrom + 0.1, 0, 0)!, stagedGeo(SEC.slope, x0, coverFrom + 0.1, 0, 0)!]), curtain: stagedGeo(SEC.curtain, x0, x1, 0, 0)!, apron: stagedGeo(SHAPES.apron, x0, x1, 0, 0)! }), [x0, x1, coverFrom]);
   return <>
     <mesh geometry={g.front} material={rubble} castShadow receiveShadow />
     <mesh geometry={g.curtain} material={rubble} castShadow receiveShadow />
-    <mesh geometry={g.cover} material={A.farSkin} castShadow receiveShadow />
+    <mesh geometry={g.cover} material={cover} castShadow receiveShadow />
+    <mesh geometry={g.body} material={rubble} castShadow receiveShadow />
     <mesh geometry={g.apron} material={A.rock} receiveShadow />
   </>;
 };
@@ -451,7 +500,7 @@ const FarStretch: React.FC<{ x0: number; x1: number; A: ReturnType<typeof useAni
 // standing across it, grass-and-bamboo mats and rough stone thrown in round them (ref 09)
 const Gap: React.FC<{ t: number; m: ReturnType<typeof useSiteMats>; pole: THREE.Material; mat: THREE.Material; rock: THREE.Material }> = ({ t, m, pole, mat, rock }) => {
   const frames = useMemo(() => Array.from({ length: 9 }, (_, i) => CH0 + 1.5 + i * 2.6), []);
-  const stones = useMemo(() => { const out: number[][] = []; frames.forEach((x, i) => out.push(...pilePts([x, -1.0, 3.5], 1.6, 1.0 + 0.4 * Math.sin(i), 90, 30 + i, 0.18, 0.4))); return out; }, [frames]);
+  const stones = useMemo(() => { const out: number[][] = []; frames.forEach((x, i) => out.push(...pilePts([x, -0.5, 3.5], 1.6, 1.0 + 0.4 * Math.sin(i), 90, 30 + i, 0.18, 0.4))); return out; }, [frames]);
   return <>
     {frames.map((x, i) => <group key={i}>
       <Pole a={[x - 0.6, -1.1, -1.4]} b={[x, 3.4, 1.0]} r={0.12} m={pole} />
@@ -461,10 +510,11 @@ const Gap: React.FC<{ t: number; m: ReturnType<typeof useSiteMats>; pole: THREE.
     </group>)}
     <Pole a={[CH0 - 0.5, 2.9, 1.0]} b={[CH1 + 0.5, 2.9, 1.0]} r={0.09} m={pole} />
     <Pole a={[CH0 - 0.5, 1.0, -0.6]} b={[CH1 + 0.5, 1.0, -0.6]} r={0.09} m={pole} />
-    <mesh material={mat} position={[(CH0 + CH1) / 2, 0.6, -1.0]} rotation={[0.5, 0, 0]} castShadow receiveShadow><planeGeometry args={[CH1 - CH0 - 2, 3.4]} /></mesh>
+    <mesh material={mat} position={[(CH0 + CH1) / 2, 0.75, -0.25]} rotation={[0.49, 0, 0]} castShadow receiveShadow><boxGeometry args={[CH1 - CH0 - 3, 3.2, 0.1]} /></mesh>
     <Pile pts={stones} m={rock} seed={33} />
     <FlowRibbon pts={[[(CH0 + CH1) / 2, -30], [(CH0 + CH1) / 2, -6], [(CH0 + CH1) / 2 + 1, 6], [(CH0 + CH1) / 2 + 2, 30]]} y={WATER + 0.03} w={18} t={t} speed={2.6} lines={0.5} lace={0.45} seed={5} />
-    <Model name="dowleswaram/models/country_boat" force L={9} p={[(CH0 + CH1) / 2 + 3, WATER - 0.4, -9]} ry={1.5} />
+    <Model name="dowleswaram/models/country_boat" force L={9} p={[CH0 + 7, WATER - 0.4, -6.5]} ry={0.05} />
+    <Model name="dowleswaram/models/country_boat" force L={8.5} p={[CH0 + 17, WATER - 0.4, 8.5]} ry={-0.1} />
     {void m}
   </>;
 };
@@ -473,7 +523,7 @@ const Gap: React.FC<{ t: number; m: ReturnType<typeof useSiteMats>; pole: THREE.
 const SinkRigs: React.FC<{ f: Fronts; t: number; m: { pole: THREE.Material; rope: THREE.Material; basket: THREE.Material; inner: THREE.Material } }> = ({ f, t, m }) => {
   const rigs = useMemo(() => {
     const out: { x: number; z: number; bot: number; ph: number }[] = [];
-    ROWS.forEach((z, r) => { const W = r === 0 ? f.wellsF : f.wellsR; for (let i = 0; i < NW; i++) { const x = i * S; if (x <= W || x >= W + f.sinkZ) continue; const k = 1 - (x - W) / f.sinkZ; if (k > 0.25 && i % 2 === 0) out.push({ x, z, bot: -WELL_DEPTH * k, ph: i * 0.7 }); } });
+    ROWS.forEach((z, r) => { const W = r === 0 ? f.wellsF : f.wellsR; for (let i = W0; i < NW; i++) { const x = i * S; if (x <= W || x >= W + f.sinkZ) continue; const k = 1 - (x - W) / f.sinkZ; if (k > 0.25 && i % 2 === 0) out.push({ x, z, bot: -WELL_DEPTH * k, ph: i * 0.7 }); } });
     return out;
   }, [f]);
   return <>{rigs.map((q, i) => <SheerLegs key={i} at={[q.x, 0.05, q.z]} h={3.6} hang={q.bot + 0.9 + (2.6 - q.bot) * (0.5 + 0.5 * Math.sin(t * 0.8 + q.ph))} m={m.pole} rope={m.rope} basket={m.basket} fill={m.inner} rot={i} />)}</>;
@@ -492,4 +542,77 @@ const Scaffold: React.FC<{ X: number; pole: THREE.Material; plank: THREE.Materia
     <Pole a={[X - 2.1, 2.62, 2.35]} b={[X + 4.1, 2.62, 2.35]} r={0.06} m={pole} />
     <mesh material={plank} position={[X - 4.5, 1.25, 2.55]} rotation={[0, 0, Math.atan2(2.4, 7)]} castShadow receiveShadow><boxGeometry args={[7.5, 0.08, 0.9]} /></mesh>
   </>;
+};
+
+// a mound of freshly dug sand (spoil), lumpy, vertex-coloured for the site sand material
+const SandHeap: React.FC<{ p: P3; r: number; h: number; m: THREE.Material; seed?: number }> = ({ p, r, h, m, seed = 1 }) => {
+  const geo = useMemo(() => {
+    const g = new THREE.CircleGeometry(r, 48, 0, Math.PI * 2); g.rotateX(-Math.PI / 2);
+    const q = new THREE.PlaneGeometry(2 * r, 2 * r, 40, 40); q.rotateX(-Math.PI / 2);
+    const pos = q.attributes.position, R = rnd(seed), ph = [R() * 6, R() * 6, R() * 6];
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i), d = Math.hypot(x, z) / r, a = Math.atan2(z, x);
+      const rr = d / (1 + 0.15 * Math.sin(a * 3 + ph[0]) + 0.08 * Math.sin(a * 5 + ph[1]));
+      const y = rr >= 1 ? -0.05 : h * Math.pow(1 - rr * rr, 1.3) * (1 + 0.05 * Math.sin(x * 7 + ph[2]) * Math.sin(z * 6));
+      pos.setY(i, y);
+    }
+    q.setAttribute("color", new THREE.BufferAttribute(new Float32Array(pos.count * 3).fill(1), 3)); q.computeVertexNormals(); g.dispose(); return q;
+  }, [r, h, seed]);
+  return <mesh geometry={geo} material={m} position={p} castShadow receiveShadow />;
+};
+
+// the cart track into the works: two ruts and scattered footprints, pressed into the sand
+const Track: React.FC<{ s: number; m: THREE.Material }> = ({ s, m }) => {
+  const geo = useMemo(() => {
+    const parts: THREE.BufferGeometry[] = [];
+    const path = (u: number): [number, number] => [-70 + u * 62, 14.5 + 2.2 * Math.sin(u * 2.4) - 4.5 * u * u];
+    for (const off of [-0.8, 0.8]) {
+      const pos: number[] = [], idx: number[] = [], N = 160;
+      for (let i = 0; i <= N; i++) {
+        const u = i / N, [x, z] = path(u), [x2, z2] = path(Math.min(1, u + 0.01)), d = Math.hypot(x2 - x, z2 - z) || 1, nx = -(z2 - z) / d, nz = (x2 - x) / d;
+        for (const w of [-0.12, 0.12]) { const px = x + nx * (off + w), pz = z + nz * (off + w); pos.push(px, groundH(px, pz, s) + 0.012, pz); }
+        if (i < N) { const b = i * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); parts.push(g);
+    }
+    // footprints: small pressed ovals along the track and over the foreground
+    const R = rnd(7), fp = new THREE.CircleGeometry(0.11, 10); fp.scale(1, 0.45, 1); fp.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 420; i++) {
+      const u = 0.45 + R() * 0.55, [x0, z0] = path(u), x = x0 + (R() - 0.5) * 9, z = z0 + (R() - 0.5) * 9;
+      const q = fp.clone(); q.rotateY(R() * 6.3); q.translate(x, groundH(x, z, s) + 0.01, z); parts.push(q);
+    }
+    const m2 = mergeGeometries(parts.map((g) => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (k !== "position" && k !== "normal") q.deleteAttribute(k); return q; }));
+    m2.computeVertexNormals(); return m2;
+  }, [s]);
+  return <mesh geometry={geo} material={m} receiveShadow />;
+};
+
+// the river in the dry season: one rippled surface over the whole bed. Behind the dam it stands raised (the pool it
+// holds back); it falls by about half a metre through the open channel past the site and runs on downstream. Inside the
+// dam it is dropped below the ground (the work area is dry). Without a dam (stage 0) it is level.
+const RiverWater: React.FC<{ a: SceneProps["ka"]; dam: boolean; t: number; color?: string }> = ({ a, dam, t, color = "#5A5A3E" }) => {
+  const geo = useMemo(() => {
+    const xs: number[] = [], zs: number[] = [];
+    for (let x = -700; x < -60; x += 40) xs.push(x); for (let x = -60; x < 150; x += 1) xs.push(x); for (let x = 150; x <= FARB + 40; x += 30) xs.push(x);
+    for (let z = -1400; z < -70; z += 40) zs.push(z); for (let z = -70; z < 90; z += 1) zs.push(z); for (let z = 90; z <= 1400; z += 40) zs.push(z);
+    const lev = (x: number, z: number) => {
+      if (!dam) return WATER;
+      if (x < XB - 0.6 && z > ZU + 0.5 && z < ZD - 0.5) return -4;                       // inside the dam: dry
+      return WATER + 0.55 * (1 - ss(ZU - 4, ZD - 10, z)) * (1 - ss(XB + 40, XB + 140, x));   // the held-back pool, falling past the site
+    };
+    const pos = new Float32Array(xs.length * zs.length * 3), uv = new Float32Array(xs.length * zs.length * 2), idx: number[] = [];
+    zs.forEach((z, j) => xs.forEach((x, i) => { const k = j * xs.length + i; pos.set([x, lev(x, z), z], k * 3); uv.set([x, -z], k * 2); }));
+    for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) { const p = j * xs.length + i, q = p + xs.length; idx.push(p, q, p + 1, p + 1, q, q + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }, [dam]);
+  const period = 14 / 1.0;
+  const { mat, n1, n2 } = useMemo(() => {
+    const mk = (rep: number) => { const n = a.normals.clone(); n.wrapS = n.wrapT = THREE.RepeatWrapping; n.repeat.set(1 / rep, 1 / rep); n.needsUpdate = true; return n; };
+    const n1 = mk(period), n2 = mk(period * 0.37), k = 0.34;
+    const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.4, metalness: 0, normalMap: n1, normalScale: new THREE.Vector2(0.9 * k, 0.9 * k), clearcoat: 0.08, clearcoatRoughness: 0.25, clearcoatNormalMap: n2, clearcoatNormalScale: new THREE.Vector2(0.7 * k, 0.7 * k), envMapIntensity: 0.38, specularIntensity: 0.25 });
+    return { mat, n1, n2 };
+  }, [a, color]);
+  const v1 = (t * 0.6 * 0.4) / period, v2 = (t * 0.6 * 0.75) / (period * 0.37);
+  n1.offset.set(0, -v1); n2.offset.set(0.3, -v2);
+  return <mesh geometry={geo} material={mat} receiveShadow />;
 };

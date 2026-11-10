@@ -63,7 +63,7 @@ export function useDowSite() {
 // real ground: the DEM draped with the graded Sentinel mosaic. Used for the site box and for the wide, coarser ring
 // around it (dropped a few metres so the sharp site box always sits on top). Heights from the site's own minimum.
 // tint: the sunset sky + warm sun turn the delta terracotta; a slightly green-cool tint keeps the paddy olive.
-const TINT = new THREE.Color(0.9, 1.0, 0.92);
+const TINT = new THREE.Color(0.84, 0.96, 0.96);   // pulls the red-brown cast of the sunset grade toward neutral
 const Ground: React.FC<{ a: RealA; min: number; drop?: number; shadows?: boolean }> = ({ a, min, drop = 0, shadows }) => {
   const geo = useMemo(() => {
     const { rows, cols, lon0, lon1, lat0, lat1, m_per_deg_lat, m_per_deg_lon } = a.info;
@@ -145,7 +145,7 @@ export const BRANCH_LOOKS: DowLook[] = [
     id: "branches", Scene: Rivers, cam: CAM, az: 2.75, exposure: 0.86, glow: 0.3, haze: [6000 * SC, 42000 * SC], hazeColor: "#C2B29C", t: 3,
     label: "The Site",
     tags: [{ t: "Lanka", at: lanka(0), dx: -150, dy: -120 }, { t: "Lanka", at: lanka(1), dx: 110, dy: -210 }, { t: "Lanka", at: lanka(2), dx: 140, dy: -130 }],
-    cap: <>Lankalu Godavari ni <O>naalugu paayalu</O> ga</>,
+    cap: <>Okko paaya ki <O>okko goda</O></>,
   },
   {
     id: "branches-lanka", Scene: Rivers, cam: [...sc([-1384 + 1500, 2300, 995 + 2600]), ...sc([-1384, 0, 700]), 42, 0], az: 2.4, exposure: 0.86, glow: 0.3, haze: [3000 * SC, 30000 * SC], hazeColor: "#C2B29C", t: 3,
@@ -155,7 +155,7 @@ export const BRANCH_LOOKS: DowLook[] = [
   {
     id: "branches-walls", Scene: Walls, cam: [...sc([-8200, 3600, -2600]), ...sc([-300, 0, 1200]), 36, 0], az: 2.2, exposure: 0.86, glow: 0.9, haze: [6000 * SC, 42000 * SC], hazeColor: "#C2B29C", t: 3,
     tags: [nameTag(0, 160, -140), nameTag(1, -150, 150), nameTag(2, 170, -150), nameTag(3, -120, 150),
-      { t: "3.6 km", at: armMid(2), k: "big", dy: -520 }],
+      { t: "≈3.6 km of masonry", at: armMid(3), dx: 120, dy: -330 }],
     cap: <>Okko paaya ki <O>okko goda</O></>,
   },
 ];

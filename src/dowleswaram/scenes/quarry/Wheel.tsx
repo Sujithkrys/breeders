@@ -42,7 +42,7 @@ const Track: React.FC<{ m: QM; s: number }> = ({ m, s }) => {
       for (let k = 0; k < 4; k++) { const x = (k < 2 ? -1 : 1) * G / 2 + (k % 2 ? 1 : -1) * (LOG_R + 0.03); o.position.set(x, SL_Y + SL_R + 0.03, z); o.rotation.set(0, (R() - 0.5) * 0.3, (k % 2 ? -1 : 1) * 0.25); o.updateMatrix(); wedges.setMatrixAt(i * 4 + k, o.matrix); }
     }
     // square-headed spikes along the strip, alternating sides
-    const nSc = Math.floor((Z0 - Z1) / 0.32), sc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.011, 0.016, 0.012, 4).rotateY(Math.PI / 4), m.spike, nSc * 2);
+    const nSc = Math.floor((Z0 - Z1) / 0.32), sc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.02, 0.014, 4).rotateY(Math.PI / 4), m.spike, nSc * 2);
     for (let i = 0; i < nSc; i++) for (let k = 0; k < 2; k++) { o.position.set((k ? 1 : -1) * G / 2 + (i % 2 ? 0.015 : -0.015), TOP + 0.007, Z0 - 0.2 - i * 0.32); o.rotation.set((R() - 0.5) * 0.15, (R() - 0.5) * 0.4, (R() - 0.5) * 0.15); o.updateMatrix(); sc.setMatrixAt(i * 2 + k, o.matrix); }
     for (const im of [logs, beds, strips, sl, wedges, sc]) { im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); }
     return [logs, beds, strips, sl, wedges, sc];
@@ -57,8 +57,8 @@ const Track: React.FC<{ m: QM; s: number }> = ({ m, s }) => {
 const tyreGeo = new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, 0.08, 48, 1, true).rotateZ(Math.PI / 2);
 const tyreIn = new THREE.CylinderGeometry(WHEEL_R - 0.035, WHEEL_R - 0.035, 0.08, 48, 1, true).rotateZ(Math.PI / 2);
 const ringGeo = new THREE.RingGeometry(WHEEL_R - 0.035, WHEEL_R, 48, 1).rotateY(Math.PI / 2);
-const flangeGeo = new THREE.CylinderGeometry(WHEEL_R + 0.032, WHEEL_R + 0.032, 0.02, 48, 1, true).rotateZ(Math.PI / 2);
-const flangeFace = new THREE.RingGeometry(WHEEL_R - 0.03, WHEEL_R + 0.032, 48, 1).rotateY(Math.PI / 2);
+const flangeGeo = new THREE.CylinderGeometry(WHEEL_R + 0.05, WHEEL_R + 0.05, 0.022, 48, 1, true).rotateZ(Math.PI / 2);
+const flangeFace = new THREE.RingGeometry(WHEEL_R - 0.03, WHEEL_R + 0.05, 48, 1).rotateY(Math.PI / 2);
 const spokeGeo = new THREE.BoxGeometry(0.024, WHEEL_R - 0.06, 0.05).translate(0, (WHEEL_R - 0.06) / 2 + 0.03, 0);
 const bossGeo = new THREE.CylinderGeometry(0.065, 0.075, 0.13, 20).rotateZ(Math.PI / 2);
 const Wheel: React.FC<{ m: QM; spin: number; blur: number; side: number; ghost: THREE.Material }> = ({ m, spin, blur, side, ghost }) => (

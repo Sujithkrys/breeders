@@ -59,3 +59,25 @@ We are making a **look sheet**: one finished still per shot, at final quality, w
 ## When you finish, report
 - Your look ids and the `keep-*.jpg` path for each, at scale 0.5.
 - An honest one-line rating per frame, plus anything still weak.
+
+## REALISM RULES (added after the user's review — these override anything above)
+Sources: facts.md (W = Walch 1896), photos refs 03/04 (1890s), 31/32/34/35 (today), 09 (1849 closing), 54 (dry-season sandbank).
+1. **Building happens only in the dry working season (Jan–June).**
+   - The Godavari is then LOW: by May as little as 1,500 cu ft/s.
+   - The bed is mostly bare dry/damp sandbanks (ref 54) with one or two shallow channels.
+   - Work areas are DRY. They are enclosed by temporary sand dams faced with grass rollers, with drainage channels dug below the site, and the summer flow is turned into another branch.
+   - NOBODY stands, digs or builds in flowing or deep water. Wells are sunk in damp sand, and masons lay stone on dry ground.
+2. **Monsoon (July–October):** floods up to 25 ft deep, brown and violent. No work at all; people only watch from the bank. Flood frames show the river over/against unfinished or finished work, with no workers in the water.
+3. **The one deep-water job is closing the Ralli gap (Feb–Apr 1850).** The water at the gap was 20–30 ft deep. Work there is done from boats and palmyra "horses" (frames) with mats and stone (ref 09). Nobody wades.
+4. **The finished anicut must look like the 1890s photos (refs 03/04) and the 1852 section (ref 01):**
+   - a LOW (~12 ft), very long, dead-straight wall;
+   - a vertical upstream face, a flat 19 ft crest with cast-iron posts every 8 ft, a long concave slope down to the rough-stone apron and talus;
+   - no arches across the river, no deck, no piers (the only arches are the under-sluices at the end).
+   - At low water only a thin sheet spills over. Water over the crest appears only once the wall is complete (1850 onward) or in flood.
+5. **Physics must be correct:**
+   - Water flows from the higher upstream pool to the lower downstream side, and the flow direction stays consistent within a shot.
+   - Seepage runs under the wall from upstream to downstream. Scour forms just downstream of the foot of a drop.
+   - Stones sink and rest; they never float. Loaded wagons roll downhill and empties are pushed up.
+   - Smoke and dust rise and drift with one wind. Shadows match the one sun.
+   - Scale is real: a man is about 1.65 m, a well 6 ft wide, the crest 19 ft wide.
+6. **Today** (for the "today" shot only): the Sir Arthur Cotton Barrage (1970–82), about 175 vents with gates between concrete piers and a road and gantry on top, stands just upstream of the old anicut. At low water the old anicut line is still visible below it as a long low line of stone with water spilling over (refs 31, 32, 34, 35, 36).

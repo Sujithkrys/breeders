@@ -18,32 +18,39 @@ import { DEMO_LOOKS } from "./scenes/Demo";
 import { QUARRY_LOOKS } from "./scenes/Quarry";
 import { SITE_LOOKS } from "./scenes/Site";
 import { BUILD_LOOKS } from "./scenes/Build";
+import { RIVER_LOOKS } from "./scenes/River";
 
 loadFonts();
 // sheet v3 = film order (script v6). Ids not listed here go to the end; listed ids that don't exist yet are skipped.
 export const ORDER = [
-  // hook: lines 1-3
-  "hook-aerial", "hook-crest", "drawing-table", "drawing-lift", "not-bridge", "survey-1847", "build-1",
-  // line 4: four arms
-  "branches", "branches-lanka", "branches-walls",
-  // lines 5-7: stone, railway, lime, people
-  "quarry-face", "quarry-blocks", "railway-wide", "railway", "railway-wheel", "kiln-out", "kiln-cut", "mortar", "crowd",
-  // line 8: dry season, river turned aside
-  "coffer-wide", "coffer-chain", "coffer-water", "build-2",
-  // lines 9-11: sand, wells, sand locked in
-  "cut-river", "wall-sinks", "wells-ring", "wells", "build-3", "wells-row", "wells-rise", "build-4", "seep-stop", "sand", "sand-close", "build-5",
-  // line 12: the wall
-  "exploded-apart", "exploded-labelled", "body", "build-6", "masons-crest",
-  // lines 13-14: drop wall vs slope
-  "drop-wall", "drop-scour", "slope-water", "slope-vs-drop", "hero-slope",
-  // lines 15-16: floods, more stone
-  "flood-hit", "flood-stones", "closing-throw", "talus", "build-7",
-  // line 17: 1850
-  "closing", "build-8", "bank-to-bank",
-  // lines 18-20: complete, cost, 120 years, end
-  "hero", "hero-sluices", "hero-dusk", "drawing-end",
+  // L1-3 hook, not a bridge, 1847 plan, the empty river
+  "hook-aerial", "drawing-table", "not-bridge", "drawing-lift", "river-1847", "survey-1847", "build-1",
+  // L4 four arms
+  "branches", "branches-walls",
+  // L5-7 stone + gravel, gravity railway, lime, people (1847)
+  "quarry-face", "quarry-blocks", "railway-wide", "railway", "railway-wheel", "kiln-out", "kiln-cut", "crowd",
+  // L8 dry season, bunds (1847)
+  "coffer-wide", "coffer-chain", "build-2",
+  // L9 sand, the problem
+  "cut-river", "wall-sinks",
+  // L10 wells (1847) -> walls on them (1848)
+  "wells-ring", "build-3", "wells-row", "river-1848", "wells-rise", "build-4",
+  // L11 sand between the walls (1848), the anicut, 19 ft crest (1849)
+  "seep-stop", "sand", "build-5", "river-1849", "exploded-apart", "body", "build-6", "masons-crest",
+  // L12-13 falling water digs; boulder bed below the slope sinks and fills the hole
+  "fall-digs", "boulder-bed", "boulder-fill", "hero-slope",
+  // L14-15 floods; Orr carries on (1850)
+  "river-flood", "flood-hit", "build-7",
+  // L16 1850 bank to bank
+  "river-1850", "closing-throw", "closing", "bank-to-bank",
+  // L17 1852 complete, cost
+  "build-8", "river-1852", "hero", "hero-sluices",
+  // L18 the river kept digging: 5 lakh tons in 20 years (after 1852)
+  "talus",
+  // L19-20 more than a hundred years; new barrage; end
+  "hero-dusk", "today", "drawing-end",
 ];
-const ALL: DowLook[] = [...BRANCH_LOOKS, ...WORKS_LOOKS, ...SECTION_LOOKS, ...HERO_LOOKS, ...DRAWING_LOOKS, ...DEMO_LOOKS, ...QUARRY_LOOKS, ...SITE_LOOKS, ...BUILD_LOOKS];
+const ALL: DowLook[] = [...BRANCH_LOOKS, ...WORKS_LOOKS, ...SECTION_LOOKS, ...HERO_LOOKS, ...DRAWING_LOOKS, ...DEMO_LOOKS, ...QUARRY_LOOKS, ...SITE_LOOKS, ...BUILD_LOOKS, ...RIVER_LOOKS];
 export const LOOKS: DowLook[] = [...ORDER.map((id) => ALL.find((l) => l.id === id)).filter((l): l is DowLook => !!l), ...ALL.filter((l) => !ORDER.includes(l.id))];
 export const DOW_LOOKS = LOOKS.length;
 const FONT = "Inter, Geist, sans-serif";
@@ -78,6 +85,14 @@ const Progress: React.FC<{ year: string; k: number }> = ({ year, k }) => (
   </div>
 );
 
+// on-screen text uses a short hyphen, never the long em/en dash (user rule): applied to captions, labels and tags
+const dash = (s: string) => s.replace(/\s+[—–]\s+/g, " - ").replace(/[—–]/g, "-");
+const dashNode = (n: React.ReactNode): React.ReactNode =>
+  typeof n === "string" ? dash(n)
+    : Array.isArray(n) ? n.map((c, i) => <React.Fragment key={i}>{dashNode(c)}</React.Fragment>)
+    : React.isValidElement(n) ? React.cloneElement(n as React.ReactElement<{ children?: React.ReactNode }>, undefined, dashNode((n as React.ReactElement<{ children?: React.ReactNode }>).props.children))
+    : n;
+
 // props: { only: [look indices per frame] } or { ids: ["wells", ...] }; t per frame via { ts: [...] }
 export const DowLookComp: React.FC = () => {
   const f = useCurrentFrame(), { width, height } = useVideoConfig();
@@ -89,9 +104,9 @@ export const DowLookComp: React.FC = () => {
     <AbsoluteFill style={{ background: "#B9B3AC" }}>
       <DowScene L={L} cam={L.cam} t={t} />
       <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 58%, rgba(8,10,14,0.3) 100%)", pointerEvents: "none" }} />
-      {L.tags ? <Tags cam={L.cam} tags={L.tags} site={null} w={width} h={height} label={!!L.label} /> : null}
-      {L.label ? <Label s={1} a={0} b={9} text={L.label} /> : null}
-      {L.cap ? <Caption s={1} a={0} b={9}>{L.cap}</Caption> : null}
+      {L.tags ? <Tags cam={L.cam} tags={L.tags.map((g) => ({ ...g, t: dash(g.t) }))} site={null} w={width} h={height} label={!!L.label} /> : null}
+      {L.label ? <Label s={1} a={0} b={9} text={dash(L.label)} /> : null}
+      {L.cap ? <Caption s={1} a={0} b={9}>{dashNode(L.cap)}</Caption> : null}
       {L.progress ? <Progress {...L.progress} /> : null}
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 70, textAlign: "center", fontFamily: FONT, fontWeight: 600, fontSize: 26, color: "rgba(255,255,255,0.75)" }}>kathavitu</div>
     </AbsoluteFill>

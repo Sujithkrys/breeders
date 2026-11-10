@@ -52,6 +52,8 @@ export function useRailMats(p: SceneProps) {
       mud: triFrom(rockSet, "rock", 1.1, "#E2CDB2", 1.4),
       thatch: new THREE.MeshStandardMaterial({ map: weaveTexture(), color: "#B8955E", roughness: 1, side: THREE.DoubleSide }),
       chunam: triFrom(rockSet, "rock", 0.9, "#F6F2EA", 0.5),
+      groundWarm: gr ? groundMat(gr, "sand", 400, 260, 3.0, "#FFE2B8") : new THREE.MeshStandardMaterial({ color: "#D9B98E", roughness: 1 }),
+      scrub: new THREE.MeshStandardMaterial({ color: "#FFFFFF", roughness: 1, envMapIntensity: 0.25 }),
       ground: gr ? groundMat(gr, "sand", 700, 700, 3.2, "#E3CDB0") : new THREE.MeshStandardMaterial({ color: "#B59A78", roughness: 1 }),
       groundFar: gr ? groundMat(gr, "mud", 700, 700, 7, "#D8C0A0") : new THREE.MeshStandardMaterial({ color: "#A08A6A", roughness: 1 }),
       rope: new THREE.MeshStandardMaterial({ color: "#8E7650", roughness: 1 }),
@@ -73,15 +75,15 @@ const Track: React.FC<{ m: M; x?: number; bed?: boolean; zA?: number; zB?: numbe
     const strips = new THREE.InstancedMesh(new THREE.BoxGeometry(STRIP_W, STRIP_T, SEG - 0.05), m.iron, nSeg * 2);
     for (let s = 0; s < nSeg; s++) for (let k = 0; k < 2; k++) {
       const zc = Z0 - (s + 0.5) * SEG + (k ? SEG * 0.5 : 0), x = (k ? 1 : -1) * G / 2;   // joints staggered between the two rails
-      const i = s * 2 + k, zz = Math.max(Z1 + SEG / 2, zc);
-      o.position.set(x, RAIL_Y, zz); o.rotation.set((R() - 0.5) * 0.004, (R() - 0.5) * 0.003, R() * 6); o.scale.set(1, 1, 1); o.updateMatrix(); logs.setMatrixAt(i, o.matrix);
-      o.position.set(x, RAIL_Y + LOG_R + STRIP_T / 2 - 0.002, zz); o.rotation.set(0, 0, 0); o.updateMatrix(); strips.setMatrixAt(i, o.matrix);
+      const i = s * 2 + k, half = s === 0 && k === 1, zz = half ? Z0 - SEG / 4 : Math.max(Z1 + SEG / 2, zc), sz = half ? 0.5 : 1;
+      o.position.set(x, RAIL_Y, zz); o.rotation.set((R() - 0.5) * 0.004, (R() - 0.5) * 0.003, R() * 6); o.scale.set(1, 1, sz); o.updateMatrix(); logs.setMatrixAt(i, o.matrix);
+      o.position.set(x, RAIL_Y + LOG_R + STRIP_T / 2 - 0.002, zz); o.rotation.set(0, 0, 0); o.scale.set(1, 1, sz); o.updateMatrix(); strips.setMatrixAt(i, o.matrix); o.scale.set(1, 1, 1);
     }
     // sleepers every 0.9 m, each a little askew; wooden wedges either side of each rail; screw heads along the strip
     const nSl = Math.floor((Z0 - Z1) / 0.9), sl = new THREE.InstancedMesh(new THREE.CylinderGeometry(SL_R, SL_R * 1.1, 1.75, 12).rotateZ(Math.PI / 2), m.sleeper, nSl);
     const wedges = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.09, 0.14), m.plankDark, nSl * 4);
     for (let i = 0; i < nSl; i++) {
-      const z = Z0 - 0.4 - i * 0.9 + (R() - 0.5) * 0.12;
+      const z = Z0 - 0.1 - i * 0.9 + (i ? (R() - 0.5) * 0.12 : 0);
       o.position.set((R() - 0.5) * 0.12, SL_Y, z); o.rotation.set(R() * 6, (R() - 0.5) * 0.08, 0); o.updateMatrix(); sl.setMatrixAt(i, o.matrix);
       for (let k = 0; k < 4; k++) { const x = (k < 2 ? -1 : 1) * G / 2 + (k % 2 ? 1 : -1) * (LOG_R + 0.03); o.position.set(x, SL_Y + SL_R + 0.03, z); o.rotation.set(0, (R() - 0.5) * 0.3, (k % 2 ? -1 : 1) * 0.25); o.updateMatrix(); wedges.setMatrixAt(i * 4 + k, o.matrix); }
     }
@@ -104,7 +106,7 @@ const boltGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.03, 6).rotateZ(Math.P
 const cleatGeo = new THREE.BoxGeometry(0.03, 0.05, (WHEEL_R - 0.05) * 2);
 const hubGeo = new THREE.CylinderGeometry(0.06, 0.07, 0.16, 12).rotateZ(Math.PI / 2);
 const Wagon: React.FC<{ z: number; m: M; load: "blocks" | "rough" | "empty"; seed: number; dist: number; x?: number; brake?: number }> = ({ z, m, load, seed, dist, x: wx = 0, brake }) => {
-  const L = 2.3, W = 1.35, deckY = TOP + WHEEL_R + 0.2, spin = -dist / WHEEL_R;
+  const L = 2.3, W = 1.22, deckY = TOP + WHEEL_R + 0.2, spin = -dist / WHEEL_R;
   const blocks = useMemo(() => [
     [-0.32, 0, -0.5, 0.58, 0.42, 0.9, 0.02], [0.33, 0, -0.55, 0.56, 0.4, 0.82, -0.03], [-0.05, 0, 0.5, 1.0, 0.45, 0.62, 0.04], [0.0, 0.41, -0.45, 0.62, 0.38, 0.7, 0.12],
   ], []);
@@ -132,13 +134,13 @@ const Wagon: React.FC<{ z: number; m: M; load: "blocks" | "rough" | "empty"; see
       {[-0.72, 0.72].map((wz) => <mesh key={wz} position={[0, TOP + WHEEL_R, wz]} rotation={[0, 0, Math.PI / 2]} material={m.screw} castShadow><cylinderGeometry args={[0.032, 0.032, G + 0.22, 10]} /></mesh>)}
       {/* bearing blocks, beams, cross-beams, deck */}
       {[-0.72, 0.72].map((wz) => [-1, 1].map((sx) => <mesh key={`b${wz}${sx}`} position={[sx * (G / 2 + 0.1), TOP + WHEEL_R + 0.04, wz]} material={m.plankDark} castShadow><boxGeometry args={[0.1, 0.16, 0.22]} /></mesh>))}
-      {[-1, 1].map((sx) => <mesh key={sx} position={[sx * (G / 2 + 0.1), deckY - 0.1, 0]} material={m.planks} castShadow receiveShadow><boxGeometry args={[0.13, 0.15, L + 0.25]} /></mesh>)}
+      {[-1, 1].map((sx) => <mesh key={sx} position={[sx * (G / 2 + 0.03), deckY - 0.1, 0]} material={m.planks} castShadow receiveShadow><boxGeometry args={[0.12, 0.15, L + 0.25]} /></mesh>)}
       {[-1.15, 0, 1.15].map((cz) => <mesh key={cz} position={[0, deckY - 0.07, cz]} material={m.plankDark} castShadow><boxGeometry args={[W, 0.1, 0.12]} /></mesh>)}
       {Array.from({ length: 6 }, (_, i) => <mesh key={i} position={[0, deckY, -L / 2 + (i + 0.5) * (L / 6)]} material={m.planks} castShadow receiveShadow><boxGeometry args={[W, 0.05, L / 6 - 0.012]} /></mesh>)}
       {/* low side boards held by stakes, iron straps at the corners */}
       {[-1, 1].map((sx) => <mesh key={`s${sx}`} position={[sx * (W / 2 - 0.025), deckY + 0.13, 0]} material={m.planks} castShadow receiveShadow><boxGeometry args={[0.045, 0.22, L]} /></mesh>)}
       {[-1, 1].map((sz) => <mesh key={`e${sz}`} position={[0, deckY + 0.13, sz * (L / 2 - 0.025)]} material={m.planks} castShadow receiveShadow><boxGeometry args={[W, 0.22, 0.045]} /></mesh>)}
-      {[-1, 1].map((sx) => [-1, -0.33, 0.33, 1].map((k) => <mesh key={`k${sx}${k}`} position={[sx * (W / 2 + 0.02), deckY + 0.12, k * (L / 2 - 0.06)]} material={m.plankDark} castShadow><boxGeometry args={[0.06, 0.42, 0.07]} /></mesh>))}
+      {[-1, 1].map((sx) => [-1, -0.33, 0.33, 1].map((k) => <mesh key={`k${sx}${k}`} position={[sx * (W / 2 + 0.01), deckY + 0.12, k * (L / 2 - 0.06)]} material={m.plankDark} castShadow><boxGeometry args={[0.06, 0.42, 0.07]} /></mesh>))}
       {[-1, 1].map((sx) => [-1, 1].map((sz) => <mesh key={`i${sx}${sz}`} position={[sx * (W / 2 + 0.001), deckY + 0.13, sz * (L / 2 - 0.12)]} material={m.iron} castShadow><boxGeometry args={[0.052, 0.23, 0.05]} /></mesh>))}
       {/* the load */}
       <group position={[0, deckY + 0.025, 0]}>
@@ -147,6 +149,11 @@ const Wagon: React.FC<{ z: number; m: M; load: "blocks" | "rough" | "empty"; see
     </group>
   );
 };
+
+// the brakesman walks beside his wagon on the lever side, keeping pace with it (+z, downhill)
+const Brakesman: React.FC<{ x: number; z: number; t: number; seed: number }> = ({ x, z, t, seed }) => (
+  <Labourer action="walk" p={[x - (G / 2 + 0.85), 0, z - 1.1 - labourerTravel("walk", t, seed * 0.13, 0.75, seed)]} ry={0} t={t} seed={seed} phase={seed * 0.13} speed={0.75} />
+);
 
 // ---------- the sandstone hill with its quarry cut ----------
 const QX0 = -34, QX1 = -9;
@@ -253,9 +260,9 @@ export const RailwayScene: React.FC<SceneProps> = (props) => {
       <Wagon z={w1} m={m} load="blocks" seed={1} dist={v * t} brake={0.4} />
       <Wagon z={w2} m={m} load="rough" seed={2} dist={v * t} brake={0.6} />
       <Wagon z={w3} m={m} load="blocks" seed={3} dist={v * t} brake={0.3} />
-      <Labourer action="idle" p={[0, TOP + WHEEL_R + 0.05, w1 - 1.42]} ry={0} t={t} seed={11} />
-      <Labourer action="idle" p={[0, TOP + WHEEL_R + 0.05, w2 - 1.42]} ry={0.2} t={t} seed={12} />
-      <Labourer action="idle" p={[0, TOP + WHEEL_R + 0.05, w3 - 1.42]} ry={-0.2} t={t} seed={13} />
+      <Brakesman x={0} z={w1} t={t} seed={11} />
+      <Brakesman x={0} z={w2} t={t} seed={12} />
+      <Brakesman x={0} z={w3} t={t} seed={13} />
       <Wagon x={ML} z={e1} m={m} load="empty" seed={5} dist={-e1} />
       <Labourer action="push" p={[ML - 0.3, 0, -6.5 + labourerTravel("push", 3, 0.1, 1, 6) + 1.8]} ry={Math.PI} t={t} seed={6} phase={0.1} />
       <Labourer action="push" p={[ML + 0.3, 0, -6.5 + labourerTravel("push", 3, 0.1, 1, 6) + 1.8]} ry={Math.PI} t={t} seed={8} phase={0.55} />
@@ -263,7 +270,7 @@ export const RailwayScene: React.FC<SceneProps> = (props) => {
       <Labourer action="push" p={[ML, 0, -30 + labourerTravel("push", 3, 0.5, 1, 7) + 1.8]} ry={Math.PI} t={t} seed={7} phase={0.5} />
       {/* the far double line: a loaded wagon coming down, an empty going up */}
       <Wagon x={-13} z={-34 + v * (t - 3)} m={m} load="rough" seed={7} dist={v * t} brake={0.5} />
-      <Labourer action="idle" p={[-13, TOP + WHEEL_R + 0.05, -34 + v * (t - 3) - 1.42]} ry={0} t={t} seed={14} />
+      <Brakesman x={-13} z={-34 + v * (t - 3)} t={t} seed={14} />
       <Wagon x={-15.4} z={-20} m={m} load="empty" seed={8} dist={0} />
       {/* head-load carriers on the footpath; a man filling baskets at the heap; a stone-dresser at the waiting blocks */}
       {carriers.map((c, i) => <Labourer key={i} action="carry" p={[c.x, 0, c.z]} ry={c.back ? Math.PI : 0} t={t} seed={20 + i} phase={i * 0.23} />)}
@@ -308,12 +315,79 @@ export const RailwayScene: React.FC<SceneProps> = (props) => {
   );
 };
 
+// ---------- railway-wide: Quarry Hill as a real rocky sandstone hill with a quarry bitten into its near flank ----------
+// (value-noise fbm massif, ridged rock, an irregular quarry bite with two rough benches, scrub and trees; illustrative)
+const h2 = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const vn = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); const a = h2(i, j), b = h2(i + 1, j), c = h2(i, j + 1), d = h2(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+const fbm = (x: number, y: number, o = 5) => { let s = 0, a = 0.5, f = 1; for (let k = 0; k < o; k++) { s += a * vn(x * f, y * f); f *= 2.03; a *= 0.5; } return s; };
+const BITE = { x: -14, z: -111, rx: 17, rz: 12 };
+const wideHillH = (x: number, z: number) => {
+  const mass = 30 * Math.exp(-Math.pow((x + 14) / 34, 2) - Math.pow((z + 128) / 22, 2)) + 16 * Math.exp(-Math.pow((x - 22) / 24, 2) - Math.pow((z + 138) / 18, 2)) + 9 * Math.exp(-Math.pow((x + 52) / 20, 2) - Math.pow((z + 132) / 16, 2));
+  const rough = fbm(x * 0.06, z * 0.06), ridge = 1 - Math.abs(2 * fbm(x * 0.11 + 7, z * 0.11 - 3, 4) - 1);
+  const base = Math.max(0, mass * (0.7 + 0.6 * rough) + mass * 0.25 * ridge - 1.2) - 0.25;
+  // the quarry bite: an irregular scoop cut into the near flank, the floor at ground level, two rough benches behind
+  const dx = (x - BITE.x) / BITE.rx, dz = (z - BITE.z) / BITE.rz, wob = 0.18 * (fbm(x * 0.15, z * 0.15, 3) - 0.5);
+  const d = Math.sqrt(dx * dx + dz * dz) + wob;
+  if (d < 1 && z < BITE.z + BITE.rz * 0.6) {
+    const back = Math.max(0, -dz);
+    const lv = back < 0.35 ? 0.25 : back < 0.68 ? 4.5 + 1.2 * fbm(x * 0.3, z * 0.3, 2) : 9.5 + 1.6 * fbm(x * 0.25 + 3, z * 0.25, 2);
+    if (base > lv) return { h: lv + 0.2 * (vn(x * 1.3, z * 1.3) - 0.5), cut: true };
+  }
+  return { h: base, cut: false };
+};
+const WideHill: React.FC<{ m: M; t: number }> = ({ m, t }) => {
+  const { geo, scrub } = useMemo(() => {
+    const x0 = -110, x1 = 80, z0 = -185, z1 = -86, dx = 0.55, NX = Math.round((x1 - x0) / dx), NZ = Math.round((z1 - z0) / dx);
+    const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, NX, NZ); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    const p = g.attributes.position, cut = new Uint8Array(p.count);
+    for (let i = 0; i < p.count; i++) { const r = wideHillH(p.getX(i), p.getZ(i)); p.setY(i, r.h); cut[i] = r.cut ? 1 : 0; }
+    g.computeVertexNormals();
+    const nr = g.attributes.normal, col = new Float32Array(p.count * 3), c = new THREE.Color();
+    const fresh = new THREE.Color("#F0BF8A"), floor = new THREE.Color("#E2C29A"), rock = new THREE.Color("#A8805E"), dark = new THREE.Color("#7E6450"), soil = new THREE.Color("#C29C72"), scrubC = new THREE.Color("#7F7A4C");
+    const pts: number[][] = [];
+    const R = rnd(77);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i), y = p.getY(i), steep = 1 - nr.getY(i), n = fbm(x * 0.2, z * 0.2, 3);
+      if (cut[i]) c.copy(steep > 0.35 ? fresh : floor).multiplyScalar(0.9 + 0.2 * n);
+      else if (steep > 0.4) c.copy(rock).lerp(dark, n);
+      else {
+        c.copy(soil).lerp(scrubC, Math.min(1, Math.max(0, (n - 0.35) * 2.2)) * (1 - steep * 1.5));
+        if (y > 0.6 && steep < 0.32 && R() < 0.09) pts.push([x + (R() - 0.5) * 0.4, y, z + (R() - 0.5) * 0.4, 0.35 + R() * R() * 1.1]);
+      }
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    // scrub bushes: lumpy olive clumps
+    const bg = new THREE.IcosahedronGeometry(1, 1), im = new THREE.InstancedMesh(bg, m.scrub, pts.length), o = new THREE.Object3D(), cc = new THREE.Color();
+    pts.forEach(([x, y, z, s], k) => { o.position.set(x, y + s * 0.3, z); o.rotation.set(R(), R() * 6, R()); o.scale.set(s, s * (0.4 + R() * 0.25), s * (0.8 + R() * 0.4)); o.updateMatrix(); im.setMatrixAt(k, o.matrix); const v = 0.7 + R() * 0.4; im.setColorAt(k, cc.setRGB(0.2 * v, 0.21 * v, 0.1 * v)); });
+    im.castShadow = im.receiveShadow = true;
+    return { geo: g, scrub: im };
+  }, [m]);
+  const trees = useMemo(() => { const R = rnd(81), out: number[][] = []; for (let i = 0; i < 26; i++) { const x = -70 + R() * 130, z = -150 + R() * 55, r = wideHillH(x, z); if (!r.cut && r.h < 22) out.push([x, r.h - 0.2, z, 5 + R() * 4, i]); } return out; }, []);
+  const benchBlocks = useMemo(() => [...stackBlocks([-22, 0.25, -101], 2, 3, 2, 0.9, 0.5, 0.6, 3), ...stackBlocks([-7, 0.25, -101.5], 2, 2, 2, 0.9, 0.5, 0.6, 4, 0.3), ...stackBlocks([-15, 4.5, -117], 1, 3, 1, 1.0, 0.55, 0.7, 6)], []);
+  const spoil = useMemo(() => [...pilePts([-4, 0, -95], 3.5, 2.0, 220, 31, 0.15, 0.4), ...pilePts([-31, 0, -95], 3.2, 1.7, 180, 32, 0.15, 0.4)], []);
+  return (
+    <>
+      <mesh geometry={geo} material={m.hill} castShadow receiveShadow />
+      <primitive object={scrub} />
+      <Blocks b={benchBlocks} m={m.dressed} /><Rocks pts={spoil} m={m.rough} seed={33} />
+      <group position={[-13, 0.25, -104]}>
+        {[0, 2.1, 4.2].map((a, i) => <Pole key={i} a={[Math.cos(a) * 1.8, 0, Math.sin(a) * 1.8]} b={[0, 5.3, 0]} r={0.09} r2={0.06} m={m.sleeper} />)}
+        <Pole a={[0, 5.3, 0]} b={[0, 1.9, 0]} r={0.018} m={m.rope} />
+        <Blocks b={[[0, 1.4, 0, 0.9, 0.5, 0.6, 0.3]]} m={m.dressed} />
+      </group>
+      {([[-24, 0.25, -100, 0.4], [-19, 0.25, -103, 2.6], [-9, 0.25, -101, -0.5], [-6, 0.25, -104, 1.2], [-19, 4.5, -116, 0.2], [-11, 4.5, -116.5, -0.8], [-15, 9.5, -121, 0.5]] as number[][]).map(([x, y, z, r], i) => <Labourer key={i} action={i % 3 === 0 ? "hammer" : i % 3 === 1 ? "dig" : "carry"} p={[x, y, z]} ry={r} t={t} seed={30 + i} phase={i * 0.17} />)}
+      {trees.filter((q) => q[4] % 2 === 0).map(([x, y, z, h, i]) => <Palm key={i} p={[x, y, z]} h={h + 5} trunk={m.trunk} leaf={m.leaf} seed={60 + i} />)}
+    </>
+  );
+};
+
 // ---------- railway-wide: the two double lines running down from Quarry Hill to the river ----------
 // The whole works ground is tilted a little (about 1 in 22, "the road having a good slope") about the river end, so the
 // lines visibly fall from the quarry to the bank. Loaded wagons roll down by themselves with a brakesman on each; gangs
 // push the empties back up the other line of each pair. At the river end: heaps of rough stone and stacks of dressed
 // blocks, men unloading a wagon at the buffer logs, country boats. Slope and spacing are illustrative.
-const RIVER_Z = 30, SLOPE = 0.045;
+const RIVER_Z = 30, SLOPE = 0.085;
 const WIDE = {
   heapA: pilePts([4.2, 0, 21], 3.2, 1.7, 520, 91, 0.16, 0.34), heapB: pilePts([-7.4, 0, 23], 3.6, 1.9, 600, 92, 0.16, 0.34),
   heapC: pilePts([-19.5, 0, 20], 3.0, 1.5, 420, 93, 0.16, 0.34), heapD: pilePts([7.8, 0, 13], 2.2, 1.1, 260, 94, 0.15, 0.3),
@@ -331,10 +405,10 @@ export const RailwayWideScene: React.FC<SceneProps> = (props) => {
   const empties = [{ x: ML, z: -4, ph: 0.1, sd: 6 }, { x: ML, z: -27, ph: 0.4, sd: 7 }, { x: ML, z: -50, ph: 0.7, sd: 8 }, { x: -15.4, z: -18, ph: 0.25, sd: 9 }, { x: -15.4, z: -44, ph: 0.6, sd: 10 }];
   return (
     <>
-      <KalLight a={ka} at={cam} az={-1.1} span={70} sun={4.2} exposure={0.95} minEl={0.3} env={0.8} />
+      <KalLight a={ka} at={cam} az={-1.1} span={70} sun={4.2} exposure={0.9} minEl={0.3} env={0.8} />
       <group position={[0, 0, RIVER_Z]} rotation={[SLOPE, 0, 0]}>
         <group position={[0, 0, -RIVER_Z]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.001, -60]} material={m.ground} receiveShadow><planeGeometry args={[400, 260]} /></mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.001, -60]} material={m.groundWarm} receiveShadow><planeGeometry args={[400, 260]} /></mesh>
           <Track m={m} zA={27} zB={-100} bed={false} />
           <Track m={m} x={ML} zA={27} zB={-100} bed={false} />
           <Track m={m} x={-13} zA={25} zB={-100} bed={false} />
@@ -343,7 +417,7 @@ export const RailwayWideScene: React.FC<SceneProps> = (props) => {
           {[0, ML, -13, -15.4].map((x, i) => <mesh key={i} position={[x, 0.25, (i < 2 ? 27 : 25) + 0.2]} rotation={[0, 0, Math.PI / 2]} material={m.sleeper} castShadow receiveShadow><cylinderGeometry args={[0.16, 0.16, 1.9, 12]} /></mesh>)}
           {loaded.map((w) => <React.Fragment key={w.i}>
             <Wagon x={w.x} z={w.z} m={m} load={w.i % 2 ? "rough" : "blocks"} seed={w.i + 1} dist={v * t} brake={0.3 + 0.1 * (w.i % 3)} />
-            <Labourer action="idle" p={[w.x, TOP + WHEEL_R + 0.05, w.z - 1.42]} ry={0} t={t} seed={11 + w.i} />
+            <Brakesman x={w.x} z={w.z} t={t} seed={11 + w.i} />
           </React.Fragment>)}
           {empties.map((e, i) => { const z = e.z - lt(e.ph, e.sd); return <React.Fragment key={i}>
             <Wagon x={e.x} z={z} m={m} load="empty" seed={20 + i} dist={-z} />
@@ -369,17 +443,15 @@ export const RailwayWideScene: React.FC<SceneProps> = (props) => {
           <Kiln p={[11, 0, -52]} m={m} t={t} />
           <ChunamShed p={[8.5, 0, -6]} ry={-0.2} m={m} />
           <Plume p={[0, 0.3, -10]} t={t} n={50} rise={2} spread={6} size={2.6} life={7} wind={[1.4, 0, -1]} color="#E3C9A0" opacity={0.08} seed={84} />
-          <Hill m={m} t={t} />
+          <WideHill m={m} t={t} />
           {[[14, -34, 13], [19, -45, 12], [-34, -40, 13], [24, -58, 15], [16, 12, 12], [-30, 8, 13], [21, 24, 14], [-27, 22, 11]].map(([x, z, h], i) => <Palm key={i} p={[x, 0, z]} h={h} trunk={m.trunk} leaf={m.leaf} seed={10 + i} lean={((i % 3) - 1) * 0.04} />)}
-          <RoundTree p={[24, 0, -80]} h={9} trunk={m.trunk} leaf={m.leaf2} seed={5} />
-          <RoundTree p={[-30, 0, -64]} h={7} trunk={m.trunk} leaf={m.leaf2} seed={6} />
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, -400]} material={m.groundFar}><planeGeometry args={[1400, 500]} /></mesh>
+                              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, -400]} material={m.groundFar}><planeGeometry args={[1400, 500]} /></mesh>
         </group>
       </group>
       {/* the Godavari at the foot of the lines (murky, rippled), boats waiting for stone */}
-      <RealWater a={ka} y={-0.18} z0={RIVER_Z + 4} z1={700} x0={-500} x1={500} t={t} sun={sunDir(ka, -1.1, 0.26)} color="#2E4436" distortion={3} size={0.9} speed={0.8} />
-      <Model name="dowleswaram/models/country_boat" force L={9} p={[-6, -0.1, 44]} ry={0.3} />
-      <Model name="dowleswaram/models/country_boat" force L={8} p={[9, -0.1, 50]} ry={-0.5} />
+      <RealWater a={ka} y={-0.7} z0={RIVER_Z + 14} z1={700} x0={-500} x1={500} t={t} sun={sunDir(ka, -1.1, 0.26)} color="#2E4436" distortion={3} size={0.9} speed={0.8} />
+      <Model name="dowleswaram/models/country_boat" force L={9} p={[-6, -0.65, 56]} ry={0.3} />
+      <Model name="dowleswaram/models/country_boat" force L={8} p={[9, -0.65, 62]} ry={-0.5} />
     </>
   );
 };

@@ -82,6 +82,7 @@ export function useAnicutMats(sa: SA, dt: DT, glow: [number, number, number] = [
     rubble: stoneMat(sa, dt, "#E9C99A", 0.9, 0.9),
     farSkin: triMat(dt, "cutStone", 4.5, "#F0D8B4", 0.8),
     rock: stoneMat(sa, dt, "#C9B08C", 1.4, 0.8),
+    boulder: masonryMat(sa.rock.map, { cell: 0.42, joint: 0.07, asp: 1.25, key: "boulder-apron", seed: 7, mortar: "#8E7A62", pal: ["#B08A66", "#9A7A5C", "#C29A70", "#8C7462"], bump: 0.9, jit: 0.95 }),
     brick: brickMat(dt, 1.0),
     iron: new THREE.MeshStandardMaterial({ color: "#2A2622", roughness: 0.62, metalness: 0.35 }),
   }), [sa, dt, glow[0], glow[1], glow[2], outer, so.wetK, so.deepK, so.scale, so.key, so.shell]);
@@ -117,7 +118,7 @@ const Posts: React.FC<{ x1: number; m: THREE.Material }> = ({ x1, m }) => {
   return <primitive object={mesh} />;
 };
 
-export const Anicut: React.FC<{ sa: SA; dt: DT; ka: KalA; t: number; X1?: number; XB?: number; XR?: number; nRocks?: number; foam?: (f: number) => number; sheetOpacity?: number; streak?: boolean; mats: AnicutMats; water?: boolean; sun: THREE.Vector3; bx0?: number }> = ({ bx0 = 0, ka, t, X1 = 500, XB = 40, XR = 30, nRocks = 2600, foam = (f: number) => (f < 0.08 ? 0 : f < 0.2 ? 0.5 * Math.sin(((f - 0.08) / 0.12) * Math.PI) : Math.min(0.55, Math.max(0, (f - 0.45) * 1.2))), sheetOpacity = 0.55, streak = true, mats: M, water = true, sun }) => {
+export const Anicut: React.FC<{ sa: SA; dt: DT; ka: KalA; t: number; X1?: number; XB?: number; XR?: number; nRocks?: number; foam?: (f: number) => number; sheetOpacity?: number; streak?: boolean; mats: AnicutMats; water?: boolean; sun: THREE.Vector3; bx0?: number; rows?: boolean; posts?: boolean; boulders?: boolean; tw?: number; rapids?: boolean }> = ({ bx0 = 0, rows, posts = false, boulders = false, tw = TW, rapids = true, ka, t, X1 = 500, XB = 40, XR = 30, nRocks = 2600, foam = (f: number) => (f < 0.08 ? 0 : f < 0.2 ? 0.5 * Math.sin(((f - 0.08) / 0.12) * Math.PI) : Math.min(0.55, Math.max(0, (f - 0.45) * 1.2))), sheetOpacity = 0.55, streak = true, mats: M, water = true, sun }) => {
   const g = useMemo(() => {
     const ex = (pts: P2[], x0 = 0, x1 = X1) => extrudeX(poly(pts), x0, x1);
     const cover: P2[] = [[0, CREST_Y - COVER], [0, CREST_Y], [Z_CREST, CREST_Y], ...curve(Z_CREST, Z_TOE, 24, slopeY).slice(1), [Z_TOE, TOE_Y - COVER], ...curve(Z_TOE, Z_CREST, 24, slopeY, -COVER).slice(1)];
@@ -152,7 +153,8 @@ export const Anicut: React.FC<{ sa: SA; dt: DT; ka: KalA; t: number; X1?: number
       {/* the cut-stone cover: coping, crest, the concave slope */}
       <Blocks courses={COURSES} x0={bx0} x1={XB} m={M.stone} seed={4} />
       <mesh geometry={g.coverFar} material={M.farSkin} castShadow receiveShadow />
-      <Posts x1={Math.min(X1, 120)} m={M.iron} />
+      {/* no iron posts on the crest in 1847-52 (still only an estimate in April 1852); kept as an option */}
+      {posts ? <Posts x1={Math.min(X1, 120)} m={M.iron} /> : null}
       {/* the two rows of wells (6 ft across, sunk 6 ft below the deep bed), cut through the middle */}
       {[WELLS.front, WELLS.rear].map((z) => (
         <group key={z} position={[0, -WELL_DEPTH, z]}>
@@ -165,19 +167,20 @@ export const Anicut: React.FC<{ sa: SA; dt: DT; ka: KalA; t: number; X1?: number
       <EdgeLine pts={[[-0.006, 0.004, -160], [-0.006, 0.004, -FRONT.foot - 0.02]]} />
       <EdgeLine pts={SHAPES.apron.slice(1, -1).map(([z, y]) => [-0.006, y + 0.004, z] as [number, number, number])} />
       {/* the rough-stone apron */}
-      <mesh geometry={g.apron} material={M.rock} receiveShadow />
-      <Rocks n={nRocks} x0={0} x1={XR} z0={Z_TOE} z1={APRON_END} top={apronTop} s={[0.18, 0.55]} m={M.rock} seed={9} keep={keep} />
+      {/* boulders: the loose-boulder apron (big rough stones, sand in the voids) instead of the default small talus */}
+      <mesh geometry={g.apron} material={boulders ? M.boulder : M.rock} receiveShadow />
+      <Rocks n={nRocks} x0={0} x1={XR} z0={Z_TOE} z1={APRON_END} top={apronTop} s={boulders ? [0.3, 0.85] : [0.18, 0.55]} m={M.rock} seed={9} keep={keep} />
       {water ? (
         <>
           <RealWater a={ka} y={WY} z0={-700} z1={0} x0={0} x1={X1} t={t} sun={sun} color="#2E4A42" distortion={1.6} size={0.9} speed={0.4} />
           <mesh geometry={g.upFace} material={upMat} renderOrder={1} />
           <mesh position={[-0.02, WY, -80]} renderOrder={2}><boxGeometry args={[0.02, 0.025, 160]} /><meshBasicMaterial color={new THREE.Color(1.1, 1.25, 1.2)} toneMapped={false} /></mesh>
           <mesh geometry={g.sheetFace} material={sheetMat} renderOrder={1} />
-          <FlowSheet prof={SHEET} x0={0} x1={X1} t={t} speed={3.2} opacity={sheetOpacity} foam={foam} tint="#9FC2B8" streak={streak} />
-          <Clip plane={CUT_X}>
+          <FlowSheet prof={SHEET} x0={0} x1={rows ? Math.min(X1, 60) : X1} t={t} speed={3.2} opacity={rows ? 0.9 : sheetOpacity} foam={foam} tint={rows ? "#5F6E5E" : "#9FC2B8"} streak={streak} rows={rows ? { z0: Z_CREST + 0.3, z1: Z_TOE - 0.2, lambda: 0.72, amp: 0.06 } : undefined} />
+          {rapids ? <Clip plane={CUT_X}>
             <Rapids pts={[[0, TOE_Y + 0.1, Z_TOE - 1.0], [0, 0.8, Z_TOE + 2.0], [0, TW + 0.06, Z_TOE + 9], [0, TW, Z_TOE + 20]]} w0={2 * X1} w1={2 * X1} t={t} hump={0.45} speed={5} seed={3} fade={0.5} />
-          </Clip>
-          <RealWater a={ka} y={TW} z0={Z_TOE} z1={700} x0={0} x1={X1} t={t} sun={sun} color="#34503F" distortion={2.4} size={0.8} speed={1.2} />
+          </Clip> : null}
+          <RealWater a={ka} y={tw} z0={Z_TOE} z1={700} x0={0} x1={X1} t={t} sun={sun} color="#34503F" distortion={2.4} size={0.8} speed={1.2} />
         </>
       ) : null}
     </>

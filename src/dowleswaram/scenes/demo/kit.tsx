@@ -67,7 +67,7 @@ export const samples = (z0: number, z1: number, f: (z: number) => number, step =
 // ---------- water ----------
 const gradTex: Record<string, THREE.Texture> = {};
 const GRADS: Record<string, string[]> = {
-  river: ["#A6C8BA", "#5E9282", "#3B6B5D", "#24483D"],
+  river: ["#A9B394", "#74845F", "#55654A", "#38452F"],
   flood: ["#B9A27A", "#8A7650", "#64553A", "#3C3324"],
 };
 function waterGrad(kind: string) {
@@ -93,7 +93,7 @@ export const WaterBox: React.FC<{ a: KalA; t: number; z0: number; z1: number; y0
     return { front, e };
   }, [z0, z1, y0, y1, d]);
   const m = useMemo(() => waterFace(y1, y0, opacity, kind), [y1, y0, opacity, kind]);
-  const col = color ?? (kind === "flood" ? "#6E5A3E" : "#3E6255");
+  const col = color ?? (kind === "flood" ? "#6E5A3E" : "#4C5A42");
   return (
     <>
       {top ? <Surface a={a} t={t} y={y1} z0={z0} z1={z1} d={d} color={col} speed={speed} /> : null}

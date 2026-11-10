@@ -85,8 +85,8 @@ const Well: React.FC<{ w: WellSpec; M: WM; t: number; crew?: boolean }> = ({ w, 
   const z = w.z ?? 0;
   if (!w.sinking) return (
     <group position={[w.x, 0, z]}>
-      <mesh geometry={GEO.ringShort} material={M.brick} position={[0, -0.26, 0]} castShadow receiveShadow />
-      <mesh geometry={GEO.fill} material={M.hearting} position={[0, -0.27, 0]} receiveShadow />
+      <mesh geometry={GEO.ringShort} material={M.brick} position={[0, -0.16, 0]} castShadow receiveShadow />
+      <mesh geometry={GEO.fill} material={M.hearting} position={[0, -0.19, 0]} receiveShadow />
     </group>
   );
   const top = w.top, inY = w.inY ?? Math.min(-0.45, top - 1.75), ry = w.ry ?? 0, s = w.seed;
@@ -136,7 +136,7 @@ const Carrier: React.FC<{ at: P3; ry: number; t: number; seed: number; phase?: n
   return <Labourer action={action} p={c.p} ry={c.ry} t={t} seed={seed} phase={phase} />;
 };
 
-// the bund, its stakes, the river beyond, boats
+// the temporary sand bund (dry-season works), its stakes, and the low river channel well beyond it
 const Bund: React.FC<{ M: WM; ka: SceneProps["ka"]; t: number; az: number; x0: number; x1: number }> = ({ M, ka, t, az, x0, x1 }) => {
   const sun = useMemo(() => sunDir(ka, az, 0.32), [ka, az]);
   const stakes = useMemo(() => {
@@ -147,7 +147,7 @@ const Bund: React.FC<{ M: WM; ka: SceneProps["ka"]; t: number; az: number; x0: n
   }, [M.pole, x0, x1]);
   return <>
     <primitive object={stakes} />
-    <RealWater a={ka} y={0.6} z0={-700} z1={BUND_Z - 3.6} x0={-400} x1={800} t={t} sun={sun} color="#3A5248" distortion={2} size={0.6} speed={0.8} />
+    <RealWater a={ka} y={-0.45} z0={-700} z1={BUND_Z - 7} x0={-400} x1={800} t={t} sun={sun} color="#3A5248" distortion={2} size={0.6} speed={0.8} />
   </>;
 };
 
@@ -202,16 +202,16 @@ export const WellsRowScene: React.FC<SceneProps> = (p) => {
       <BrickStack p={[12.6, 0, 2.4]} m={M.brick} nx={5} nz={3} ny={7} ry={-0.2} seed={12} />
       <Plume p={[8, 0.4, -2]} t={t} n={60} rise={2.5} spread={12} size={2} life={9} wind={[0.8, 0, 0.2]} color="#EBCB9E" opacity={0.06} seed={12} />
       <Bund M={M} ka={ka} t={t} az={az} x0={-30} x1={80} />
-      <Model name="dowleswaram/models/country_boat" force L={9} p={[30, 0.6, -32]} ry={0.35} />
+      <Model name="dowleswaram/models/country_boat" force L={9} p={[30, -0.5, -34]} ry={0.35} />
     </>
   );
 };
 
 // ---------- wells-rise ----------
-const A = 6.5, COURSE = 1 * FT, NC = 6;
+const A = 3 * PITCH, COURSE = 1 * FT, NC = 7;
 const RISE: (Course & { from: number })[] = Array.from({ length: NC }, (_, k) => {
   const w = k === 0 ? 2 * R0 : 4 * FT;
-  return { z: 0, y: 0.03 + (k + 1) * COURSE, phi: 0, w, th: COURSE - 0.025, from: A + k * 0.95 };
+  return { z: 0, y: 0.15 + (k + 1) * COURSE, phi: 0, w, th: COURSE - 0.025, from: A + (k === 0 ? 0 : 0.35 + (k % 2) * 0.3 + (k > 4 ? 0.9 : 0)) };
 });
 const RISE_ONE = RISE.map((c) => [c]);
 export const WellsRiseScene: React.FC<SceneProps> = (p) => {
@@ -236,21 +236,23 @@ export const WellsRiseScene: React.FC<SceneProps> = (p) => {
         </group>
       ))}
       {/* fresh lime spread ahead of the next course; a block being lowered onto it */}
-      <mesh material={M.mortar} position={[A + 0.95 * 2 - 0.5, RISE[1].y + 0.012, 0]} receiveShadow><boxGeometry args={[0.9, 0.035, RISE[2].w - 0.1]} /></mesh>
-      <mesh material={M.stone} position={[A + 0.95 * 2 - 0.42, RISE[1].y + 0.04 + COURSE / 2 + 0.06 * lay, 0.05]} rotation={[0, 0.05 * lay, 0]} castShadow receiveShadow><boxGeometry args={[0.62, COURSE - 0.03, RISE[2].w - 0.12]} /></mesh>
+      <mesh material={M.mortar} position={[RISE[2].from - 0.45, RISE[1].y + 0.012, 0]} receiveShadow><boxGeometry args={[0.9, 0.035, RISE[2].w - 0.1]} /></mesh>
+      <mesh material={M.stone} position={[RISE[2].from - 0.42, RISE[1].y + 0.04 + COURSE / 2 + 0.06 * lay, 0.05]} rotation={[0, 0.05 * lay, 0]} castShadow receiveShadow><boxGeometry args={[0.62, COURSE - 0.03, RISE[2].w - 0.12]} /></mesh>
       {/* masons: laying, dressing, spreading lime; on the wall top further on */}
-      <Labourer action="lift" p={[A + 0.95 * 2 - 0.45, 0, 1.25]} ry={Math.PI} t={t} seed={41} phase={0.1} />
-      <Labourer action="hammer" p={[A - 0.3, 0, 1.6]} ry={2.4} t={t} seed={42} phase={0.3} />
-      <mesh material={M.stone} position={[A - 0.3 + Math.sin(2.4) * 0.62, 0.22, 1.6 + Math.cos(2.4) * 0.62]} rotation={[0, 2.4, 0]} castShadow receiveShadow><boxGeometry args={[0.75, 0.42, 0.5]} /></mesh>
-      <Labourer action="dig" p={[A + 0.95 * 3 + 0.3, RISE[2].y, -0.2]} ry={-1.5} t={t} seed={43} phase={0.5} />
-      <Labourer action="lift" p={[A + 0.95 * 5 + 0.9, RISE[4].y, 0.1]} ry={-1.7} t={t} seed={44} phase={0.6} />
-      <Labourer action="hammer" p={[A + 9, RISE[5].y, 0.05]} ry={-0.6} t={t} seed={45} phase={0.15} />
+      <Labourer action="lift" p={[RISE[2].from - 0.45, 0, 1.25]} ry={Math.PI} t={t} seed={41} phase={0.1} />
+      <Labourer action="hammer" p={[A - 1.6, 0, 2.2]} ry={2.4} t={t} seed={42} phase={0.3} />
+      <mesh material={M.stone} position={[A - 1.6 + Math.sin(2.4) * 0.62, 0.22, 2.2 + Math.cos(2.4) * 0.62]} rotation={[0, 2.4, 0]} castShadow receiveShadow><boxGeometry args={[0.75, 0.42, 0.5]} /></mesh>
+      {/* a timber platform beside the wall for the upper courses */}
+      {[[A + 2.0, 1.15], [A + 4.6, 1.15], [A + 2.0, 1.85], [A + 4.6, 1.85]].map(([x, z], i) => <Pole key={i} a={[x, 0, z]} b={[x, 1.05, z]} r={0.05} m={M.pole} />)}
+      <mesh material={M.timber} position={[A + 3.3, 1.08, 1.5]} castShadow receiveShadow><boxGeometry args={[2.9, 0.07, 0.85]} /></mesh>
+      <Labourer action="lift" p={[A + 3.0, 1.12, 1.45]} ry={Math.PI} t={t} seed={44} phase={0.6} />
+      <Labourer action="hammer" p={[A + 4.2, 1.12, 1.6]} ry={-2.6} t={t} seed={45} phase={0.15} />
+      <Basket p={[A + 3.9, 1.12, 1.75]} m={M.basket} fill={M.mortar} r={0.24} />
       {/* mortar baskets, a mortar heap, waiting blocks, a carrier bringing stone and one bringing lime */}
       <Basket p={[A + 1.0, 0, 1.4]} m={M.basket} fill={M.mortar} r={0.3} />
-      <Basket p={[A + 0.95 * 3 + 0.9, RISE[2].y, 0.25]} m={M.basket} fill={M.mortar} r={0.26} />
-      <Blocks courses={[{ z: 2.6, y: 0.45, phi: 0, w: 0.6, th: 0.42 }, { z: 2.6, y: 0.88, phi: 0, w: 0.6, th: 0.42 }]} x0={A + 3.6} x1={A + 6.4} m={M.stone} seed={71} len={[0.7, 1.0]} gap={0.05} />
-      <Carrier at={[A + 2.2, 0, 3.4]} ry={-2.0} t={t} seed={46} phase={0.4} />
-      <Carrier at={[A - 3.2, 0, 1.9]} ry={1.6} t={t} seed={47} phase={0.75} />
+            <Blocks courses={[{ z: 2.6, y: 0.45, phi: 0, w: 0.6, th: 0.42 }, { z: 2.6, y: 0.88, phi: 0, w: 0.6, th: 0.42 }]} x0={A + 3.6} x1={A + 6.4} m={M.stone} seed={71} len={[0.7, 1.0]} gap={0.05} />
+      <Carrier at={[A + 3.0, 0, -2.6]} ry={-1.6} t={t} seed={46} phase={0.4} />
+      <Carrier at={[A + 8.0, 0, -2.9]} ry={1.6} t={t} seed={47} phase={0.75} />
       <Labourer action="dig" p={[A - 2.8, 0, 3.4]} ry={-0.6} t={t} seed={48} phase={0.2} />
       <Plume p={[A + 2, 0.4, 0.8]} t={t} n={40} rise={2} spread={5} size={1.2} life={8} wind={[0.6, 0, 0.2]} color="#EFE2CC" opacity={0.06} seed={13} />
       <Bund M={M} ka={ka} t={t} az={az} x0={-30} x1={90} />

@@ -14,25 +14,25 @@ import * as THREE from "three";
 import type { KalA } from "../../../kaleshwaram/env";
 import { Plume } from "../../../steel/life";
 import { DT, SceneProps, extrudeX, triMat } from "../../kit";
-import { strataSand } from "../section/mats";
+import { masonryMat, strataSand } from "../section/mats";
 import { Anicut, AnicutMats, CREST_Y, FRONT, SHAPES, TOE_Y, WELLS, WELL_DEPTH, Z_CREST, Z_TOE, slopeY, topY, useAnicutMats } from "../section/anicut";
-import { Blocks, Clip, Course, EdgeLine, GlowLine, P2, P3, RubbleFace, faceX, poly } from "../section/parts";
-import { Palmyras } from "../hero/palms";
+import { Blocks, Clip, Course, EdgeLine, GlowLine, P2, P3, faceX, poly } from "../section/parts";
 import { Boil, Lace, Roller, SeepD, Sheet, Spray, Surface, WaterBox, WaterFace, ripple, rotAbout, samples, sandAround } from "./kit";
 import { Bits, Silt, fall } from "./walls";
-import { Boat, FarBank, Ground, Light, XF, ZR, useSun } from "./world";
+import { Apron, DemoAnicut, bedFor, sandTop } from "./apron";
+import { Birds, Boat, FarBank, Ground, Light, Shoal, XF, ZR, useSun } from "./world";
 
 const NEAR = 30;     // detailed water / foam from the cut to here; coarse beyond
-type Mats = AnicutMats & { rough: THREE.Material; cope: THREE.Material };
+type Mats = AnicutMats & { rough: THREE.Material; cope: THREE.Material; rubbleCut: THREE.Material };
 function useMats(sa: SceneProps["sa"], dt: DT): Mats {
   const M = useAnicutMats(sa, dt, [0, 0, 0], "#D9C3A6");
-  return useMemo(() => ({ ...M, sand: strataSand(dt, { wl: -60, key: "demo-real-sand", tint: "#EEDFC6", sat: 0.72 }), rough: triMat(dt, "rubble", 1.7, "#EBD7BC", 1.15), cope: triMat(dt, "cutStone", 1.6, "#EFDCC0", 0.9) }), [M, dt]);
+  return useMemo(() => ({ ...M, sand: strataSand(dt, { wl: -60, key: "demo-real-sand", tint: "#F3E8D2", sat: 0.5, deepK: 0.86 }), rough: triMat(dt, "rubble", 2.2, "#E8D2B0", 1.2), cope: triMat(dt, "cutStone", 1.6, "#EFDCC0", 0.9), rubbleCut: masonryMat(sa.rock.map, { cell: 0.2, joint: 0.03, asp: 2.3, key: "demo-wall-coursed", mortar: "#E9E3D4", pal: ["#B8956A", "#A07E58", "#C9A97C", "#8E7052"], bump: 0.8, jit: 0.55 }) }), [M, dt, sa]);
 }
 
 // ---------- a plain wall of rough masonry (rubble in lime, a cut-stone coping), across the river from the cut ----------
 export const WALL = { T: 2.0, H: 4.3 };
 const COPE = 0.36;
-export const RealWall: React.FC<{ M: Mats; T?: number; H?: number }> = ({ M, T = WALL.T, H = WALL.H }) => {
+export const RealWall: React.FC<{ M: Mats; T?: number; H?: number; crack?: boolean }> = ({ M, T = WALL.T, H = WALL.H, crack }) => {
   const g = useMemo(() => {
     const body: P2[] = [[0, 0], [T, 0], [T, H - COPE], [0, H - COPE]];
     return { body, bodyG: extrudeX(poly(body), 0.012, XF), face: faceX(poly(body), 0.002), copeFar: extrudeX(poly([[-0.05, H - COPE], [T + 0.05, H - COPE], [T + 0.05, H], [-0.05, H]]), NEAR, XF), courses: [{ z: T / 2, y: H, phi: 0, w: T + 0.1, th: COPE }] as Course[] };
@@ -40,10 +40,10 @@ export const RealWall: React.FC<{ M: Mats; T?: number; H?: number }> = ({ M, T =
   return (
     <>
       <mesh geometry={g.bodyG} material={M.rough} castShadow receiveShadow />
-      <mesh geometry={g.face} material={M.lime} receiveShadow />
-      <RubbleFace pts={g.body} h={[0.2, 0.36]} len={[1.1, 2.6]} m={M.rubble} seed={5} rough={0.15} />
-      <Blocks courses={g.courses} x0={0} x1={NEAR} m={M.stone} seed={6} len={[0.9, 1.4]} />
+      <mesh geometry={g.face} material={M.rubbleCut} receiveShadow />
+      <Blocks courses={g.courses} x0={0} x1={NEAR} m={M.cope} seed={6} len={[0.9, 1.4]} />
       <mesh geometry={g.copeFar} material={M.cope} castShadow receiveShadow />
+      {crack ? <Crack pts={[[T - 0.25, 0.02], [T - 0.42, 0.45], [T - 0.3, 0.8], [T - 0.55, 1.25], [T - 0.48, 1.6], [T - 0.7, 2.05]]} /> : null}
     </>
   );
 };
@@ -52,9 +52,15 @@ export function wallPose(heel: P2, a: number, pivot: "heel" | "toe", T = WALL.T,
   const c = (p: P2) => rotAbout(pv, a, p);
   return { pv, a, corners: [c(heel), c([heel[0] + T, heel[1]]), c([heel[0] + T, heel[1] + H]), c([heel[0], heel[1] + H])] as P2[] };
 }
-const Placed: React.FC<{ M: Mats; pose: ReturnType<typeof wallPose>; heel: P2 }> = ({ M, pose, heel }) => (
+// a crack opening in the cut face of the masonry (dark, jagged), from the toe upward
+const crackM = new THREE.MeshBasicMaterial({ color: "#1E1A16" });
+const Crack: React.FC<{ pts: P2[] }> = ({ pts }) => {
+  const g = useMemo(() => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([z, y]) => new THREE.Vector3(-0.012, y, z)), false, "catmullrom", 0), 40, 0.028, 5, false), [pts]);
+  return <mesh geometry={g} material={crackM} />;
+};
+const Placed: React.FC<{ M: Mats; pose: ReturnType<typeof wallPose>; heel: P2; H?: number; crack?: boolean }> = ({ M, pose, heel, H, crack }) => (
   <group position={[0, pose.pv[1], pose.pv[0]]} rotation={[pose.a, 0, 0]}>
-    <group position={[0, heel[1] - pose.pv[1], heel[0] - pose.pv[0]]}><RealWall M={M} /></group>
+    <group position={[0, heel[1] - pose.pv[1], heel[0] - pose.pv[0]]}><RealWall M={M} H={H} crack={crack} /></group>
   </group>
 );
 
@@ -87,7 +93,7 @@ const Overflow: React.FC<{ ka: KalA; t: number; pose: ReturnType<typeof wallPose
       <Boil z={zl + 0.3} y={o.tw} x0={0.05} x1={NEAR} t={t} n={Math.round(520 * fk)} />
       <Lace y={o.tw + 0.012} x0={0.02} x1={XF} z0={zl - 0.3} z1={zl + 16} t={t} speed={2.4} opacity={0.85 * fk} tile={2.2} fadeIn={0.03} fadeOut={0.8} seed={3} />
       <Spray p={[0, o.tw, zl]} x={[0.05, 14]} n={Math.round(320 * fk)} t={t} vz={[-1.6, 3.2]} vy={[1.2, 4.6 * fk]} life={1.0} size={[0.02, 0.06]} m={drop} seed={3} floor={o.tw - 0.05} stretch={1.8} dz={0.8} />
-      {[3, 12, 28, 60].map((x, i) => <Plume key={x} p={[x, o.tw + 0.6, zl + 0.6]} t={t} n={50} rise={1.6} spread={3.2 + i} size={4 + i} life={2.8} wind={[0, 0, 0.9]} color="#FFFFFF" opacity={0.08 * fk} seed={9 + i} />)}
+      {[3, 12, 28, 60].map((x, i) => <Plume key={x} p={[x, o.tw + 0.6, zl + 0.6]} t={t} n={50} rise={1.6} spread={3.2 + i} size={4 + i} life={2.8} wind={[0, 0, 0.9]} color="#FFFFFF" opacity={0.04 * fk} seed={9 + i} />)}
     </>
   );
 };
@@ -108,7 +114,9 @@ export const RiverBody: React.FC<{ ka: KalA; M: Mats; t: number; boat?: boolean 
 };
 export const CutRiverScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
   const M = useMats(sa, dt);
-  return <><Light ka={ka} cam={cam} /><FarBank /><RiverBody ka={ka} M={M} t={t} /></>;
+  return <><Light ka={ka} cam={cam} /><FarBank /><RiverBody ka={ka} M={M} t={t} />
+    <Shoal c={[80, 2.0, 15]} s={[30, 1.8, 7]} t={t} people={[[-0.55, -0.15, -Math.PI / 2], [-0.5, 0.2, -Math.PI / 2 - 0.5], [-0.46, -0.3, -Math.PI / 2 + 0.4]]} />
+    <Birds c={[50, 9, 4]} r={8} t={t} n={7} seed={2} /></>;
 };
 
 // ---------- wall-sinks ----------
@@ -116,10 +124,10 @@ const SINK = { heel: [3.0, -1.2] as P2, a: 0.085 };
 const sinkBed = (z: number) => ripple(z) - 0.3 * Math.exp(-(((z - 2.35) / 0.7) ** 2)) + 0.62 * Math.exp(-(((z - 6.2) / 0.9) ** 2)) - 0.15 * Math.exp(-(((z - 6.25) / 0.22) ** 2));
 const DANGER: [number, number, number] = [2.6, 0.62, 0.16];
 const SINK_SEEP = [
-  { pts: [[-6, -0.3], [-1.0, -0.8], [1.8, -1.45], [3.8, -1.75], [5.2, -1.4], [6.0, -0.5], [6.25, 0.4]] as P2[], n: 15, speed: 1.1 },
-  { pts: [[-6, -1.5], [-0.8, -2.0], [2.6, -2.45], [4.8, -2.35], [5.85, -1.5], [6.2, -0.5], [6.28, 0.35]] as P2[], n: 16, speed: 1.15, phase: 0.33 },
-  { pts: [[-6, -2.7], [0.0, -3.0], [3.6, -3.1], [5.5, -2.6], [6.2, -1.4], [6.3, 0.3]] as P2[], n: 16, speed: 1.2, phase: 0.66 },
-  { pts: [[0.6, -0.15], [2.1, -0.65], [2.8, -1.4], [4.4, -1.42], [5.6, -0.85], [6.15, 0.3]] as P2[], n: 9, speed: 1.0, phase: 0.15 },
+  { pts: [[-6, -0.24], [-1.0, -0.64], [1.8, -1.16], [3.8, -1.4], [5.2, -1.12], [6.0, -0.4], [6.25, 0.4]] as P2[], n: 15, speed: 1.1 },
+  { pts: [[-6, -1.2], [-0.8, -1.6], [2.6, -1.96], [4.8, -1.88], [5.85, -1.2], [6.2, -0.4], [6.28, 0.35]] as P2[], n: 16, speed: 1.15, phase: 0.33 },
+  { pts: [[-6, -2.16], [0.0, -2.4], [3.6, -2.48], [5.5, -2.08], [6.2, -1.12], [6.3, 0.3]] as P2[], n: 16, speed: 1.2, phase: 0.66 },
+  { pts: [[0.6, -0.12], [2.1, -0.52], [2.8, -1.12], [4.4, -1.14], [5.6, -0.68], [6.15, 0.3]] as P2[], n: 9, speed: 1.0, phase: 0.15 },
 ];
 export const SinkBody: React.FC<{ ka: KalA; M: Mats; t: number }> = ({ ka, M, t }) => {
   const pose = useMemo(() => wallPose(SINK.heel, SINK.a, "toe"), []);
@@ -131,7 +139,7 @@ export const SinkBody: React.FC<{ ka: KalA; M: Mats; t: number }> = ({ ka, M, t 
     <>
       <Ground top={top} m={M.sand} />
       <Bits region={region} n={60} seed={5} />
-      <Placed M={M} pose={pose} heel={SINK.heel} />
+      <Placed M={M} pose={pose} heel={SINK.heel} crack />
       <Overflow ka={ka} t={t} pose={pose} o={o} bottom={-2} />
       <SeepD paths={SINK_SEEP} t={t} color={DANGER} size={0.5} fade={0.1} track={0.3} />
       <Plume p={[1.5, 0.4, 6.25]} t={t} n={40} rise={0.6} spread={0.7} size={2.4} life={2.5} wind={[0, 0, 0.3]} color="#CDB08A" opacity={0.4} seed={4} />
@@ -141,32 +149,44 @@ export const SinkBody: React.FC<{ ka: KalA; M: Mats; t: number }> = ({ ka, M, t 
 };
 export const WallSinksScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
   const M = useMats(sa, dt);
-  return <><Light ka={ka} cam={cam} /><FarBank /><SinkBody ka={ka} M={M} t={t} /></>;
+  return <><Light ka={ka} cam={cam} /><FarBank /><SinkBody ka={ka} M={M} t={t} />
+    <Boat p={[40, 0.7, 10]} ry={0.25} t={t} seed={4} />
+    <Shoal c={[85, 0.0, 17]} s={[30, 1.9, 7]} t={t} people={[[-0.55, -0.15, -Math.PI / 2], [-0.5, 0.2, -Math.PI / 2 - 0.5], [-0.46, -0.3, -Math.PI / 2 + 0.4]]} />
+    <Birds c={[45, 9, 2]} r={8} t={t} n={6} seed={5} /></>;
 };
 
 // ---------- drop-wall / drop-scour: brown flood over a straight wall ----------
+// The jet leaves the crest and lands a little downstream of the foot; the scour hole is dug just downstream of where it
+// lands, and as it deepens its upstream side eats back under the foot so the wall tips in.
 const DROP = { heel: [3.0, -0.65] as P2 };
-const dropBed = (z: number) => ripple(z) - 0.16 * Math.exp(-(((z - 7.0) / 0.6) ** 2));
-const scourBed = (z: number) => ripple(z) * (1 - Math.exp(-(((z - 6.2) / 1.7) ** 2))) - 2.6 * Math.exp(-(((z - 6.2) / 1.45) ** 2)) + 0.55 * Math.exp(-(((z - 9.2) / 1.0) ** 2));
-export const DropBody: React.FC<{ ka: KalA; M: Mats; t: number; scour?: boolean }> = ({ ka, M, t, scour }) => {
-  const bed = scour ? scourBed : dropBed;
-  const pose = useMemo(() => wallPose(DROP.heel, scour ? 0.15 : 0, "heel"), [scour]);
-  const top = useMemo(() => sandAround(bed, pose.corners, -30, 40), [pose, bed]);
-  const region = useMemo(() => [[-12, -14] as P2, ...top.filter(([z]) => z > -12 && z < 22), [22, -14] as P2], [top]);
-  const o = useMemo<Over>(() => ({ wy: 4.55, tw: 0.6, v: [2.9, 2.2], lip: 0.5, land: scour ? -0.9 : 0.38, kind: "flood", foam: 1 }), [scour]);
+const dropBed = (land: number) => (z: number) => ripple(z) - 0.16 * Math.exp(-(((z - land - 0.3) / 0.6) ** 2));
+const scourBed = (c: number) => (z: number) => ripple(z) * (1 - Math.exp(-(((z - c) / 2.2) ** 2))) - 3.0 * Math.exp(-(((z - c) / (z < c ? 2.25 : 2.0)) ** 2)) + 0.55 * Math.exp(-(((z - c - 3.4) / 1.0) ** 2));
+export const DropBody: React.FC<{ ka: KalA; M: Mats; t: number; scour?: boolean; H?: number; wy?: number; tw?: number; heel?: P2 }> = ({ ka, M, t, scour, H = WALL.H, wy = 4.55, tw = 0.6, heel = DROP.heel }) => {
+  const pose = useMemo(() => wallPose(heel, scour ? 0.15 : 0, "heel", WALL.T, H), [scour, H, heel]);
+  const v: [number, number] = [2.0, 1.4], lip = 0.5;
+  // where the jet lands (mean of the upper and lower nappe), and the hole just downstream of it
+  const { land, bed, holeC, o } = useMemo(() => {
+    const ds = pose.corners[2], yEnd = scour ? tw - 1.6 : tw - 0.22;
+    const tU = Math.sqrt((ds[1] + lip - yEnd) / 4.9), tL = Math.sqrt((ds[1] - yEnd) / 4.9);
+    const land = (ds[0] + v[0] * tU + ds[0] + v[1] * tL) / 2, holeC = land + 0.45;
+    return { land, holeC, bed: scour ? scourBed(holeC) : dropBed(land), o: { wy, tw, v, lip, land: yEnd, kind: "flood", foam: 1 } as Over };
+  }, [pose, scour, wy, tw]);
+  const top = useMemo(() => sandAround(bed, pose.corners, heel[0] - 33, heel[0] + 37), [pose, bed]);
+  const region = useMemo(() => [[heel[0] - 15, -14] as P2, ...top.filter(([z]) => z > heel[0] - 15 && z < heel[0] + 19), [heel[0] + 19, -14] as P2], [top]);
   const grain = useMemo(() => new THREE.MeshStandardMaterial({ color: "#FFFFFF", roughness: 0.85 }), []);
-  const holeY = scour ? scourBed(6.2) : 0;
+  const holeY = scour ? bed(holeC) : 0;
+  void land;
   return (
     <>
       <Ground top={top} m={M.sand} />
       <Bits region={region} n={60} seed={6} />
-      <Placed M={M} pose={pose} heel={DROP.heel} />
-      <Overflow ka={ka} t={t} pose={pose} o={o} bottom={scour ? -3.2 : -1.2} />
-      <Silt t={t * 2.5} z0={-12} z1={2.6} y0={0.25} y1={4.3} n={260} />
+      <Placed M={M} pose={pose} heel={heel} H={H} />
+      <Overflow ka={ka} t={t} pose={pose} o={o} bottom={scour ? -3.6 : -1.2} />
+      <Silt t={t * 2.5} z0={heel[0] - 15} z1={heel[0] - 0.4} y0={0.25} y1={wy - 0.3} n={260} />
       {scour ? (
         <>
-          <Spray p={[0, holeY + 0.4, 6.2]} x={[-0.03, 10]} n={360} t={t} vz={[0.4, 3.4]} vy={[3.6, 7.2]} life={1.5} size={[0.02, 0.065]} m={grain} seed={8} floor={holeY - 0.2} dz={1.6} cols={["#C9A77A", "#A88A62", "#E0C79C", "#8E7656"]} />
-          <Plume p={[2, holeY + 0.8, 6.4]} t={t} n={60} rise={1.4} spread={2.2} size={4} life={2.5} wind={[0, 0, 0.6]} color="#B99A70" opacity={0.32} seed={12} />
+          <Spray p={[0, holeY + 0.4, holeC]} x={[-0.03, 10]} n={360} t={t} vz={[0.6, 3.4]} vy={[3.6, 7.2]} life={1.5} size={[0.02, 0.065]} m={grain} seed={8} floor={holeY - 0.2} dz={1.6} cols={["#C9A77A", "#A88A62", "#E0C79C", "#8E7656"]} />
+          <Plume p={[2, holeY + 0.8, holeC + 0.2]} t={t} n={60} rise={1.4} spread={2.2} size={4} life={2.5} wind={[0, 0, 0.6]} color="#B99A70" opacity={0.32} seed={12} />
         </>
       ) : null}
     </>
@@ -174,38 +194,49 @@ export const DropBody: React.FC<{ ka: KalA; M: Mats; t: number; scour?: boolean 
 };
 export const DropWallScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
   const M = useMats(sa, dt);
-  return <><Light ka={ka} cam={cam} /><FarBank /><DropBody ka={ka} M={M} t={t} /></>;
+  return <><Light ka={ka} cam={cam} /><FarBank /><DropBody ka={ka} M={M} t={t} /><FloodLife t={t} /></>;
 };
 export const DropScourScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
   const M = useMats(sa, dt);
-  return <><Light ka={ka} cam={cam} /><FarBank /><DropBody ka={ka} M={M} t={t} scour /></>;
+  return <><Light ka={ka} cam={cam} /><FarBank /><DropBody ka={ka} M={M} t={t} scour /><FloodLife t={t} /></>;
 };
+
+// in flood: no boats; people only watch from a high dry bank downstream; birds
+const FloodLife: React.FC<{ t: number }> = ({ t }) => (
+  <>
+    <Shoal c={[85, -0.3, 19]} s={[30, 2.4, 7]} t={t} people={[[-0.55, -0.15, -Math.PI / 2], [-0.5, 0.2, -Math.PI / 2 - 0.5], [-0.46, -0.3, -Math.PI / 2 + 0.4]]} />
+    <Birds c={[45, 9, 2]} r={9} t={t} n={6} seed={7} />
+  </>
+);
 
 // ---------- the real anicut ----------
 const UPF = -FRONT.foot - 0.05, DNF = WELLS.rear + WELLS.r + 0.05;
+// seepage comes in from the upstream pool and runs downstream through the sand: the shallow streams die against the
+// front wells, the deep ones pass under them and die against the rear wells - none gets out below the work
 const STOP_SEEP = [
-  { pts: [[-9, -0.4], [-5, -0.5], [-2, -0.6], [UPF, -0.6]] as P2[], n: 8, speed: 0.75 },
-  { pts: [[-9, -1.6], [-5, -1.5], [-2, -1.35], [UPF, -1.3]] as P2[], n: 8, speed: 0.8, phase: 0.4 },
-  { pts: [[-9, -3.6], [-5, -3.4], [-1.5, -2.6], [0.2, -WELL_DEPTH - 0.08]] as P2[], n: 9, speed: 0.8, phase: 0.2 },
-  { pts: [[-9, -6.0], [-4, -5.8], [0.2, -4.2], [0.9, -WELL_DEPTH - 0.1]] as P2[], n: 10, speed: 0.85, phase: 0.7 },
-  { pts: [[24, -0.4], [20, -0.5], [16.5, -0.6], [DNF, -0.6]] as P2[], n: 8, speed: 0.75, phase: 0.25 },
-  { pts: [[24, -1.7], [20, -1.6], [16.5, -1.35], [DNF, -1.25]] as P2[], n: 8, speed: 0.8, phase: 0.55 },
-  { pts: [[24, -3.8], [20, -3.5], [16, -2.6], [14.0, -WELL_DEPTH - 0.08]] as P2[], n: 9, speed: 0.8, phase: 0.85 },
-  { pts: [[24, -6.2], [19, -6.0], [15.0, -4.0], [13.6, -WELL_DEPTH - 0.1]] as P2[], n: 9, speed: 0.85, phase: 0.1 },
+  { pts: [[-10, -0.4], [-6, -0.5], [-2.5, -0.6], [UPF, -0.65]] as P2[], n: 7, speed: 0.75 },
+  { pts: [[-10, -1.5], [-6, -1.45], [-2.5, -1.35], [UPF, -1.3]] as P2[], n: 7, speed: 0.8, phase: 0.4 },
+  { pts: [[-10, -3.0], [-6, -2.9], [-2.0, -2.5], [0.1, -WELL_DEPTH - 0.08]] as P2[], n: 7, speed: 0.8, phase: 0.2 },
+  { pts: [[-10, -4.4], [-4, -4.3], [2, -3.6], [8, -3.2], [11.6, -2.6], [13.0, -WELL_DEPTH - 0.1]] as P2[], n: 14, speed: 0.95, phase: 0.6 },
+  { pts: [[-10, -6.0], [-3, -5.8], [4, -5.0], [10, -4.0], [12.8, -2.8], [13.7, -WELL_DEPTH - 0.1]] as P2[], n: 15, speed: 1.0, phase: 0.1 },
 ];
-const BLUE: [number, number, number] = [0.3, 1.05, 2.0];
+const EDGE_BED = bedFor("edge"), SEEP_SAND = sandTop(EDGE_BED);
+const BLUE: [number, number, number] = [0.45, 1.5, 2.8];
 export const SeepStopBody: React.FC<{ ka: KalA; sa: SceneProps["sa"]; dt: DT; M: Mats; t: number; sun: THREE.Vector3 }> = ({ ka, sa, dt, M, t, sun }) => {
+  void dt; void sun;
   const k = 0.75 + 0.15 * Math.sin(t * 2.2);
   (M.locked.userData.u.uGlow.value as THREE.Color).setRGB(0.9 * k, 0.48 * k, 0.14 * k);
   const outline = useMemo(() => SHAPES.locked.map(([z, y]) => [-0.03, y, z] as P3), []);
-  const WY = CREST_Y - 0.45, TW = 0.55;
+  const WY = CREST_Y - 0.45, TW = 0.35;
   return (
     <>
-      <Anicut sa={sa} dt={dt} ka={ka} t={t} mats={M} sun={sun} X1={XF} XB={40} XR={30} water={false} />
+      <DemoAnicut M={M} fill={M.sand} />
+      <Ground top={SEEP_SAND} m={M.sand} />
+      <Apron s="edge" bed={EDGE_BED} sa={sa} M={M} />
       <WaterBox a={ka} t={t} z0={-ZR} z1={0.1} y0={-1} y1={WY} d={XF} speed={0.6} edge={[-40, 0]} />
       <WaterBox a={ka} t={t} z0={Z_TOE - 0.2} z1={ZR} y0={-1} y1={TW} d={XF} speed={0.6} edge={[Z_TOE, 60]} />
       <GlowLine pts={[...outline, outline[0]]} r={0.045} color={[2.4, 1.3, 0.45]} />
-      <SeepD paths={STOP_SEEP} t={t} color={BLUE} size={0.72} fade={0.32} track={0.18} />
+      <SeepD paths={STOP_SEEP} t={t} color={BLUE} size={1.15} fade={0.3} track={0.35} />
       <GlowLine pts={[[-0.04, FRONT.foot, UPF + 0.03], [-0.04, -WELL_DEPTH, UPF + 0.03]]} r={0.04} color={[0.25, 0.85, 1.6]} />
       <GlowLine pts={[[-0.04, 0, DNF - 0.03], [-0.04, -WELL_DEPTH, DNF - 0.03]]} r={0.04} color={[0.25, 0.85, 1.6]} />
       <Boat p={[70, WY, -2.6]} ry={0.15} t={t} seed={3} />
@@ -214,13 +245,15 @@ export const SeepStopBody: React.FC<{ ka: KalA; sa: SceneProps["sa"]; dt: DT; M:
 };
 export const SeepStopScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
   const M = useMats(sa, dt), sun = useSun(ka);
-  return <><Light ka={ka} cam={cam} span={40} /><FarBank /><SeepStopBody ka={ka} sa={sa} dt={dt} M={M} t={t} sun={sun} /></>;
+  return <><Light ka={ka} cam={cam} span={40} /><FarBank /><SeepStopBody ka={ka} sa={sa} dt={dt} M={M} t={t} sun={sun} />
+    <Shoal c={[95, -0.4, 26]} s={[35, 2.0, 8]} t={t} people={[[-0.55, -0.15, -Math.PI / 2], [-0.5, 0.2, -Math.PI / 2 - 0.5], [-0.46, -0.3, -Math.PI / 2 + 0.4]]} />
+    <Birds c={[60, 9, 6]} r={9} t={t} n={7} seed={9} /></>;
 };
 
 const curve = (z0: number, z1: number, n: number, f: (z: number) => number, dy = 0): P2[] => Array.from({ length: n + 1 }, (_, i) => { const z = z0 + ((z1 - z0) * i) / n; return [z, f(z) + dy]; });
 const arc = (pts: P2[]) => { const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return s; };
 const ss = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-const W6 = { WY: CREST_Y + 0.8, TW: 1.0 };
+export const W6 = { WY: CREST_Y + 0.8, TW: 1.0 };
 export const SlopeBody: React.FC<{ ka: KalA; sa: SceneProps["sa"]; dt: DT; M: Mats; t: number; sun: THREE.Vector3 }> = ({ ka, sa, dt, M, t, sun }) => {
   (M.locked.userData.u.uGlow.value as THREE.Color).setRGB(0, 0, 0);
   const S = useMemo(() => {
@@ -256,29 +289,25 @@ export const SlopeBody: React.FC<{ ka: KalA; sa: SceneProps["sa"]; dt: DT; M: Ma
 };
 export const SlopeWaterScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
   const M = useMats(sa, dt), sun = useSun(ka);
-  return <><Light ka={ka} cam={cam} span={40} /><FarBank /><SlopeBody ka={ka} sa={sa} dt={dt} M={M} t={t} sun={sun} /></>;
+  return <><Light ka={ka} cam={cam} span={40} /><FarBank /><SlopeBody ka={ka} sa={sa} dt={dt} M={M} t={t} sun={sun} />
+    <Shoal c={[95, -0.4, 27]} s={[35, 2.4, 8]} t={t} people={[[-0.55, -0.15, -Math.PI / 2], [-0.5, 0.2, -Math.PI / 2 - 0.5], [-0.46, -0.3, -Math.PI / 2 + 0.4]]} />
+    <Birds c={[60, 9, 6]} r={9} t={t} n={7} seed={11} /></>;
 };
 
-// ---------- slope-vs-drop: the straight wall (left) and the anicut (right) in the same river, a lanka between ----------
-export const VS = { shift: -17, split: -4.6 };
+// ---------- slope-vs-drop: the same river, the straight wall upstream and the sloped anicut below it ----------
+// (one river, so the levels step down with the flow: the pool above the straight wall, the reach between the two -
+// which is the anicut's pool - and the tail below the anicut)
+export const VS = { heel: [-13, -0.65] as P2, H: 6.6, wy: 6.9, split: -3.5 };
 const KEEP_L = new THREE.Plane(new THREE.Vector3(0, 0, -1), VS.split), KEEP_R = new THREE.Plane(new THREE.Vector3(0, 0, 1), -VS.split);
-const Lanka: React.FC<{ m: THREE.Material }> = ({ m }) => {
-  const g = useMemo(() => {
-    const pts: P2[] = [[-8.6, -0.6], ...curve(-8.0, -1.0, 28, (z) => { const u = (z + 4.5) / 3.5; return 5.2 * Math.max(0, 1 - Math.pow(Math.abs(u), 3)) - 0.4 + 0.08 * Math.sin(z * 3.1); }), [-0.6, -0.6]];
-    return extrudeX(poly(pts), 0, XF);
-  }, []);
-  const palms = useMemo<[number, number, number, number][]>(() => [[38, 4.6, -4.9, 15], [64, 4.6, -4.2, 13], [92, 4.6, -4.7, 17], [130, 4.6, -4.4, 14], [171, 4.6, -4.8, 16]], []);
-  return <><mesh geometry={g} material={m} castShadow receiveShadow /><Palmyras at={palms} /></>;
-};
 export const SlopeVsDropScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
   const ML = useMats(sa, dt), MR = useMats(sa, dt), sun = useSun(ka);
-  const lankaM = useMemo(() => strataSand(dt, { wl: -60, key: "demo-lanka", tint: "#EEDFC6", sat: 0.72 }), [dt]);
   return (
     <>
-      <Light ka={ka} cam={cam} span={60} /><FarBank />
-      <Clip plane={KEEP_L}><group position={[0, 0, VS.shift]}><DropBody ka={ka} M={ML} t={t} scour /></group></Clip>
+      <Light ka={ka} cam={cam} span={50} /><FarBank />
+      <Clip plane={KEEP_L}><DropBody ka={ka} M={ML} t={t} scour H={VS.H} wy={VS.wy} tw={W6.WY} heel={VS.heel} /></Clip>
       <Clip plane={KEEP_R}><SlopeBody ka={ka} sa={sa} dt={dt} M={MR} t={t + 0.3} sun={sun} /></Clip>
-      <Lanka m={lankaM} />
+      <Shoal c={[95, -0.4, 30]} s={[40, 2.2, 9]} t={t} people={[[-0.55, -0.15, -Math.PI / 2], [-0.5, 0.2, -Math.PI / 2 - 0.5], [-0.46, -0.3, -Math.PI / 2 + 0.4]]} />
+      <Birds c={[70, 9, 6]} r={9} t={t} n={7} seed={3} />
     </>
   );
 };

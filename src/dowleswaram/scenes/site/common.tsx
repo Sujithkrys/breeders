@@ -9,6 +9,9 @@ import { rnd } from "../../../steel/kit";
 import { Plume } from "../../../steel/life";
 import type { KalA } from "../../../kaleshwaram/env";
 import { DT, triMat } from "../../kit";
+import { Inst } from "../hero/Anicut";
+import { Palmyras } from "../hero/palms";
+import { useModel } from "../../../steel/models";
 import { P3, Pole, Rocks, WorkMats, pilePts, triFrom, weaveTexture } from "../works/common";
 import type { SA } from "../../../steel/kit";
 
@@ -67,13 +70,28 @@ export function sandMat(dt: DT, scale: number, tint: string, sat = 0.3, normal =
   return m;
 }
 
+// masonry: kit's tri-planar photo set with its colour normalised (the sandstone-blocks photo is very dark) and taken
+// from `tint`; the darkest texels (the joints) are turned lime-white. vc: also multiply by vertex colour (wet darkening).
+export function masonryMat(dt: DT, kind: "cutStone" | "rubble", scale: number, tint: string, vc = false, normal = 1.0) {
+  const mean = kind === "cutStone" ? [0.101, 0.093, 0.074] : [0.245, 0.183, 0.122], jl = kind === "cutStone" ? [0.022, 0.05] : [0.12, 0.15];
+  const m = triMat(dt, kind, scale, tint, normal, { vertexColors: vc, roughness: 1, envMapIntensity: 0.35 });
+  const base = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    base.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace("diffuseColor.rgb *= tcol;", `{ vec3 v = tcol / vec3(${mean.map((x) => x.toFixed(3)).join(",")}); float l = dot(tcol, vec3(0.2126, 0.7152, 0.0722)); float j = 1.0 - smoothstep(${jl[0]}, ${jl[1]}, l);
+      vec3 s = mix(vec3(dot(v, vec3(0.3333))), v, 0.55) * 0.82; diffuseColor.rgb *= mix(s, vec3(1.18, 1.15, 1.06), j); }`);
+  };
+  m.customProgramCacheKey = () => `site-mason-${kind}-${vc}`;
+  return m;
+}
+
 // ---------- materials ----------
 export function useSiteMats(sa: SA, dt: DT) {
   return useMemo(() => {
     const rockSet = [sa.rock.map, sa.rock.normalMap, sa.rock.roughnessMap];
     const weave = weaveTexture().clone(); weave.repeat.set(1, 1); weave.needsUpdate = true;
     return {
-      sand: sandMat(dt, 2.4, "#D8C49E", 0.45),
+      sand: sandMat(dt, 2.4, "#CFB58A", 0.5),
       bed: triMat(dt, "riverbed", 4, "#B49A7C", 1),
       mud: triFrom(rockSet, "rock", 1.2, "#C8AA88", 1.3),
       rough: triFrom(rockSet, "rock", 1.1, "#C9A684", 1.2),
@@ -160,7 +178,7 @@ export const ShapeWater: React.FC<{ a: KalA; y: number; outline: [number, number
 };
 
 // ---------- people: one batched crowd per scene (see ./people) ----------
-export { Men, T0 } from "./people";
+export { Men, T0, kOf } from "./people";
 export type { ManP } from "./people";
 // period cloth: off-white dhotis mostly, a few faded colours (the women's saris and children read as these)
 export const CLOTH = ["#FFFFFF", "#F2E8DA", "#E2D3BE", "#FFF6EA", "#D8C6AE", "#B8573A", "#8C5A7A", "#C9A050"];
@@ -264,3 +282,38 @@ export function sdLine(pts: Poly2, x: number, z: number) {
   }
   return best * sgn;
 }
+
+// ---------- banks and lankas: trees only there, at true scale (15-25 m) ----------
+// a band of points [x, y, z, h] along a line, jittered
+export function treeBand(x0: number, z0: number, x1: number, z1: number, n: number, y: (x: number, z: number) => number, h0: number, h1: number, seed: number, jit = 12): [number, number, number, number][] {
+  const R = rnd(seed); return Array.from({ length: n }, (_, i) => { const k = (i + R() * 0.8) / n, x = x0 + (x1 - x0) * k + (R() - 0.5) * jit, z = z0 + (z1 - z0) * k + (R() - 0.5) * jit; return [x, y(x, z), z, h0 + R() * (h1 - h0)]; });
+}
+// broadleaf trees (the library's tree model) instanced, each `h` metres tall
+export const Grove: React.FC<{ name?: string; at: [number, number, number, number][]; shadow?: boolean }> = ({ name = "tree4", at, shadow = false }) => {
+  const g = useModel(name);
+  const mats = useMemo(() => {
+    if (!g) return null;
+    const s = (g.userData.size as THREE.Vector3).y;
+    return at.map(([x, y, z, h], i) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(i * 2.39)).multiply(new THREE.Matrix4().makeScale(h / s, (h / s) * (0.9 + 0.2 * ((i * 37) % 7) / 7), h / s)));
+  }, [g, at]);
+  const pre = useMemo(() => new THREE.Matrix4(), []);
+  return mats ? <Inst name={name} mats={mats} pre={pre} shadow={shadow} /> : null;
+};
+// a tree line on a bank or lanka: palmyras and broadleaf trees mixed
+export const TreeLine: React.FC<{ palms: [number, number, number, number][]; broad: [number, number, number, number][] }> = ({ palms, broad }) => <><Palmyras at={palms} /><Grove at={broad} /></>;
+// a lanka: a low island of silt under grass and scrub, a few trees on its crown (cx, cz centre; rx, rz radii; h height)
+export const Lanka: React.FC<{ c: [number, number, number]; rx: number; rz: number; h?: number; ry?: number; m: SiteMats; seed?: number; trees?: number }> = ({ c, rx, rz, h = 1.4, ry = 0, m, seed = 1, trees = 14 }) => {
+  const { grass, palms, broad } = useMemo(() => {
+    const R = rnd(seed), cs = Math.cos(ry), sn = Math.sin(ry), at = (u: number, v: number): [number, number] => [c[0] + u * rx * cs + v * rz * sn, c[2] - u * rx * sn + v * rz * cs];
+    const grass: number[][] = [], palms: [number, number, number, number][] = [], broad: [number, number, number, number][] = [];
+    for (let i = 0; i < Math.round(rx * rz * 0.35); i++) { const a = R() * 6.283, r = Math.sqrt(R()) * 0.92, [x, z] = at(Math.cos(a) * r, Math.sin(a) * r); grass.push([x, c[1] + h * Math.sqrt(Math.max(0, 1 - r * r)) - 0.05, z, 0.9 + R() * 1.4]); }
+    for (let i = 0; i < trees; i++) { const a = R() * 6.283, r = Math.sqrt(R()) * 0.6, [x, z] = at(Math.cos(a) * r, Math.sin(a) * r), y = c[1] + h * Math.sqrt(1 - r * r) - 0.1; (R() < 0.35 ? palms : broad).push([x, y, z, 15 + R() * 8]); }
+    return { grass, palms, broad };
+  }, [c, rx, rz, h, ry, seed, trees]);
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#8C8A5C", roughness: 1 }), []);
+  return <>
+    <mesh position={c} rotation={[0, ry, 0]} scale={[rx, h, rz]} material={mat} receiveShadow><sphereGeometry args={[1, 48, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
+    <Grass at={grass} m={m.grass} />
+    <TreeLine palms={palms} broad={broad} />
+  </>;
+};

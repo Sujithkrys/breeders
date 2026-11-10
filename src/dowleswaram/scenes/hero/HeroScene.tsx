@@ -1,10 +1,10 @@
 // HERO: the finished Dowleswaram anicut, March 1852, golden hour. From the near bank above the under-sluices the low,
 // dead-straight weir runs away across the Godavari into the warm haze (refs 03, 04): the river held at crest level
 // pours over the broad crest in a smooth curve, runs down the long concave slope in rows of standing waves and spreads
-// in a wide white tail over the rough-stone apron; cast-iron posts every 8 ft along the crest; two under-sluice vents
+// in a wide white tail over the rough-stone apron; a bare cut-stone crest (no iron posts: still only an estimate in 1852); two under-sluice vents
 // running with their timber shutters hauled up; labourers on the bank and the sluice, country boats below; palmyra
 // palms on flat pale-sand islands in the haze.
-// Sources: section as completed (ref 01: crest 19 ft, slope 28 ft, ~12 ft above the bed); posts every 8 ft (Walch);
+// Sources: section as completed (ref 01: crest 19 ft, slope 28 ft, ~12 ft above the bed); 
 // ~1 ft 6 in over the crest (ref 06); under-sluice round arches ~6 ft, timber shutters in iron grooves (plates 8, 9);
 // total length of the four arms ~3.6 km. Overflow depth at this moment, the open vents, bank layout, crowd and boats
 // are illustrative.
@@ -22,7 +22,10 @@ import { CodeAnicut, Inst, Sluice } from "./Anicut";
 import { Mist, Sheet, Spray, ToeFoam } from "./Flow";
 import { Palmyras } from "./palms";
 import { Birds } from "./birds";
-import { CREST_Y, APRON_L, BANK_X, BANK_Y, FAR_X, NEAR_X, POND, TAIL, TOE_Y, TOE_Z, US_D, US_H, US_X0, US_X1, VENT_W, VENT_X, bankEdge, bankY } from "./layout";
+import { ThinSpill } from "./spill";
+import { Clip } from "../section/parts";
+import { FarBank } from "./banks";
+import { PROF, CREST_Y, APRON_L, BANK_X, BANK_Y, FAR_X, NEAR_X, POND, TAIL, TOE_Y, TOE_Z, US_D, US_H, US_X0, US_X1, VENT_W, VENT_X, bankEdge, bankY } from "./layout";
 
 export const HERO_AZ = 2.13;   // sun low ahead-left, well out of frame (toward the far end and downstream)
 // per-look variations of the one finished-anicut world (light, which vents run, who is about, extra life)
@@ -36,8 +39,16 @@ export type HeroOpt = {
   spray?: [number, number];        // x range of the spray at the toe
   crestMen?: number[];
   foamTile?: number;               // metres per tile of the white tail's texture (smaller = finer, for close cameras)
-  bigBank?: boolean;               // the near bank carried on wide (for the high views): fields and palmyras             // men standing on the crest in the flow (as in ref 03), at these x
-  extra?: React.FC<SceneProps>;    // anything else a look adds (props of the scene)
+  bigBank?: boolean;
+  nearPalms?: boolean;             // palmyras and trees on the near bank itself (behind the sluice)
+  farBank?: number;                // a real far bank (land, palms, village, temple) where the weir ends at this x
+  pondColor?: string; tailColor?: string; waterEnv?: number;   // river colour (greenish-brown Godavari) and how much sky it shows               // the near bank carried on wide (for the high views): fields and palmyras             // men standing on the crest in the flow (as in ref 03), at these x
+  extra?: React.FC<SceneProps>;
+  low?: boolean;                   // low water (refs 03, 31): river just over the crest, a thin spill, the river below low
+  cut?: number;
+  lowSluice?: boolean;             // the under-sluice as the low block with bed-level vents (ref 11)
+  grassBank?: boolean;             // the near bank as dry grass and earth
+  farW?: number;                   // width of the far bank: under ~600 it is a lanka and the weir runs on beyond it                    // a clean cutaway at this x: everything at x > cut removed, the section shown    // anything else a look adds (props of the scene)
 };
 
 // broadleaf scrub / trees in the haze (instanced Meshy tree), `h` metres tall
@@ -54,6 +65,54 @@ const Grove: React.FC<{ name: string; at: [number, number, number, number][] }> 
 function treeRow(x0: number, z0: number, x1: number, z1: number, n: number, y: number, h0: number, h1: number, seed: number, jit = 30): [number, number, number, number][] {
   const R = rnd(seed); return Array.from({ length: n }, (_, i) => { const k = (i + R() * 0.8) / n; return [x0 + (x1 - x0) * k + (R() - 0.5) * jit, y, z0 + (z1 - z0) * k + (R() - 0.5) * jit, h0 + R() * (h1 - h0)]; });
 }
+// palms at true scale: palmyras stand 15-25 m
+const tall = (a: [number, number, number, number][]) => a.map(([x, y, z, h]) => [x, y, z, Math.min(24, Math.max(15, h * 1.25))] as [number, number, number, number]);
+
+// the cutaway at x: the section's cut faces - cut-stone skin over a rubble-in-lime core, the loose-boulder apron, the
+// water standing up to the crest upstream and the low river downstream as clean faces, the river sand beneath
+const Section: React.FC<{ x: number; pw: number; tw: number; dt: SceneProps["dt"]; apron: THREE.Material }> = ({ x, pw, tw, dt, apron }) => {
+  const g = useMemo(() => {
+    const face = (pts: [number, number][], dx: number) => { const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) sh.lineTo(q[0], q[1]); const geo = new THREE.ShapeGeometry(sh, 4); geo.rotateY(-Math.PI / 2); geo.translate(x + dx, 0, 0); return geo; };
+    const outer: [number, number][] = [[0, -1.2], ...PROF, [PROF[PROF.length - 1][0], -1.2]];
+    const inner: [number, number][] = [[0.32, -1.2], [0.32, CREST_Y - 0.32], ...PROF.slice(1, -1).map(([z, y]) => [z, y - 0.32] as [number, number]), [PROF[PROF.length - 2][0], -1.2]];
+    const z0 = TOE_Z + 0.45, z1 = TOE_Z + APRON_L;
+    const ap: [number, number][] = [[z0, -0.8], [z0, TOE_Y - 0.25], [z0 + 2.5, TOE_Y - 0.45], [z0 + 5.5, TAIL - 0.15], [z1, 0.35], [z1 + 2.5, -0.3], [z1 + 2.5, -0.8]];
+    const water = (za: number, zb: number, top: number, c0: string, c1: string) => {
+      const geo = new THREE.PlaneGeometry(zb - za, top + 1.2, 1, 8); geo.rotateY(Math.PI / 2); geo.translate(x + 0.002, (top - 1.2) / 2, (za + zb) / 2);
+      const q = geo.attributes.position, col = new Float32Array(q.count * 3), ca = new THREE.Color(c0), cb = new THREE.Color(c1);
+      for (let i = 0; i < q.count; i++) { const k = (q.getY(i) + 1.2) / (top + 1.2), c = cb.clone().lerp(ca, k); col.set([c.r, c.g, c.b], i * 3); }
+      geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); return geo;
+    };
+    return { outer: face(outer, 0.006), inner: face(inner, 0.008), apron: face(ap, 0.006), up: water(-90, 0, pw, "#9AAA82", "#56704E"), down: water(z0, 110, tw, "#A2B088", "#6A8058"),
+      // a thin white outline along the top of the masonry and the apron in the cut (as in the demo cutaways)
+      rim: new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -1.2], ...PROF, [TOE_Z + 0.45, TOE_Y - 0.25], [TOE_Z + 2.95, TOE_Y - 0.45], [TOE_Z + 5.95, TAIL - 0.15], [TOE_Z + APRON_L, 0.35], [TOE_Z + APRON_L + 2.5, -0.3]].map(([z, y]) => new THREE.Vector3(x + 0.03, y, z)), false, "catmullrom", 0.05), 200, 0.045, 6) };
+  }, [x, pw, tw]);
+  const m = useMemo(() => ({
+    skin: triMat(dt, "cutStone", 1.6, "#E6C9A2", 1),
+    core: triMat(dt, "rubble", 1.4, "#B8A48C", 1.1),
+    sand: triMat(dt, "wetSand", 3, "#D9C4A0", 0.8),
+    water: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, emissive: "#1E2A1C" }),
+    line: new THREE.MeshBasicMaterial({ color: "#E8F0EC" }),
+  }), [dt]);
+  return <>
+    <mesh geometry={g.outer} material={m.skin} />
+    <mesh geometry={g.inner} material={m.core} />
+    <mesh geometry={g.apron} material={apron} />
+    <mesh geometry={g.up} material={m.water} renderOrder={1} />
+    <mesh geometry={g.down} material={m.water} renderOrder={1} />
+    <mesh geometry={g.rim} material={m.line} />
+    {/* bright waterlines where the two water levels meet the cut */}
+    <mesh position={[x + 0.01, pw, -45]} material={m.line}><boxGeometry args={[0.02, 0.05, 90]} /></mesh>
+    <mesh position={[x + 0.01, tw, TOE_Z + 55]} material={m.line}><boxGeometry args={[0.02, 0.05, 110]} /></mesh>
+    {/* the level difference: a white dimension from the low river up to the held pool, just upstream of the wall */}
+    <mesh position={[x + 0.02, (pw + tw) / 2, -1.6]} material={m.line}><boxGeometry args={[0.02, pw - tw, 0.07]} /></mesh>
+    {[pw, tw].map((y) => <mesh key={y} position={[x + 0.02, y, -1.6]} material={m.line}><boxGeometry args={[0.02, 0.07, 0.8]} /></mesh>)}
+    <mesh position={[x + 0.015, tw, (TOE_Z - 1.6) / 2]} material={m.line}><boxGeometry args={[0.02, 0.03, TOE_Z + 1.6]} /></mesh>
+    {/* the river sand under everything, cut clean */}
+    <mesh position={[x - 600, -21.2, 0]} material={m.sand} receiveShadow><boxGeometry args={[1200, 40, 1200]} /></mesh>
+  </>;
+};
+
 // a labourer placed so that at the look's own moment (t = 3) he is at `at`, walking on along his facing afterwards
 const T0 = 3;
 const Man: React.FC<{ a: Action; at: [number, number, number]; ry: number; t: number; seed: number; phase?: number; tint?: { dhoti?: string; turban?: string | null } }> = ({ a, at, ry, t, seed, phase = 0, tint }) => {
@@ -65,6 +124,9 @@ export const heroScene = (o: HeroOpt = {}): React.FC<SceneProps> => (props) => {
   const { sa, ka, dt, t } = props;
   const AZ = o.az ?? HERO_AZ, OPEN = o.open ?? [1, 3], crowd = o.crowd ?? true, boats = o.boats ?? "work";
   const sun = sunDir(ka, AZ, o.minEl ?? 0.12);
+  const PW = o.low ? CREST_Y + 0.05 : POND, TW = o.low ? 0.75 : TAIL, cut = o.cut, near = cut === undefined;
+  const plane = useMemo(() => new THREE.Plane(new THREE.Vector3(-1, 0, 0), cut ?? 1e6), [cut]);
+  const wrap = (el: React.ReactNode) => near ? el : <Clip plane={plane}>{el}</Clip>;
   const gr = useGround();
   const m = useMemo(() => {
     const rockSet = [sa.rock.map, sa.rock.normalMap, sa.rock.roughnessMap];
@@ -88,7 +150,7 @@ export const heroScene = (o: HeroOpt = {}): React.FC<SceneProps> => (props) => {
   const apronRocks = useMemo(() => {
     const R = rnd(13), out: number[][] = [], z0 = TOE_Z + 0.5, z1 = TOE_Z + APRON_L;
     for (let i = 0; i < 2400; i++) {
-      const x = -0.6 - Math.pow(R(), 1.5) * 130, k = Math.pow(R(), 1.2), z = z0 + k * (z1 - z0), s = 0.22 + R() * R() * 0.55;
+      const x = -0.6 - Math.pow(R(), 1.5) * 130, k = Math.pow(R(), 1.2), z = z0 + k * (z1 - z0), s = 0.35 + R() * R() * 1.0;   // rough boulders up to ~1.4 m
       const y = (TOE_Y - 0.3) + ((0.4) - (TOE_Y - 0.3)) * k;
       out.push([x, y - s * 0.2 + R() * 0.1, z, s]);
     }
@@ -141,30 +203,39 @@ export const heroScene = (o: HeroOpt = {}): React.FC<SceneProps> => (props) => {
       {/* the low sun's warmth on everything it touches (a fill along the same direction, no second shadow) */}
       <directionalLight color={o.fillColor ?? "#FF9A52"} intensity={o.fill ?? 2.0} position={[sun.x * 100, Math.max(sun.y, 0.12) * 100, sun.z * 100]} />
       {/* the masonry */}
+      {wrap(<>
       <CodeAnicut dt={dt} rockM={m.apron} />
-      <Sluice dt={dt} open={OPEN} rubble={m.rubble} />
       {/* the river held upstream at crest level, and the river below: matt grey-green with a tan cast */}
-      <Matt env={0.25} rough={0.5}>
-        <RealWater a={ka} y={POND} x0={FAR_X - 2500} x1={BANK_X + 40} z0={-3000} z1={0.25} t={t} sun={sun} color="#53584A" distortion={0.9} size={0.8} speed={0.35} />
-        <RealWater a={ka} y={TAIL} x0={FAR_X - 2500} x1={0.5} z0={TOE_Z + 0.2} z1={3000} t={t} sun={sun} color="#5A5A48" distortion={1.3} size={1.2} speed={1.1} />
-        <RealWater a={ka} y={TAIL} x0={0.5} x1={400} z0={US_D * 0.6} z1={3000} t={t} sun={sun} color="#5A5A48" distortion={1.3} size={1.2} speed={1.1} />
+      <Matt env={o.waterEnv ?? 0.25} rough={0.5}>
+        <RealWater a={ka} y={PW} x0={FAR_X - 2500} x1={near ? BANK_X + 40 : cut!} z0={-3000} z1={0.25} t={t} sun={sun} color={o.pondColor ?? "#53584A"} distortion={0.9} size={0.8} speed={0.35} />
+        <RealWater a={ka} y={TW} x0={FAR_X - 2500} x1={near ? 0.5 : cut!} z0={TOE_Z + 0.2} z1={3000} t={t} sun={sun} color={o.tailColor ?? "#5A5A48"} distortion={1.3} size={1.2} speed={1.1} />
+        {near ? <RealWater a={ka} y={TW} x0={0.5} x1={400} z0={US_D * 0.6} z1={3000} t={t} sun={sun} color={o.tailColor ?? "#5A5A48"} distortion={1.3} size={1.2} speed={1.1} /> : null}
       </Matt>
       {/* over the crest, down the slope in standing waves, the white tail: near stretch alive, far stretch textured */}
+      {o.low ? <ThinSpill x0={FAR_X} x1={-0.6} t={t} /> : <>
       <Sheet x0={NEAR_X} x1={-0.6} dx={0.3} t={t} />
       <Sheet x0={FAR_X} x1={NEAR_X} dx={4} t={t} live={false} seed={3} />
+      </>}
       <Rocks pts={apronRocks} m={m.talus} seed={31} flat={0.8} />
-      <ToeFoam x0={-160} x1={-0.6} dx={0.5} t={t} len={12} tile={o.foamTile ?? 6} stretch={o.foamTile ? 0.5 : 1} streak={!!o.foamTile} opacity={o.foamTile ? 0.85 : 1} />
+      {o.low ? <ToeFoam x0={-400} x1={-0.6} dx={0.8} t={t} len={2.5} y={TW + 0.04} heave={0.25} tile={3} stretch={0.8} opacity={0.5} streak za={TOE_Z - 0.3} zl={TOE_Z + 0.6} /> : <>
+      <ToeFoam x0={-160} x1={-0.6} dx={0.5} t={t} len={12} tile={o.foamTile ?? 6} stretch={o.foamTile ? 0.8 : 1} streak={!!o.foamTile} opacity={o.foamTile ? 0.6 : 1} />
       <ToeFoam x0={FAR_X} x1={-160} dx={6} t={t} live={false} seed={2} len={10} />
       <Spray x0={o.spray?.[0] ?? -30} x1={o.spray?.[1] ?? -1.5} step={2.4} t={t} size={0.045} n={110} />
       <Mist x0={-420} x1={-2} step={16} t={t} opacity={0.08} />
+      </>}
+      </>)}
+      {near ? <Sluice dt={dt} open={OPEN} rubble={m.rubble} low={o.lowSluice} /> : <Section x={cut!} pw={PW} tw={TW} dt={dt} apron={m.apron} />}
+      {near ? <>
       {/* the under-sluice: a tongue of fast water through each open vent */}
       <Matt env={0.1} rough={0.6}>
-      {OPEN.map((i) => { const x = VENT_X[i]; return <Chute key={i} pts={[[x, POND - 0.05, -2], [x, POND - 0.55, US_D * 0.5], [x, 2.75, US_D + 0.2], [x, 1.75, US_D + 2], [x, TAIL + 0.12, US_D + 4], [x, TAIL + 0.05, US_D + 9]]} widths={[VENT_W + 0.4, VENT_W, VENT_W, VENT_W + 0.5, VENT_W + 1.2, VENT_W + 2.4]} t={t + i * 0.37} speed={9} hump={0.08} jump={0.6} seed={i + 2} color="#2C3326" stand={0.3} tile={2.6} foamK={0.55} />; })}
+      {OPEN.map((i) => { const x = VENT_X[i]; return o.lowSluice
+        ? <Chute key={i} pts={[[x, PW - 0.2, -2.5], [x, 1.95, -0.3], [x, 1.7, US_D], [x, TAIL + 0.3, US_D + 2.4], [x, TAIL + 0.06, US_D + 8]]} widths={[VENT_W + 0.6, VENT_W - 0.1, VENT_W - 0.1, VENT_W + 1.4, VENT_W + 4]} t={t + i * 0.37} speed={9} hump={0.16} jump={0.5} seed={i + 2} color="#3A3E2C" stand={0.5} tile={2} foamK={0.9} />
+        : <Chute key={i} pts={[[x, POND - 0.05, -2], [x, POND - 0.55, US_D * 0.5], [x, 2.75, US_D + 0.2], [x, 1.75, US_D + 2], [x, TAIL + 0.12, US_D + 4], [x, TAIL + 0.05, US_D + 9]]} widths={[VENT_W + 0.4, VENT_W, VENT_W, VENT_W + 0.5, VENT_W + 1.2, VENT_W + 2.4]} t={t + i * 0.37} speed={9} hump={0.08} jump={0.6} seed={i + 2} color="#2C3326" stand={0.3} tile={2.6} foamK={0.55} />; })}
       </Matt>
-      {OPEN.length ? <ToeFoam x0={US_X0} x1={US_X1} dx={0.2} t={t} za={US_D + 2.2} zl={US_D + 3.6} len={7} y={TAIL + 0.05} heave={0.7} seed={7} tile={2.2} stretch={0.5} opacity={0.85} streak /> : null}
+      {OPEN.length ? <ToeFoam x0={US_X0 - 1} x1={US_X1 + 1} dx={0.2} t={t} za={US_D + (o.lowSluice ? 0.3 : 2.2)} zl={US_D + (o.lowSluice ? 1.6 : 3.6)} len={7} y={TAIL + 0.05} heave={0.7} seed={7} feather={3} /> : null}
       <Plume p={[(US_X0 + US_X1) / 2, TAIL + 0.6, US_D + 5]} t={t} n={30} rise={2.5} spread={7} size={2.2} life={4} wind={[-0.6, 0.3, 2]} color="#FFF1DE" opacity={0.07} seed={9} />
       {/* the near bank: level pale ground behind the training wall, the pitched face, kerb, chips, blocks, rubble */}
-      <mesh geometry={bank} material={m.bank} receiveShadow castShadow />
+      <mesh geometry={bank} material={o.grassBank ? m.shore : m.bank} receiveShadow castShadow />
       <mesh geometry={revet} material={m.revet} receiveShadow castShadow />
       <primitive object={pitch} />
       <Blocks b={kerb} m={m.dressed} />
@@ -186,24 +257,25 @@ export const heroScene = (o: HeroOpt = {}): React.FC<SceneProps> => (props) => {
       <Man a="idle" at={[US_X0 + 8.6, US_H, 2.4]} ry={-Math.PI / 2 - 0.3} t={t} seed={5} tint={{ turban: "#8E2A22" }} />
       <Man a="idle" at={[0.3, 4.77, 2.6]} ry={Math.PI / 2 + 0.3} t={t} seed={6} />
       </> : null}
+      </> : null}
       {boats === "work" ? <>
       {/* a country boat poled along the held pool above the weir, a boatman at the stern, one at the bow */}
-      <group position={[boatX, POND - 0.42, boatZ]} rotation={[0, 1.72 + 0.02 * Math.sin(t * 0.8), 0.015 * Math.sin(t * 1.3)]}>
+      <group position={[boatX, PW - 0.42, boatZ]} rotation={[0, 1.72 + 0.02 * Math.sin(t * 0.8), 0.015 * Math.sin(t * 1.3)]}>
         <Model name="dowleswaram/models/country_boat" force L={9} />
         <Labourer action="push" p={[-3.3, 0.5, 0]} ry={-Math.PI / 2} t={t} seed={1} />
         <Labourer action="idle" p={[3.0, 0.45, 0]} ry={Math.PI / 2} t={t} seed={2} />
         <Pole a={[-4.1, 0.6, 0.35]} b={[-5.6, 5.2, 0.9]} r={0.04} m={m.gate} />
       </group>
       {/* a second boat close by, poled toward the weir with a load of rough stone for the apron */}
-      <group position={[20.5 - 0.35 * t, TAIL - 0.36, 15.6]} rotation={[0.01 * Math.sin(t * 1.1), 0.08, 0.012 * Math.sin(t * 1.4)]}>
+      <group position={[20.5 - 0.35 * t, TW - 0.36, 15.6]} rotation={[0.01 * Math.sin(t * 1.1), 0.08, 0.012 * Math.sin(t * 1.4)]}>
         <Model name="dowleswaram/models/country_boat" force L={7} />
         <Labourer action="push" p={[2.7, 0.5, 0.05]} ry={-Math.PI / 2} t={t} seed={7} />
         <Pole a={[3.3, 0.5, 0.3]} b={[5.4, 5.6, 0.75]} r={0.035} m={m.gate} />
         <group position={[-1.2, 0.42, 0]}><Rocks pts={boatLoad} m={m.talusDry} seed={52} /></group>
       </group>
-      <Plume p={[boatX, POND + 0.05, boatZ]} t={t} n={20} rise={0.2} spread={3} size={1.2} life={3} wind={[-1, 0, 0.3]} color="#E9E4D8" opacity={0.08} seed={5} />
+      <Plume p={[boatX, PW + 0.05, boatZ]} t={t} n={20} rise={0.2} spread={3} size={1.2} life={3} wind={[-1, 0, 0.3]} color="#E9E4D8" opacity={0.08} seed={5} />
       </> : null}
-      {boats === "lone" ? (() => { const [lx, lz, lr, up] = o.lone ?? [-70, 36, 1.2, 0], wy = up ? POND : TAIL; return (
+      {boats === "lone" ? (() => { const [lx, lz, lr, up] = o.lone ?? [-70, 36, 1.2, 0], wy = up ? PW : TW; return (
         <group position={[lx + 0.25 * t * Math.sin(lr), wy - 0.4, lz + 0.25 * t * Math.cos(lr)]} rotation={[0.01 * Math.sin(t * 0.9), lr - Math.PI / 2, 0.012 * Math.sin(t * 1.2)]}>
           <Model name="dowleswaram/models/country_boat" force L={8} />
           <Labourer action="push" p={[-3.0, 0.5, 0]} ry={-Math.PI / 2} t={t} seed={3} />
@@ -215,13 +287,18 @@ export const heroScene = (o: HeroOpt = {}): React.FC<SceneProps> => (props) => {
       <mesh position={[-800, TAIL - 3, 1010]} scale={[1100, 4.4, 180]} material={m.shore}><sphereGeometry args={[1, 48, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
       <mesh position={[-450, TAIL - 1.2, 330]} rotation={[0, 0.1, 0]} scale={[150, 2.0, 40]} material={m.island} receiveShadow><sphereGeometry args={[1, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
       {[[-200, 120, 60, 16, 0.3], [-140, 230, 40, 12, 0.6]].map(([x, z, w, d, r], i) => <mesh key={i} position={[x, TAIL - 0.3, z]} rotation={[0, r, 0]} scale={[w, 0.5, d]} material={m.bar} receiveShadow><sphereGeometry args={[1, 32, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>)}
-      <Palmyras at={groves.palmyra} />
+      <Palmyras at={tall(groves.palmyra)} />
       <Grove name="tree4" at={groves.broad} />
       {o.bigBank ? <>
         <mesh position={[BANK_X + 1320, BANK_Y - 0.26, -150]} material={m.shore} receiveShadow><boxGeometry args={[2200, 0.5, 3300]} /></mesh>
-        <Palmyras at={[...treeRow(BANK_X + 240, -900, BANK_X + 260, 900, 70, BANK_Y, 13, 18, 11, 40), ...treeRow(BANK_X + 330, -1200, BANK_X + 380, 1000, 60, BANK_Y, 12, 17, 12, 90)]} />
+        <Palmyras at={tall([...treeRow(BANK_X + 240, -900, BANK_X + 260, 900, 70, BANK_Y, 13, 18, 11, 40), ...treeRow(BANK_X + 330, -1200, BANK_X + 380, 1000, 60, BANK_Y, 12, 17, 12, 90)])} />
         <Grove name="tree4" at={treeRow(BANK_X + 280, -1000, BANK_X + 320, 900, 50, BANK_Y, 9, 14, 13, 70)} />
       </> : null}
+      {o.nearPalms ? <>
+        <Palmyras at={tall([...treeRow(BANK_X + 20, 2, BANK_X + 130, 60, 16, BANK_Y, 12, 17, 26, 5), ...treeRow(BANK_X + 10, -40, BANK_X + 70, 10, 14, BANK_Y, 12, 17, 25, 6), ...treeRow(BANK_X + 14, -300, BANK_X + 30, -14, 26, BANK_Y, 13, 18, 21, 8), ...treeRow(BANK_X + 50, -320, BANK_X + 90, -20, 22, BANK_Y, 12, 17, 22, 20), ...treeRow(BANK_X + 120, -300, BANK_X + 190, 40, 20, BANK_Y, 12, 17, 23, 30)])} shadow />
+        <Grove name="tree4" at={treeRow(BANK_X + 35, -280, BANK_X + 70, -30, 12, BANK_Y, 8, 12, 24, 20)} />
+      </> : null}
+      {o.farBank !== undefined ? <FarBank xb={o.farBank} y={POND + 1.6} ground={m.shore} stone={m.revet} t={t} w={o.farW} /> : null}
       {(o.crestMen ?? []).map((x, i) => <Labourer key={`cm${i}`} action="idle" p={[x, CREST_Y - 0.02, 0.9 + 0.5 * i]} ry={Math.PI / 2 + 0.4} t={t} seed={20 + i} tint={{ dhoti: "#F4EEE2", turban: "#F0EAE0" }} />)}
       {o.birds ? o.birds.map(([x, y, z, r], i) => <Birds key={i} c={[x, y, z]} r={r} t={t} seed={i + 1} />) : null}
       {o.extra ? <o.extra {...props} /> : null}
