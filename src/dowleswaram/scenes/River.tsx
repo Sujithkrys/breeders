@@ -65,7 +65,7 @@ const O1848: RiverOpt = {
     { pts: seg("Dowleswaram", 0.0, 0.85, 10), n: 650, spread: 34, speed: 0.25, work: true, seed: 21 },
     { pts: [[1990, 905], [1200, 995], [600, 1005]], n: 200, spread: 18, speed: 1, seed: 23 },
     { pts: seg("Maddur", 0, 0.95, 10), n: 260, spread: 30, speed: 0.25, work: true, seed: 25 },
-    { pts: [[505, 300], [900, 200], [1400, 210], [1960, 380]], n: 90, spread: 14, speed: 0.3, work: true, seed: 27 },
+    { pts: [[470, 700], [1000, 650], [1600, 640], [1960, 700]], n: 90, spread: 14, speed: 0.3, work: true, seed: 27 },
     CAMP_CROWD(CAMP_E, 100, 29), CAMP_CROWD(CAMP_W, 40, 31),
   ],
   boats: [{ x: -2800, z: -150, ry: 1.3, load: true }, { x: -3120, z: 300, ry: 0.1 }, { x: -700, z: 700, ry: 1.5, load: true }, { x: -450, z: 640, ry: 1.6, load: true }, { x: -2450, z: -2900, ry: 0.05 }],
@@ -127,19 +127,45 @@ const O1852: RiverOpt = {
 
 const S1847 = riverScene(O1847), S1848 = riverScene(O1848), S1849 = riverScene(O1849), SFLOOD = riverScene(OFLOOD), S1850 = riverScene(O1850), S1852 = riverScene(O1852);
 const HAZE = "#D2C2A6";
+// L4 (1847): the same river as every other aerial - the four arms between the lankas, then the four planned walls
+const S1847P = riverScene({ ...O1847, planLine: true });
+const LANKA_X = [-2390, -1385, 138];
 
 export const RIVER_LOOKS: DowLook[] = [
   {
-    id: "river-1847", Scene: S1847, cam: cam(-800, 2100, -6550, -800, 700, 66), az: 2.3, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
+    id: "branches", Scene: S1847, cam: cam(3600, 2100, 5900, -900, 700, 62), az: 2.7, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
+    label: "The Site", tags: LANKA_X.map((x, i) => ({ t: "Lanka", at: at(x, 14, 700), dy: i % 2 ? 130 : -130 })),
+    cap: <>Ikkada Godavari <O>naalugu paayalu</O></>,
+  },
+  {
+    id: "branches-walls", Scene: S1847P, cam: cam(-800, 2600, 7300, -800, 900, 70), az: 2.3, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.2,
+    label: "Four walls", tags: [...TAGS4, { t: "≈3.6 km in all", at: at(-800, 14, 1500), k: "note" as const, dy: 0 }],
+    cap: <>Okko paaya ki <O>okko goda</O></>,
+  },
+  {
+    id: "river-1847", Scene: S1847, cam: cam(-800, 2300, -5800, -800, 800, 70), az: 2.3, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
     label: "1847", progress: { year: "1847", k: 0.02 }, tags: TAGS4,
-    cap: <>Naalugu paayalu - <O>okko paaya ki okko goda</O></>,
+    cap: <>Cotton dora nethruthvamlo <O>1847</O> lo start</>,
   },
   {
     id: "river-1848", Scene: S1848, cam: cam(4149, 1800, 5549, -800, 600, 64), az: 2.7, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
     label: "1848", progress: { year: "1848", k: 0.3 },
-    tags: [{ t: "Temporary dam", at: at(1200, 13, 215), dy: -150 }, { t: "Work: dry", at: arm("Dowleswaram", 0.4), dy: 150 }],
-    cap: <>Okko paaya — <O>okko saari</O></>,
+    tags: [{ t: "Temporary dam", at: at(1300, 13, 642), dy: -150 }, { t: "Work: dry", at: arm("Dowleswaram", 0.4), dy: 150 }],
+    cap: <>Thaathkaalika kattalatho <O>chuttu moosi</O></>,
   },
+  {
+    id: "river-flood", Scene: SFLOOD, sky: "cloud", cam: cam(-5800, 2500, -4300, -1500, 900, 66), az: 2.4, t: 3, haze: [9000 * SC, 60000 * SC], hazeColor: "#B9AE9C", glow: 0.08,
+    label: "Monsoon", progress: { year: "1849", k: 0.6 },
+    cap: <>Varadhalu <O>malli malli</O> kottinaa</>,
+  },
+  {
+    id: "river-1852", Scene: S1852, cam: cam(-2500, 2500, -5900, -800, 900, 70), az: 2.2, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
+    label: "1852", progress: { year: "1852", k: 1 },
+    cap: <>1852 lo <O>panulu poorthi</O></>,
+  },
+];
+// cut in script v10 (kept for reference, not in the sheet)
+export const RIVER_CUT_LOOKS: DowLook[] = [
   {
     id: "river-1849", Scene: S1849, cam: cam(2497, 2100, 7230, -1200, -700, 64), az: 2.0, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
     label: "1849", progress: { year: "1849", k: 0.55 },
@@ -147,19 +173,9 @@ export const RIVER_LOOKS: DowLook[] = [
     cap: <>Nadhini <O>pakkaki thippi</O> kattaaru</>,
   },
   {
-    id: "river-flood", Scene: SFLOOD, sky: "cloud", cam: cam(-5800, 2500, -4300, -1500, 900, 66), az: 2.4, t: 3, haze: [9000 * SC, 60000 * SC], hazeColor: "#B9AE9C", glow: 0.08,
-    label: "Monsoon", progress: { year: "1849", k: 0.6 },
-    cap: <>Varadhalu <O>malli malli</O> kottaayi</>,
-  },
-  {
     id: "river-1850", Scene: S1850, cam: cam(1291, 2500, 8044, -650, 800, 64), az: 2.6, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
     label: "1850", progress: { year: "1850", k: 0.9 },
     tags: [{ t: "Ralli", at: at(GAP[0], 12, GAP[1]), dy: -150 }],
     cap: <>1850 — <O>gattu nunchi gattu dhaaka</O></>,
-  },
-  {
-    id: "river-1852", Scene: S1852, cam: cam(-2870, 2500, -6827, -800, 900, 64), az: 2.2, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
-    label: "1852", progress: { year: "1852", k: 1 },
-    cap: <>1852 - <O>gattu nunchi gattu dhaaka</O></>,
   },
 ];

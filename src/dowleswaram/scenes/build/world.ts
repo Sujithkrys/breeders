@@ -22,6 +22,14 @@ export const ROWS = [WELLS.front, WELLS.rear];
 export const WATER = 0.35;             // the river's level outside the dam (dry season)
 export const BUND_X = 64.2;
 export const DRAIN_Z = 47;            // the drainage channel below the site
+// the dewatering canal (stage 1): from the middle of the site, trending downstream, to the sump by the side dam
+export const CANAL: [number, number][] = [[6, 3.5], [22, 5.5], [38, 7.5], [52, 9.5]];
+export const SUMP: [number, number] = [55.5, 10];
+export function canalD(x: number, z: number) {
+  let best = 1e9;
+  for (let i = 0; i < CANAL.length - 1; i++) { const [ax, az] = CANAL[i], [bx, bz] = CANAL[i + 1], dx = bx - ax, dz = bz - az, k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); best = Math.min(best, Math.hypot(x - ax - dx * k, z - az - dz * k)); }
+  return best;
+}
 
 const cl = (v: number) => Math.max(0, Math.min(1, v));
 export const ss = (a: number, b: number, x: number) => { const k = cl((x - a) / (b - a)); return k * k * (3 - 2 * k); };
@@ -71,6 +79,8 @@ export function bedH(x: number, z: number, s: number) {
   }
   const xc = x - chX(z), c = ss(CH0 - 3, CH0 + 5, xc) * (1 - ss(CH1 - 5, CH1 + 3, xc));
   h = Math.min(h, h * (1 - c) - 3.0 * c);                                                            // the open channel
+  // stage 1: the drained enclosure - a dewatering canal across the wet sand to a sump by the side dam
+  if (s >= 0.8 && s < 1.5) { const dc = canalD(x, z); h = Math.min(h, h - 0.5 * (1 - ss(0.4, 1.3, dc)) - 0.35 * (1 - ss(1.0, 3.2, Math.hypot(x - SUMP[0], z - SUMP[1])))); }
   // the drainage channel dug below the site, inside the dam
   if (s >= 0.8 && s < 7.95) { const dz = Math.abs(z - DRAIN_Z - 0.6 * Math.sin(x * 0.05)); h = Math.min(h, h - 0.75 * (1 - ss(0.5, 1.5, dz)) * ss(-28, -22, x) * (1 - ss(-3, -1, d))); }
   h = Math.max(h, 0.5 * ss(1.1, 0.8, barQ(x, z)) + 0.05 * n, 4.8 * ss(1.1, 0.8, lankaQ(x, z)) + 0.2 * n);   // the bar and the lanka beyond

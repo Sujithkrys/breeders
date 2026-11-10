@@ -16,7 +16,7 @@ import { BoulderBedScene, BoulderFillScene, FallDigsScene } from "./demo/apron";
 // 12 deg down (the horizon high in frame, the label on the sky), 40 deg lens: [pos, target, fov, dof]
 const C_RIVER = [-16.47, 2.93, 2.19, 0, -0.6, 4.5, 40, 0.04];
 const C_SINK = [-17.92, 2.85, 1.88, 0, -1.0, 4.4, 40, 0.04];
-const C_SEEP = [-34.87, 6.88, 1.9, 0, -0.6, 6.8, 40, 0.03];
+const C_SEEP = [-46.49, 9.58, -1.53, 0, -0.4, 5.0, 40, 0.03];
 const C_DIGS = [-38.75, 6.72, 12.75, 0, -1.6, 18.2, 40, 0.03];
 const C_APRON = [-44.56, 7.76, 29.24, 0, -1.8, 35.5, 40, 0.03];
 const HAZE: [number, number] = [70, 900], HC = "#CDB89E";
@@ -35,8 +35,8 @@ export const DEMO_LOOKS: DowLook[] = [
   },
   {
     id: "seep-stop", Scene: SeepStopScene, cam: C_SEEP, t: 2.4, sky: "cloud", haze: HAZE, hazeColor: HC,
-    label: "Sand held in", cap: <>Rendu godala madhya <O>isuka</O></>,
-    tags: [{ t: "Front wall", at: [0, 2.2, 0.6], dx: 20, dy: -220 }, { t: "6 ft wells", at: [0, -1.0, 0.6], dx: 30, dy: 160 }, { t: "Rear wall", at: [0, 0.8, 13.7], dx: -20, dy: -230 }, { t: "River held up", at: [0, CREST_Y - 0.45, -1.5], k: "note", dx: 40, dy: -40 }, { t: "below the dam", at: [0, 0.35, 15.6], k: "note", dx: -30, dy: 50 }],
+    label: "Sand held in", cap: <>Madhyalo <O>isuka</O></>,
+    tags: [{ t: "Front wall", at: [0, 2.2, 0.6], dx: 20, dy: -220 }, { t: "6 ft wells", at: [0, -1.0, 0.6], dx: 30, dy: 160 }, { t: "Rear wall", at: [0, 0.8, 13.7], dx: -20, dy: -230 }, { t: "River held up", at: [0, CREST_Y - 0.45, -2.5], k: "note", dx: 60, dy: -60 }, { t: "below the dam", at: [0, 1.9, 16.5], k: "note", dx: -60, dy: -60 }],
   },
   {
     id: "fall-digs", Scene: FallDigsScene, cam: C_DIGS, t: 1.8, sky: "cloud", haze: HAZE, hazeColor: HC,
@@ -50,7 +50,7 @@ export const DEMO_LOOKS: DowLook[] = [
   },
   {
     id: "boulder-fill", Scene: BoulderFillScene, cam: C_APRON, t: 1.8, sky: "cloud", haze: HAZE, hazeColor: HC,
-    label: "The hole fills", cap: <>Raallu kungi <O>gunta poodusthaayi</O></>,
-    tags: [{ t: "Boulders sink in", at: [0, -1.0, HOLE], dx: 40, dy: 140 }, { t: "Fresh stone tipped", at: [5.5, 2.6, HOLE - 0.6], dx: -60, dy: -220 }],
+    label: "The hole fills", cap: <>Gunta padithe - <O>raallu kungi poodusthaayi</O></>,
+    tags: [{ t: "Boulders sink in", at: [0, -1.0, HOLE], dx: 40, dy: 140 }, { t: "Fresh stone tipped", at: [5.5, 2.6, HOLE - 0.6], dx: -60, dy: -220 }, { t: "after 1852: 5 lakh tons more in 20 years", at: [5.5, 2.6, HOLE - 0.6], k: "note", dx: -60, dy: -140 }],
   },
 ];

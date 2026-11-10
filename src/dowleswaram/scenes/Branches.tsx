@@ -145,7 +145,7 @@ export const BRANCH_LOOKS: DowLook[] = [
     id: "branches", Scene: Rivers, cam: CAM, az: 2.75, exposure: 0.86, glow: 0.3, haze: [6000 * SC, 42000 * SC], hazeColor: "#C2B29C", t: 3,
     label: "The Site",
     tags: [{ t: "Lanka", at: lanka(0), dx: -150, dy: -120 }, { t: "Lanka", at: lanka(1), dx: 110, dy: -210 }, { t: "Lanka", at: lanka(2), dx: 140, dy: -130 }],
-    cap: <>Okko paaya ki <O>okko goda</O></>,
+    cap: <>Naalugu paayalu - <O>okko paaya ki okko goda</O></>,
   },
   {
     id: "branches-lanka", Scene: Rivers, cam: [...sc([-1384 + 1500, 2300, 995 + 2600]), ...sc([-1384, 0, 700]), 42, 0], az: 2.4, exposure: 0.86, glow: 0.3, haze: [3000 * SC, 30000 * SC], hazeColor: "#C2B29C", t: 3,
@@ -156,6 +156,6 @@ export const BRANCH_LOOKS: DowLook[] = [
     id: "branches-walls", Scene: Walls, cam: [...sc([-8200, 3600, -2600]), ...sc([-300, 0, 1200]), 36, 0], az: 2.2, exposure: 0.86, glow: 0.9, haze: [6000 * SC, 42000 * SC], hazeColor: "#C2B29C", t: 3,
     tags: [nameTag(0, 160, -140), nameTag(1, -150, 150), nameTag(2, 170, -150), nameTag(3, -120, 150),
       { t: "≈3.6 km of masonry", at: armMid(3), dx: 120, dy: -330 }],
-    cap: <>Okko paaya ki <O>okko goda</O></>,
+    cap: <>Naalugu paayalu - <O>okko paaya ki okko goda</O></>,
   },
 ];

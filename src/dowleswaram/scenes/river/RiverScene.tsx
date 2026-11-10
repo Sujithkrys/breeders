@@ -210,12 +210,12 @@ const Dams: React.FC<{ s: RiverStage; dt: SceneProps["dt"]; hf: (x: number, z: n
 const FarGroves: React.FC<{ s: RiverStage; hf: (x: number, z: number) => number }> = ({ s, hf }) => {
   const im = useMemo(() => {
     const R = rnd(71), [x0, x1, z0, z1] = s.info.core, list: { p: V3; s: V3; c?: THREE.Color }[] = [];
-    for (let i = 0; i < 9000 && list.length < 4200; i++) {
+    for (let i = 0; i < 20000 && list.length < 14000; i++) {
       const a = R() * 6.283, d = 6500 + R() * 15000, x = -300 + Math.cos(a) * d, z = 900 + Math.sin(a) * d;
       if (x > x0 && x < x1 && z > z0 && z < z1) continue;
       const h = hf(x, z); if (h < 14.5 && Math.abs(x) < 4500) continue;        // not in the river bed
-      const n = 3 + Math.floor(R() * 5);
-      for (let k = 0; k < n; k++) { const r = 9 + R() * 9, ox = (R() - 0.5) * 60, oz = (R() - 0.5) * 60; list.push({ p: [x + ox, Y(h) + r * 0.8, z + oz], s: [r, r * 0.85, r], c: new THREE.Color().setHSL(0.2 + R() * 0.05, 0.3, 0.13 + R() * 0.05) }); }
+      const n = 5 + Math.floor(R() * 9);
+      for (let k = 0; k < n; k++) { const r = 10 + R() * 10, ox = (R() - 0.5) * 110, oz = (R() - 0.5) * 110; list.push({ p: [x + ox, Y(h) + r * 0.8, z + oz], s: [r, r * 0.85, r], c: new THREE.Color().setHSL(0.2 + R() * 0.05, 0.3, 0.13 + R() * 0.05) }); }
     }
     return instanced(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.95, color: "#FFFFFF" }), list, false);
   }, [s, hf]);
@@ -433,7 +433,7 @@ const SluiceBlock: React.FC<{ at: P2; len: number; dep: number; ry: number; hf: 
 export type RiverOpt = {
   stage: Stage; az?: number; sun?: number; exposure?: number; span?: number;
   rail?: number; railWagons?: boolean; spur?: P2[]; camps?: { at: P2; n: number; ry?: number; spread?: number }[]; kilns?: P2[]; heaps?: [number, number, number][];
-  crowds?: Crowd[]; families?: boolean; boats?: Boat[]; pegs?: boolean; wellsAt?: { arm: string; f0: number; f1: number }[]; frames?: P2[];
+  crowds?: Crowd[]; families?: boolean; boats?: Boat[]; pegs?: boolean; planLine?: boolean; wellsAt?: { arm: string; f0: number; f1: number }[]; frames?: P2[];
   sluices?: { at: P2; len: number; dep: number; ry: number }[]; smokeAt?: P2[]; quarryWork?: boolean;
 };
 function campHuts(c: { at: P2; n: number; ry?: number; spread?: number }, seed: number): Hut[] {
@@ -458,9 +458,11 @@ export const riverScene = (o: RiverOpt): React.FC<SceneProps> => ({ ka, dt, cam,
   const pegs = useMemo(() => {
     if (!s || !o.pegs) return null;
     const pts: { p: V3; s: V3; c?: THREE.Color }[] = [];
-    Object.values(s.lay.arms).forEach(([a, b]) => { const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12); for (let i = 0; i <= n; i++) { const p = lerp2(a, b, i / n); pts.push({ p: [p[0], Y(hf(p[0], p[1])), p[1]], s: [0.5, 2.2 * EXAG, 0.5], c: new THREE.Color(i % 2 ? "#F4EFE4" : "#C0392B") }); } });
+    // planLine: the four planned walls drawn across the arms as one broad orange band each (a map-style mark, drawn wider than the wall so it reads from the air)
+    const PL = !!o.planLine;
+    Object.values(s.lay.arms).forEach(([a, b]) => { const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / (PL ? 5 : 12)); for (let i = 0; i <= n; i++) { const p = lerp2(a, b, i / n); pts.push({ p: [p[0], Y(hf(p[0], p[1])), p[1]], s: PL ? [5.2, 3 * EXAG, 120] : [0.5, 2.2 * EXAG, 0.5], c: new THREE.Color(PL ? "#FF5A1F" : i % 2 ? "#F4EFE4" : "#C0392B") }); } });
     const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0);
-    return instanced(g, new THREE.MeshStandardMaterial({ roughness: 0.8, color: "#FFFFFF" }), pts, false);
+    return instanced(g, new THREE.MeshStandardMaterial({ roughness: 0.8, color: "#FFFFFF", emissive: PL ? "#FF5A1F" : "#000000", emissiveIntensity: PL ? 0.55 : 0 }), pts, false);
   }, [s, hf]);
   // the lime-marked line itself (pale strip on the sand where the front wall will stand)
   const limeLine = useMemo(() => {

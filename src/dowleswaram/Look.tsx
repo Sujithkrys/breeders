@@ -9,7 +9,6 @@ import { KOutput, useKalAssets } from "../kaleshwaram/env";
 import { Tags, useSteelAssets } from "../steel/Frames";
 import { Haze, KCam, NoHaze } from "../kaleshwaram/Scenes";
 import { DowLook, useDowTex } from "./kit";
-import { BRANCH_LOOKS } from "./scenes/Branches";
 import { SECTION_LOOKS } from "./scenes/Section";
 import { WORKS_LOOKS } from "./scenes/Works";
 import { HERO_LOOKS } from "./scenes/Hero";
@@ -19,38 +18,46 @@ import { QUARRY_LOOKS } from "./scenes/Quarry";
 import { SITE_LOOKS } from "./scenes/Site";
 import { BUILD_LOOKS } from "./scenes/Build";
 import { RIVER_LOOKS } from "./scenes/River";
+import { DELTA_LOOKS } from "./scenes/Delta";
 
 loadFonts();
 // sheet v3 = film order (script v6). Ids not listed here go to the end; listed ids that don't exist yet are skipped.
 export const ORDER = [
-  // L1-3 hook, not a bridge, 1847 plan, the empty river
-  "hook-aerial", "drawing-table", "not-bridge", "drawing-lift", "river-1847", "survey-1847", "build-1",
+  // L1 hook
+  "hook-aerial", "drawing-table",
+  // L2 not a bridge
+  "not-bridge",
+  // L3 Cotton, 1847
+  "drawing-lift", "river-1847", "survey-1847", "build-1",
   // L4 four arms
   "branches", "branches-walls",
-  // L5-7 stone + gravel, gravity railway, lime, people (1847)
-  "quarry-face", "quarry-blocks", "railway-wide", "railway", "railway-wheel", "kiln-out", "kiln-cut", "crowd",
-  // L8 dry season, bunds (1847)
-  "coffer-wide", "coffer-chain", "build-2",
-  // L9 sand, the problem
+  // L5 stone + gravel, gravity railway, 400 t/day
+  "quarry-face", "quarry-blocks", "railway-wide", "railway", "railway-wheel",
+  // L6 lime, 10,000
+  "kiln-out", "kiln-cut", "crowd",
+  // L7 dry season: enclose, drain, bale out
+  "river-1848", "coffer-wide", "coffer-chain", "coffer-drain", "build-2",
+  // L8 sand problem
   "cut-river", "wall-sinks",
-  // L10 wells (1847) -> walls on them (1848)
-  "wells-ring", "build-3", "wells-row", "river-1848", "wells-rise", "build-4",
-  // L11 sand between the walls (1848), the anicut, 19 ft crest (1849)
-  "seep-stop", "sand", "build-5", "river-1849", "exploded-apart", "body", "build-6", "masons-crest",
-  // L12-13 falling water digs; boulder bed below the slope sinks and fills the hole
+  // L9 wells, front + rear walls
+  "wells-ring", "build-3", "wells-rise", "build-4",
+  // L10 sand between, stone on top, 19 ft
+  "seep-stop", "exploded-apart", "build-6", "masons-crest",
+  // L11-12 falling water digs; boulder bed sinks and fills
   "fall-digs", "boulder-bed", "boulder-fill", "hero-slope",
-  // L14-15 floods; Orr carries on (1850)
-  "river-flood", "flood-hit", "build-7",
-  // L16 1850 bank to bank
-  "river-1850", "closing-throw", "closing", "bank-to-bank",
-  // L17 1852 complete, cost
+  // L13 floods, 1850 bank to bank
+  "river-flood", "flood-hit", "build-7", "closing", "bank-to-bank",
+  // L14 1852 complete, cost
   "build-8", "river-1852", "hero", "hero-sluices",
-  // L18 the river kept digging: 5 lakh tons in 20 years (after 1852)
-  "talus",
-  // L19-20 more than a hundred years; new barrage; end
-  "hero-dusk", "today", "drawing-end",
+  // L15 famine district -> 6 lakh acres watered within 40 years
+  "famine-1830s", "delta-canals",
+  // L16 a hundred years plus; new barrage
+  "hero-dusk", "today",
+  // L17 end: built by hand on sand -> the delta made a rice bowl (last image)
+  "drawing-end", "delta-wide",
 ];
-const ALL: DowLook[] = [...BRANCH_LOOKS, ...WORKS_LOOKS, ...SECTION_LOOKS, ...HERO_LOOKS, ...DRAWING_LOOKS, ...DEMO_LOOKS, ...QUARRY_LOOKS, ...SITE_LOOKS, ...BUILD_LOOKS, ...RIVER_LOOKS];
+// BRANCH_LOOKS (satellite-texture aerials) retired: "branches" and "branches-walls" now come from the River scenes
+const ALL: DowLook[] = [...WORKS_LOOKS, ...SECTION_LOOKS, ...HERO_LOOKS, ...DRAWING_LOOKS, ...DEMO_LOOKS, ...QUARRY_LOOKS, ...SITE_LOOKS, ...BUILD_LOOKS, ...RIVER_LOOKS, ...DELTA_LOOKS];
 export const LOOKS: DowLook[] = [...ORDER.map((id) => ALL.find((l) => l.id === id)).filter((l): l is DowLook => !!l), ...ALL.filter((l) => !ORDER.includes(l.id))];
 export const DOW_LOOKS = LOOKS.length;
 const FONT = "Inter, Geist, sans-serif";

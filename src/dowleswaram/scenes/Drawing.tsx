@@ -22,7 +22,7 @@ export const DRAWING_LOOKS: DowLook[] = [
   },
   {
     id: "exploded-apart", Scene: ExplodedScene, cam: [14.75, 3, 51.9, -15.5, 3.0, 6, 35, 0.02], t: 2.4, az: 1.9, sky: "day", haze: [90, 1100], hazeColor: "#D8CDB8", glow: 0.1,
-    label: "Layer by layer", cap: <>Paina aanakatta — <O>19 adugula</O> vedalpu</>,
+    label: "Layer by layer", cap: <>Paina raathi kattadam - <O>19 adugula</O> vedalpu</>,
     tags: [
       { t: "19 ft crest", at: add([GAP.x0 + 3.5, CREST_Y + 0.1, Z_CREST / 2], o.crest!), dx: -110, dy: -70 },
       { t: "Cut stone", at: add([X1 - 1, slopeY(10), 10], o.slope!), dx: 130, dy: -50 },
@@ -34,6 +34,6 @@ export const DRAWING_LOOKS: DowLook[] = [
   },
   {
     id: "drawing-end", Scene: EndScene, cam: [-30, 40, 22, -1, 0, -12, 34, 0.3], t: 3, glow: 0.3,
-    label: "1852", cap: <>Ekkuvaga chethulatho — <O>ilaa kattaaru</O></>,
+    label: "1852", cap: <>Chethulatho, <O>isuka meedha</O> kattina aanakatta</>,
   },
 ];

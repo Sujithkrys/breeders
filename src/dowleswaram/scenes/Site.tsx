@@ -13,7 +13,7 @@ import { FloodScene, TalusScene } from "./site/Flood";
 export const SITE_LOOKS: DowLook[] = [
   {
     id: "survey-1847", Scene: SurveyScene, cam: [2.2, 1.25, -1.6, -22, -2.2, 3.0, 50, 0.12], t: 3, sky: "day", haze: [70, 900], hazeColor: "#D8CDB8", glow: 0.1,
-    label: "1847", cap: <><O>1847</O> — pani modhalu</>,
+    label: "1847", cap: <>Cotton dora nethruthvamlo <O>1847</O> lo start</>,
     tags: [{ t: "Anicut line", at: [-46, 2.4, 0], dx: 0, dy: -170 }],
   },
   {
@@ -25,29 +25,26 @@ export const SITE_LOOKS: DowLook[] = [
     ],
   },
   {
-    id: "coffer-wide", Scene: CofferScene, cam: [-8, 40, -112, 6, 0, 8, 50, 0.03], t: 3, sky: "day", haze: [140, 1600], hazeColor: "#D6CAB4", glow: 0.1,
-    label: "Dry season", cap: <>Thaathkaalika kattalatho <O>nadhini pakkaki</O></>,
-    tags: [{ t: "Temporary bund", at: [-2, 1.2, -13.2], dx: -60, dy: -150 }, { t: "Dry work pit", at: [-8, -0.6, 25], dx: 0, dy: -150 }, { t: "River turned aside", at: [39, 0.7, 30], dx: -40, dy: -140 }],
+    id: "coffer-wide", Scene: CofferScene, cam: [-25, 78, -150, -22, -1, 24, 50, 0.03], t: 3, sky: "day", haze: [160, 1800], hazeColor: "#D6CAB4", glow: 0.1,
+    label: "Dry season", cap: <>Thaathkaalika kattalatho <O>chuttu moosi</O></>,
+    tags: [{ t: "Temporary dam", at: [-2, 1.2, -13.2], dx: -60, dy: -150 }, { t: "Pool inside, drained", at: [6, -0.9, 40], dx: 0, dy: -150 }, { t: "River outside", at: [-88, 0.6, 30], dx: 40, dy: -140 }],
   },
   {
-    id: "coffer-chain", Scene: CofferScene, cam: [2.5, 4.4, -21, -6.5, 1.5, -10, 40, 0.15], t: 3, sky: "day", haze: [60, 700], hazeColor: "#D6CAB4", glow: 0.1,
-    cap: <>Endaakaalam lone <O>pani</O></>,
+    id: "coffer-chain", Scene: CofferScene, cam: [2.5, 4.4, -21, -6.5, 1.5, -10, 40, 0.15], t: 3, sky: "day", haze: [120, 1600], hazeColor: "#D6CAB4", glow: 0.1,
+    cap: <>Thaathkaalika kattalatho <O>chuttu moosi</O></>,
   },
   {
-    id: "coffer-water", Scene: CofferScene, cam: [10, 0.85, -14.8, -14, 1.2, -11, 36, 0.1], t: 3, sky: "day", haze: [60, 700], hazeColor: "#D6CAB4", glow: 0.1,
-    cap: <>Godavari ni <O>pakkaki</O> thippaaru</>,
+    id: "coffer-drain", Scene: CofferScene, cam: [4, 5.5, 37, 24, 0.6, 37, 50, 0.08], t: 3, sky: "day", haze: [120, 1600], hazeColor: "#D6CAB4", glow: 0.1,
+    label: "Draining the site", cap: <>Kaaluvalu thavvi - <O>neellu thodesaaru</O></>,
+    tags: [{ t: "River outside", at: [36, 0.6, 37], dx: 0, dy: -120 }, { t: "Pool inside, lower", at: [13, -0.9, 35], dx: -40, dy: -120 }],
   },
   {
     id: "flood-hit", Scene: FloodScene, cam: [40, 14.5, 1.5, 2, 1.8, 9.5, 45, 0.03], t: 3, sky: "cloud", haze: [40, 420], hazeColor: "#B9B0A2", glow: 0.08,
-    label: "Floods", cap: <>Varadhalu <O>malli malli</O> kottaayi</>,
-  },
-  {
-    id: "flood-stones", Scene: FloodScene, cam: [24, 9.6, -10, 7, 2, 8, 50, 0.05], t: 3, sky: "cloud", haze: [30, 300], hazeColor: "#B9B0A2", glow: 0.08,
-    cap: <>Godavari <O>oorukoledhu</O></>,
+    label: "Floods", cap: <>Varadhalu <O>malli malli</O> kottinaa</>,
   },
   {
     id: "talus", Scene: TalusScene, cam: [18, 9, 60, -8, -2.5, 14, 45, 0.04], t: 3, sky: "day", haze: [80, 700], hazeColor: "#D2C6B0", glow: 0.1,
-    label: "After 1852", cap: <>Poorthayyaaka kooda — <O>5 lakh tons</O> raallu</>,
+    label: "After 1852", cap: <>Poorthayyaaka kooda - <O>5 lakh tons</O> raallu</>,
     tags: [
       { t: "5 lakh tons", at: [-31, 8.5, -27], k: "big", size: 130 },
       { t: "in 20 years", at: [-31, 8.5, -27], k: "note", dy: 95 },

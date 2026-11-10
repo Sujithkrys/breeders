@@ -267,8 +267,8 @@ export const Bags: React.FC<{ at: number[][]; m: THREE.Material; size?: P3 }> = 
 
 // a polyline in the ground plane, densified, with distance-to-curve and side tests
 export type Poly2 = [number, number][];
-export function densify(pts: Poly2, step = 0.5): Poly2 {
-  const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, "centripetal");
+export function densify(pts: Poly2, step = 0.5, closed = false): Poly2 {
+  const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), closed, "centripetal");
   const n = Math.ceil(c.getLength() / step);
   return Array.from({ length: n + 1 }, (_, i) => { const p = c.getPointAt(i / n); return [p.x, p.z] as [number, number]; });
 }

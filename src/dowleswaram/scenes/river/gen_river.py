@@ -254,6 +254,12 @@ def F(name, a=0, b=None):
 def wall(name, f0, f1, h, state="built"):
     return {"arm": name, "f0": f0, "f1": f1, "h": h, "state": state}
 
+RING_DOW = [(470, 700), (1000, 650), (1600, 640), (1960, 700), (2000, 900), (1960, 1180), (1500, 1230), (1000, 1240), (560, 1200), (470, 950)]
+RING_MAD = [(-2140, 800), (-1900, 760), (-1660, 800), (-1650, 1030), (-1660, 1300), (-1900, 1340), (-2140, 1300), (-2145, 1040)]
+RING_VIJ = [(-3560, 820), (-3100, 760), (-2650, 790), (-2620, 1050), (-2650, 1320), (-3100, 1370), (-3560, 1330), (-3590, 1070)]
+def closed(p):
+    return p + [p[0], p[1]]
+
 def stage_def(s):
     """returns dict: channels [(pts, width, level)], pools [(poly, level)], walls, sand dams, rough dams, misc"""
     d = {"backwater": [], "channels": [], "pools": [], "walls": [], "sand": [], "rough": [], "foam": [], "drain": [], "fill_up": None, "flood": None, "jets": []}
@@ -264,12 +270,13 @@ def stage_def(s):
     if s == "1848":
         # Dowleswaram + Maddur arms enclosed by sand dams and dry; Ralli shut by a rough-stone dam; flow -> Vijeswaram
         d["channels"] += [(F("east_up"), 140, 10.2), (F("west_up"), 100, 9.8), (F("cross"), 130, 9.7), (F("vij_dn"), 160, 9.3), (F("ralli_dn", 1), 55, 9.2),
-                          ([(150, -1500), (600, -800), (1000, -100), (1100, 120)], 110, 10.15), ([(-1000, -350), (-1450, 100), (-1700, 370)], 80, 9.9)]
+                          ([(150, -1500), (600, -800), (1000, -100), (1150, 450), (1200, 600)], 110, 10.15), ([(-1000, -350), (-1450, 100), (-1750, 500), (-1880, 720)], 80, 9.9)]
         d["backwater"] += [([(-1300, 0), (-700, -300), (100, -200), (-100, 700), (-190, 905), (-1095, 915)], 10.0, 0.0012)]
-        d["sand"] += [[(505, 300), (900, 200), (1400, 210), (1960, 380)], [(-2160, 520), (-1900, 430), (-1650, 500)]]
+        d["sand"] += [closed(RING_DOW), closed(RING_MAD)]
+        d["rings"] = [RING_DOW, RING_MAD]
         d["rough"] += [{"pts": [(-1100, 912), (-190, 905)], "top": 10.5, "seep": True}]
         d["walls"] += [wall("Dowleswaram", 0.0, 0.62, 0.75), wall("Dowleswaram", 0.62, 0.8, 0.35, "rising"), wall("Maddur", 0.0, 0.7, 0.75), wall("Maddur", 0.7, 0.9, 0.4, "rising")]
-        d["drain"] += [[(1200, 960), (1350, 1300), (1500, 1700)], [(-1880, 1060), (-1950, 1400), (-2050, 1700)]]
+        d["drain"] += [[(1250, 1235), (1400, 1600), (1550, 2000)], [(-1900, 1340), (-1980, 1700), (-2100, 2000)]]
     if s == "1849":
         # Wadava head dam + the Vijeswaram sand dam: the whole stream to the eastern branches; Vijeswaram dry
         d["channels"] += [(F("east_up", 0, 7), 160, 12.1), (F("ralli_dn", 1), 150, 9.25), (F("dow_dn"), 130, 9.25), (F("mad_dn"), 100, 9.25), ([(-2150, -9500), (-2250, -6800), (-2400, -4700), (-2420, -4100)], 90, 9.6)]
@@ -279,7 +286,9 @@ def stage_def(s):
         d["sand"] += [[(-2650, -3700), (-2300, -3880), (-1950, -4020), (-1620, -4250)], [(-1720, -740), (-1950, -400), (-2200, -120), (-2350, 130)]]
         d["rough"] += [{"pts": [(-1100, 912), (-190, 905)], "top": 11.6, "seep": False, "over": True}]
         d["walls"] += [wall("Dowleswaram", 0, 1, 0.75), wall("Maddur", 0, 1, 0.75), wall("Vijeswaram", 0.0, 0.55, 0.6), wall("Vijeswaram", 0.55, 0.78, 0.3, "rising")]
-        d["drain"] += [[(-3000, 1080), (-3100, 1500), (-3000, 2300)]]
+        d["drain"] += [[(-3100, 1365), (-3100, 1700), (-3000, 2300)]]
+        d["sand"] += [closed(RING_VIJ)]
+        d["rings"] = [RING_VIJ]
         d["jets"] += [("Dowleswaram", 0.97)]
     if s == "flood":
         d["flood"] = (16.7, 16.2)
@@ -371,6 +380,8 @@ def build_stage(s):
         eff = lev - np.clip(zline(X) - Z, 0, None) * taper
         m = nd.gaussian_filter((bed * up * (h0 < eff) * (1 - sm(0.3, 0.7, lk))).astype(np.float32), 2) * reg
         wl = np.where(m > 0.05, lev, wl); wa = np.maximum(wa, m)
+    ring_in = poly_mask(D.get("rings", []), blur=2) if D.get("rings") else np.zeros((NT, NT), np.float32)
+    wa *= (1 - ring_in)
     for pts in D["drain"]:
         m = line_mask([(pts, 14)], blur=1) * 0.9
         wl = np.where(m > wa, 9.0, wl); wa = np.maximum(wa, m)
@@ -420,6 +431,9 @@ def build_stage(s):
                 tr = np.maximum(tr, line_mask([([arm_pt(n, 0.05), arm_pt(n, 0.95)], 70)], blur=10))
         tr *= noise(NT, 120, 51, 2) * 0.5 + 0.8
         col = mix(col, C("#B19A74"), np.clip(tr, 0, 1) * (1 - wa) * 0.6)
+    if D.get("rings"):
+        col = mix(col, C("#A58C68"), ring_in * 0.75)                                # drained, wet sand
+        col = mix(col, C("#7C7458"), ring_in * sm(0.6, 0.9, noise(NT, 400, 71, 2)) * 0.6)   # seep puddles
     if s == "flood":
         col = mix(col, C("#8F7B5C"), bed * 0.5)   # silt-wet everything
     save_rgb(col, f"{OUT}/ground_{s}.jpg")

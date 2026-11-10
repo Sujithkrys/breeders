@@ -20,13 +20,13 @@ const base = { t: 3, sky: "clear" as const, haze: [160, 1700] as [number, number
 export const BUILD_LOOKS: DowLook[] = [
   {
     id: "build-1", Scene: buildScene(0), cam: pc(10, 18, 60), ...base, az: 2.5,
-    progress: { year: "1847", k: 0 }, label: "The line", cap: <>Ikkada nunchi <O>aavali gattu</O> dhaaka</>,
+    progress: { year: "1847", k: 0 }, label: "The line", cap: <>Cotton dora nethruthvamlo <O>1847</O> lo start</>,
     tags: [{ t: "Anicut line", at: [38, 2.4, 0], dx: 40, dy: -150 }],
   },
   {
     id: "build-2", Scene: buildScene(1), cam: pc(11, 19, 61), ...base, az: 2.5,
-    progress: { year: "1847", k: 0.08 }, label: "Dry season", cap: <>Endaakaalam — <O>pani modhalu</O></>,
-    tags: [{ t: "Temporary sand dam", at: [34, 1.6, -11.5], dx: -20, dy: -150 }],
+    progress: { year: "1847", k: 0.08 }, label: "Dry season", cap: <>Lopala <O>endina isuka</O> - pani modhalu</>,
+    tags: [{ t: "Temporary dam", at: [34, 1.6, -11.5], dx: -20, dy: -150 }, { t: "Baling out", at: [57.7, 1.2, 10], dx: 20, dy: -150 }],
   },
   {
     id: "build-3", Scene: buildScene(2), cam: pc(9, 18, 59), ...base, az: 2.5,
@@ -34,24 +34,19 @@ export const BUILD_LOOKS: DowLook[] = [
     tags: [{ t: "6 ft wells", at: [23.4, 0.75, WELLS.front], dx: -90, dy: -150 }],
   },
   {
-    id: "build-4", Scene: buildScene(3), cam: pc(11, 19, 60), ...base, az: 2.5,
-    progress: { year: "1848", k: 0.38 }, label: "Front wall", cap: <>Vaati meedha <O>godalu</O></>,
-    tags: [{ t: "Front wall", at: [8, 2.5, 0.6], dx: -40, dy: -170 }],
-  },
-  {
-    id: "build-5", Scene: buildScene(4), cam: pc(8, 18, 59), ...base, az: 2.5,
-    progress: { year: "1848", k: 0.5 }, label: "Sand held in", cap: <>Rendu godala madhya <O>isuka</O></>,
-    tags: [{ t: "Curtain wall", at: [10, 1.3, Z_TOE - 0.6], dx: 60, dy: -170 }, { t: "Sand held in", at: [8, 2.4, 7], dx: -40, dy: -190 }],
+    id: "build-4", Scene: buildScene(3.6), cam: pc(11, 19, 60), ...base, az: 2.5,
+    progress: { year: "1848", k: 0.38 }, label: "The walls", cap: <>Baavula meedha <O>mundhu goda, venaka goda</O></>,
+    tags: [{ t: "Front wall", at: [8, 2.5, 0.6], dx: -40, dy: -170 }, { t: "Rear wall", at: [6, 1.4, Z_TOE - 0.6], dx: 40, dy: -150 }],
   },
   {
     id: "build-6", Scene: buildScene(5.5), cam: pc(10, 19, 60), ...base, az: 2.5,
-    progress: { year: "1849", k: 0.7 }, label: "The wall", cap: <>Paina aanakatta — <O>19 adugula</O> vedalpu</>,
+    progress: { year: "1849", k: 0.7 }, label: "The wall", cap: <>Paina raathi kattadam - <O>19 adugula</O> vedalpu</>,
     tags: [{ t: "19 ft crest", at: [0.3, CREST_Y + 0.4, Z_CREST / 2], dx: -60, dy: -160 }],
   },
   {
-    id: "build-7", Scene: buildScene(7), cam: pc(36, 17, 72, 42, 0.03, [50, 0.9, 5]), ...base, az: 2.5,
-    progress: { year: "1850", k: 0.9 }, label: "Almost there", cap: <>Cotton selavulo — <O>Captain Orr</O> pani aapaledhu</>,
-    tags: [{ t: "Last gap", at: [78, 4.2, 1], dx: 0, dy: -160 }, { t: "Capt. C. A. Orr, 1848–50", at: [58, CREST_Y + 1.8, 2.5], dx: -70, dy: -230 }],
+    id: "build-7", Scene: buildScene(7), cam: pc(14, 20, 58, 42, 0.03, [72, 1.5, 3]), ...base, az: 2.5,   // along the wall to the last gap, the apron boulders off to the side
+    progress: { year: "1850", k: 0.9 }, label: "Almost there", cap: <>1850 lo <O>gattu nunchi gattu dhaaka</O></>,
+    tags: [{ t: "Last gap", at: [78, 4.2, 1], dx: 0, dy: -160 }],
   },
   {
     id: "build-8", Scene: buildScene(8), cam: pc(10, 19, 60), ...base, az: 2.5,

@@ -33,9 +33,9 @@ export const SECTION_LOOKS: DowLook[] = [
     label: "Foundation", cap: <>Isuka loki <O>6 adugula baavulu</O></>,
   },
   {
-    id: "wells-rise", Scene: WellsRiseScene, cam: [-1.8, 4.1, 5.8, 7.6, -1.5, -0.3, 36, 0.05], t: 1.4, az: 2.5, sky: "cloud", haze: [40, 420], hazeColor: "#CDB79C",
-    label: "Foundation", cap: <>Vaati meedha <O>godalu</O></>,
-    tags: [{ t: "Stone in lime", at: [10.5, 1.2, 0.6], dx: 60, dy: -180 }, { t: "Sunk well", at: [2 * 2.15, 0.03, 0], dx: -120, dy: -330 }],
+    id: "wells-rise", Scene: WellsRiseScene, cam: [-3.2, 3.4, 7.0, 8.5, -0.2, -4.0, 38, 0.05], t: 1.4, az: 2.5, sky: "cloud", haze: [40, 420], hazeColor: "#CDB79C",
+    label: "Foundation", cap: <>Baavula meedha <O>mundhu goda, venaka goda</O></>,
+    tags: [{ t: "Front wall", at: [10.5, 1.6, 0.6], dx: 60, dy: -180 }, { t: "Rear wall", at: [12, 0.9, -9.5], dx: 40, dy: -150 }, { t: "Sunk well", at: [2 * 2.15, 0.03, 0], dx: -120, dy: -330 }],
   },
   {
     id: "sand", Scene: SandScene, cam: [-41.85, 8, 32.77, 5.24, -3.0, 5.4, 34, 0.04], az: 1.82, sky: "cloud", haze: [90, 900], hazeColor: "#C9B6A2", glow: 0.35,
@@ -49,7 +49,7 @@ export const SECTION_LOOKS: DowLook[] = [
   },
   {
     id: "masons-crest", Scene: MasonsCrestScene, cam: [17.9, CREST_Y + 2.4, 8.9, 15.0, CREST_Y - 0.9, 2.0, 38, 0.06], t: 2.4, az: 2.2, sky: "cloud", haze: [60, 600], hazeColor: "#CDB79C",
-    label: "The wall", cap: <>Paina aanakatta — <O>19 adugula</O> vedalpu</>,
+    label: "The wall", cap: <>Paina raathi kattadam - <O>19 adugula</O> vedalpu</>,
     tags: [{ t: "Plumb line", at: [15.88, CREST_Y + 0.5, 2.2], dx: 120, dy: -170 }],
   },
 ];

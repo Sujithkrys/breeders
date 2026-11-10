@@ -64,3 +64,20 @@ The three new demos, in the same real-river cutaway style as now:
 1. **fall-digs:** the real anicut in the river; water slides down the slope and churns the sand beyond, with a scour hole forming downstream and sand grains lifting.
 2. **boulder-bed:** the same view with the loose-boulder apron below the slope; the hole forms under the outer edge of the boulders.
 3. **boulder-fill:** the boulders at the edge have slumped down into the hole and filled it. A boat (wooden) tips fresh rough stone on top. The sand under the dam behind is untouched.
+
+## v9 update (2026-11-10): the enclosure and dewatering step
+Script line 8 is now: "Pani endaakaalam lone - thaathkaalika kattalatho pani chotuni chuttu moosi, kindha kaaluvalu thavvi, lopali neellu bayataki thodesaaru." The Orr line is removed.
+
+Sources:
+- Orr (1848, Walch p.43): "large temporary dams above, and ... drainage canals below the site of the work".
+- Temporary dams were sand and clay faced with grass rollers.
+- Water was baled by hand: swing-baskets swung by two men (Medley), and on the later Gunnaram work "entirely by coolies".
+- NO pumps (no source for pumps at the anicut).
+
+| id | caption |
+|---|---|
+| coffer-wide | `Thaathkaalika kattalatho <O>chuttu moosi</O>` |
+| coffer-chain | `Isuka, gaddi kattalu - <O>neellu aagaayi</O>` |
+| coffer-drain (NEW) | `Kaaluvalu thavvi - <O>neellu bayataki</O>` |
+| build-2 | `Lopala <O>endina isuka</O> - pani modhalu` |
+| build-7 | `Chivari <O>gap</O> maathrame` (Orr caption dropped) |

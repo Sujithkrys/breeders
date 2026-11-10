@@ -46,6 +46,8 @@ export type HeroOpt = {
   extra?: React.FC<SceneProps>;
   low?: boolean;                   // low water (refs 03, 31): river just over the crest, a thin spill, the river below low
   cut?: number;
+  jet?: string;                    // under-sluice jets as white broken water of this colour (close frontal look)
+  tw?: number;                     // the river level below the weir, when a look needs its own
   lowSluice?: boolean;             // the under-sluice as the low block with bed-level vents (ref 11)
   grassBank?: boolean;             // the near bank as dry grass and earth
   farW?: number;                   // width of the far bank: under ~600 it is a lanka and the weir runs on beyond it                    // a clean cutaway at this x: everything at x > cut removed, the section shown    // anything else a look adds (props of the scene)
@@ -83,21 +85,22 @@ const Section: React.FC<{ x: number; pw: number; tw: number; dt: SceneProps["dt"
       for (let i = 0; i < q.count; i++) { const k = (q.getY(i) + 1.2) / (top + 1.2), c = cb.clone().lerp(ca, k); col.set([c.r, c.g, c.b], i * 3); }
       geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); return geo;
     };
-    return { outer: face(outer, 0.006), inner: face(inner, 0.008), apron: face(ap, 0.006), up: water(-90, 0, pw, "#9AAA82", "#56704E"), down: water(z0, 110, tw, "#A2B088", "#6A8058"),
+    return { outer: face(outer, 0.006), inner: face(inner, 0.008), apron: face(ap, 0.006), up: water(-90, 0, pw, "#8FAA8A", "#4E6C58"), down: water(z0, 110, tw, "#9AB290", "#62806A"),
       // a thin white outline along the top of the masonry and the apron in the cut (as in the demo cutaways)
       rim: new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -1.2], ...PROF, [TOE_Z + 0.45, TOE_Y - 0.25], [TOE_Z + 2.95, TOE_Y - 0.45], [TOE_Z + 5.95, TAIL - 0.15], [TOE_Z + APRON_L, 0.35], [TOE_Z + APRON_L + 2.5, -0.3]].map(([z, y]) => new THREE.Vector3(x + 0.03, y, z)), false, "catmullrom", 0.05), 200, 0.045, 6) };
   }, [x, pw, tw]);
   const m = useMemo(() => ({
-    skin: triMat(dt, "cutStone", 1.6, "#E6C9A2", 1),
-    core: triMat(dt, "rubble", 1.4, "#B8A48C", 1.1),
-    sand: triMat(dt, "wetSand", 3, "#D9C4A0", 0.8),
+    skin: triMat(dt, "cutStone", 1.6, "#E6C9A2", 1, { side: THREE.DoubleSide }),
+    core: triMat(dt, "rubble", 1.4, "#B8A48C", 1.1, { side: THREE.DoubleSide }),
+    apronCut: triMat(dt, "rubble", 1.2, "#8C7C6C", 1.2, { side: THREE.DoubleSide }),
+    sand: triMat(dt, "wetSand", 3, "#9E9A90", 0.8),
     water: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, emissive: "#1E2A1C" }),
     line: new THREE.MeshBasicMaterial({ color: "#E8F0EC" }),
   }), [dt]);
   return <>
     <mesh geometry={g.outer} material={m.skin} />
     <mesh geometry={g.inner} material={m.core} />
-    <mesh geometry={g.apron} material={apron} />
+    <mesh geometry={g.apron} material={m.apronCut} />
     <mesh geometry={g.up} material={m.water} renderOrder={1} />
     <mesh geometry={g.down} material={m.water} renderOrder={1} />
     <mesh geometry={g.rim} material={m.line} />
@@ -109,7 +112,7 @@ const Section: React.FC<{ x: number; pw: number; tw: number; dt: SceneProps["dt"
     {[pw, tw].map((y) => <mesh key={y} position={[x + 0.02, y, -1.6]} material={m.line}><boxGeometry args={[0.02, 0.07, 0.8]} /></mesh>)}
     <mesh position={[x + 0.015, tw, (TOE_Z - 1.6) / 2]} material={m.line}><boxGeometry args={[0.02, 0.03, TOE_Z + 1.6]} /></mesh>
     {/* the river sand under everything, cut clean */}
-    <mesh position={[x - 600, -21.2, 0]} material={m.sand} receiveShadow><boxGeometry args={[1200, 40, 1200]} /></mesh>
+    <mesh position={[x - 600, -61.2, 0]} material={m.sand} receiveShadow><boxGeometry args={[1200, 120, 1200]} /></mesh>
   </>;
 };
 
@@ -124,7 +127,7 @@ export const heroScene = (o: HeroOpt = {}): React.FC<SceneProps> => (props) => {
   const { sa, ka, dt, t } = props;
   const AZ = o.az ?? HERO_AZ, OPEN = o.open ?? [1, 3], crowd = o.crowd ?? true, boats = o.boats ?? "work";
   const sun = sunDir(ka, AZ, o.minEl ?? 0.12);
-  const PW = o.low ? CREST_Y + 0.05 : POND, TW = o.low ? 0.75 : TAIL, cut = o.cut, near = cut === undefined;
+  const PW = o.low ? CREST_Y + 0.05 : POND, TW = o.tw ?? (o.low ? 0.75 : TAIL), cut = o.cut, near = cut === undefined;
   const plane = useMemo(() => new THREE.Plane(new THREE.Vector3(-1, 0, 0), cut ?? 1e6), [cut]);
   const wrap = (el: React.ReactNode) => near ? el : <Clip plane={plane}>{el}</Clip>;
   const gr = useGround();
@@ -229,10 +232,10 @@ export const heroScene = (o: HeroOpt = {}): React.FC<SceneProps> => (props) => {
       {/* the under-sluice: a tongue of fast water through each open vent */}
       <Matt env={0.1} rough={0.6}>
       {OPEN.map((i) => { const x = VENT_X[i]; return o.lowSluice
-        ? <Chute key={i} pts={[[x, PW - 0.2, -2.5], [x, 1.95, -0.3], [x, 1.7, US_D], [x, TAIL + 0.3, US_D + 2.4], [x, TAIL + 0.06, US_D + 8]]} widths={[VENT_W + 0.6, VENT_W - 0.1, VENT_W - 0.1, VENT_W + 1.4, VENT_W + 4]} t={t + i * 0.37} speed={9} hump={0.16} jump={0.5} seed={i + 2} color="#3A3E2C" stand={0.5} tile={2} foamK={0.9} />
+        ? <Chute key={i} pts={[[x, PW - 0.2, -2.5], [x, 1.9, -0.3], [x, 1.65, US_D], [x, TAIL + 0.2, US_D + 1.7], [x, TAIL - 0.25, US_D + 4.6]]} widths={[VENT_W + 0.6, VENT_W - 0.1, VENT_W - 0.1, VENT_W + 0.4, VENT_W + 0.9]} t={t + i * 0.37} speed={9} hump={o.jet ? 0.05 : 0.12} jump={0.6} seed={i + 2} color={o.jet ?? o.tailColor ?? "#5A5A48"} stand={o.jet ? 0.15 : 0.5} tile={2} foamK={o.jet ? 3 : 1.4} />
         : <Chute key={i} pts={[[x, POND - 0.05, -2], [x, POND - 0.55, US_D * 0.5], [x, 2.75, US_D + 0.2], [x, 1.75, US_D + 2], [x, TAIL + 0.12, US_D + 4], [x, TAIL + 0.05, US_D + 9]]} widths={[VENT_W + 0.4, VENT_W, VENT_W, VENT_W + 0.5, VENT_W + 1.2, VENT_W + 2.4]} t={t + i * 0.37} speed={9} hump={0.08} jump={0.6} seed={i + 2} color="#2C3326" stand={0.3} tile={2.6} foamK={0.55} />; })}
       </Matt>
-      {OPEN.length ? <ToeFoam x0={US_X0 - 1} x1={US_X1 + 1} dx={0.2} t={t} za={US_D + (o.lowSluice ? 0.3 : 2.2)} zl={US_D + (o.lowSluice ? 1.6 : 3.6)} len={7} y={TAIL + 0.05} heave={0.7} seed={7} feather={3} /> : null}
+      {OPEN.length ? <ToeFoam x0={US_X0 - 1} x1={US_X1 + 1} dx={0.2} t={t} za={US_D + (o.lowSluice ? 0.3 : 2.2)} zl={US_D + (o.lowSluice ? 1.6 : 3.6)} len={o.lowSluice ? 5 : 7} y={TAIL + 0.05} heave={0.7} seed={7} feather={3} /> : null}
       <Plume p={[(US_X0 + US_X1) / 2, TAIL + 0.6, US_D + 5]} t={t} n={30} rise={2.5} spread={7} size={2.2} life={4} wind={[-0.6, 0.3, 2]} color="#FFF1DE" opacity={0.07} seed={9} />
       {/* the near bank: level pale ground behind the training wall, the pitched face, kerb, chips, blocks, rubble */}
       <mesh geometry={bank} material={o.grassBank ? m.shore : m.bank} receiveShadow castShadow />

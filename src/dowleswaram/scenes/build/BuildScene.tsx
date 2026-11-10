@@ -21,9 +21,10 @@ import { APRON_END, COURSES, CREST_Y, SHAPES, WELL_DEPTH, Z_CREST, Z_TOE, apronY
 import { hook, masonryMat, stoneMat, strataSand } from "../section/mats";
 import { Blocks, BrickStack, DimLine, EdgeLine, Fill, GlowLine, P2, P3, Rocks, RubbleFace, faceX, poly, ringGeo } from "../section/parts";
 import { POND, Sheet, TAIL, ToeFoam } from "./water";
-import { CH0, DRAIN_Z, CH1, FAR1, FARB, W0, XB, XS, ZD, ZU, islandX, onLanka, Fronts, LN, NW, PIT, R0, RI, ROWS, S, SEC, WATER, bedH, chX, clipY, fronts, groundH, pitH, ss, yRange } from "./world";
+import { CANAL, SUMP, CH0, DRAIN_Z, CH1, FAR1, FARB, W0, XB, XS, ZD, ZU, islandX, onLanka, workD, Fronts, LN, NW, PIT, R0, RI, ROWS, S, SEC, WATER, bedH, chX, clipY, fronts, groundH, pitH, ss, yRange } from "./world";
 
 const BLEN: [number, number] = [0.6, 1.0];
+const BALERS: [number, number][] = [[57.6, 8.4], [57.9, 11.8]];   // two-man swing-basket teams at the sump
 const TOP = CREST_Y - 4 * 0.3048;   // top of the front wall = underside of the skin (2.44 m)
 const PUDDLES: [number, number, number][] = [[-1.6, 2.4, 0.5], [-2.4, 7.5, 0.7], [-1.3, 12.0, 0.45], [-4.5, 4.6, 0.35], [-3.2, 16.5, 0.6]];   // seepage on the pit floor
 
@@ -37,7 +38,8 @@ const Ground: React.FC<{ s: number; x0: number; x1: number; z0: number; z1: numb
       const x = p.getX(i), z = p.getZ(i), y = pit ? pitH(x, z, s) : groundH(x, z, s); p.setY(i, y);
       const blot = ss(0.35, 0.95, (0.5 + 0.5 * Math.sin(x * 0.13 + z * 0.21 + 1.3) * Math.sin(x * 0.071 - z * 0.113)) * (0.7 + 0.3 * Math.sin(x * 0.9 + z * 0.6)));
       const nearPit = Math.exp(-Math.pow(Math.max(0, Math.hypot(Math.max(0, x - 1), Math.max(0, PIT.z0 - z, z - PIT.z1)) - 0) / 6, 2)) * ss(-26, -10, x);
-      const wet = Math.max(1 - ss(WATER + 0.05, WATER + 0.5, y), 0.5 * ss(-0.4, -2.0, y), 0.22 * blot, 0.3 * nearPit), k = 1 - 0.36 * wet;
+      const drained = s >= 0.8 && s < 1.5 && workD(x, z) < -1.5 ? 0.42 + 0.25 * blot : 0;
+      const wet = Math.max(y < 0.3 && x > -22 ? 0 : 1 - ss(WATER + 0.05, WATER + 0.5, y), 0.5 * ss(-0.4, -2.0, y), 0.22 * blot, 0.3 * nearPit, drained), k = 1 - 0.36 * wet;
       c.set([k, k * 0.95, k * 0.89], i * 3);
     }
     g.setAttribute("color", new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); return g;
@@ -225,6 +227,7 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
         // the bund: sand carried along its top, stakes driven on the water side; rings marked out; bricks arriving
         for (let k = 0; k < 9; k++) { const x = -12 + k * 8 + R() * 2; add(k % 3 === 2 ? "walk" : "carry", x, ZU, k % 3 === 2 ? -Math.PI / 2 : Math.PI / 2, 1.45); }
         for (let k = 0; k < 4; k++) add("hammer", 2 + k * 14, ZU - 0.6, Math.PI, 1.38);
+        for (const [bx, bz] of BALERS) { out.push({ a: "pull", at: [bx, g(bx, bz - 0.95), bz - 0.95], ry: 0.15, seed: out.length + 5, phase: 0.1, tint: tint() }); out.push({ a: "pull", at: [bx, g(bx, bz + 0.95), bz + 0.95], ry: Math.PI + 0.15, seed: out.length + 5, phase: 0.1, tint: tint() }); }
         for (let k = 0; k < 7; k++) { const x = 6 + k * 7.5 + R() * 2, z = k % 2 ? ROWS[0] - 1.3 : ROWS[1] + 1.3; add(k % 3 ? "dig" : "idle", x, z, k % 2 ? 0.2 : Math.PI - 0.2); }
         add("lift", -13.4, 7.2, -2.0); add("carry", -9, 3.5, Math.PI / 2 - 0.1, undefined, 0.2); add("carry", -6, 9.5, Math.PI / 2 + 0.1, undefined, 0.6); add("walk", -4, 6.0, -Math.PI / 2);
         add("dig", -0.3, ROWS[0] - 1.25, 0.1); add("idle", 1.9, ROWS[1] + 1.4, Math.PI - 0.3);
@@ -444,6 +447,7 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
         {cut ? PUDDLES.map(([x, z, r], i) => <mesh key={i} material={M.puddle} position={[x, PIT.F + 0.05, z]} rotation={[-Math.PI / 2, 0, i * 1.3]} scale={[r, r * 0.55, 1]}><circleGeometry args={[1, 24]} /></mesh>) : null}
         {cut ? <mesh material={m.planks} position={[-14.6, PIT.F / 2 + 0.05, 17]} rotation={[0, 0, -Math.atan2(-PIT.F, -PIT.F / 1.1)]} castShadow receiveShadow><boxGeometry args={[Math.hypot(PIT.F, PIT.F / 1.1) + 0.6, 0.07, 0.8]} /></mesh> : null}
         <Men list={people} t={t} w={m.w} />
+        {s >= 0.8 && s < 1.5 ? <Dewater t={t} ka={ka} puddle={M.puddle} basket={M.basket} rope={M.rope} /> : null}
         {!done ? <Track s={s} m={M.rut} /> : null}
         {s >= 0.8 && !done ? <>
           <Pile pts={fgPile} m={m.rough} seed={23} />
@@ -615,4 +619,29 @@ const RiverWater: React.FC<{ a: SceneProps["ka"]; dam: boolean; t: number; color
   const v1 = (t * 0.6 * 0.4) / period, v2 = (t * 0.6 * 0.75) / (period * 0.37);
   n1.offset.set(0, -v1); n2.offset.set(0.3, -v2);
   return <mesh geometry={geo} material={mat} receiveShadow />;
+};
+
+// stage 1, dewatering the enclosure: the canal and sump hold the last water; puddles on the drained sand; two-man
+// swing baskets lift the water from the sump over the side dam into the channel (no pumps: Medley, Walch)
+const Dewater: React.FC<{ t: number; ka: SceneProps["ka"]; puddle: THREE.Material; basket: THREE.Material; rope: THREE.Material }> = ({ t, ka, puddle, basket, rope }) => {
+  const strip = useMemo(() => {
+    const L: [number, number][] = [], R: [number, number][] = [];
+    for (let i = 0; i < CANAL.length - 1; i++) { const [ax, az] = CANAL[i], [bx, bz] = CANAL[i + 1], d = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / d, nz = (bx - ax) / d; L.push([ax + nx * 0.55, az + nz * 0.55]); R.push([ax - nx * 0.55, az - nz * 0.55]); if (i === CANAL.length - 2) { L.push([bx + nx * 0.55, bz + nz * 0.55]); R.push([bx - nx * 0.55, bz - nz * 0.55]); } }
+    const sump: [number, number][] = Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * Math.PI * 2; return [SUMP[0] + Math.cos(a) * 2.3, SUMP[1] + Math.sin(a) * 1.8] as [number, number]; });
+    return { canal: [...L, ...R.reverse()], sump };
+  }, []);
+  const pud = useMemo(() => { const R = rnd(17), out: [number, number, number][] = []; for (let i = 0; i < 26; i++) out.push([-12 + R() * 64, -7 + R() * 50, 0.3 + R() * 0.9]); return out; }, []);
+  return <>
+    <ShapeWater a={ka} y={-0.28} outline={strip.canal} t={t} color="#4E5440" distortion={0.5} size={1.6} speed={0.25} dir={[1, 0.15]} env={0.5} rough={0.2} />
+    <ShapeWater a={ka} y={-0.27} outline={strip.sump} t={t} color="#4E5440" distortion={0.4} size={1.6} speed={0.1} env={0.5} rough={0.2} />
+    {pud.map(([x, z, r], i) => <mesh key={i} material={puddle} position={[x, groundH(x, z, 1) + 0.012, z]} rotation={[-Math.PI / 2, 0, i * 1.7]} scale={[r, r * 0.6, 1]} receiveShadow><circleGeometry args={[1, 20]} /></mesh>)}
+    {BALERS.map(([bx, bz], i) => {
+      const sw = Math.sin(t * 2.2 + i * 1.3), p: P3 = [bx - 0.9 + 1.4 * (0.5 + 0.5 * sw), 0.25 + 0.55 * (0.5 + 0.5 * sw), bz];
+      return <group key={i}>
+        <group position={p}><HeadBasketLike m={basket} /></group>
+        <Pole a={[bx, 0.95, bz - 0.7]} b={[p[0], p[1] + 0.1, p[2] - 0.25]} r={0.01} m={rope} />
+        <Pole a={[bx, 0.95, bz + 0.7]} b={[p[0], p[1] + 0.1, p[2] + 0.25]} r={0.01} m={rope} />
+      </group>;
+    })}
+  </>;
 };

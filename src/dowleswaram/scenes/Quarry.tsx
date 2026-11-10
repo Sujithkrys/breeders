@@ -16,11 +16,11 @@ export const QUARRY_LOOKS: DowLook[] = [
   },
   {
     id: "quarry-blocks", Scene: QuarryBlocksScene, cam: [1.0, 0.5, 6.2, -0.2, 0.45, 0.6, 42, 0.12], t: 3, haze: [30, 240], hazeColor: "#DCC4A2", glow: 0.12,
-    label: "By hand", cap: <><O>Ela</O> thecchaaru?</>,
+    label: "By hand", cap: <>Raayi, kankara - <O>rojuki 400 tonnulu</O></>,
   },
   {
     id: "railway-wheel", Scene: WheelScene, cam: [1.75, 0.95, 1.4, 0.45, 0.2, -0.85, 38, 0.32], t: 3, haze: [20, 160], hazeColor: "#DCC4A2", glow: 0.12,
-    label: "Gravity railway", cap: <>Chekka pattala meedha <O>inupa patti</O></>,
+    label: "Gravity railway", cap: <>Engine ledhu - <O>vaaluke bandlu jaarevi</O></>,
     tags: [{ t: "Iron strip", at: [0.5, 0.21, -1.6], dx: -60, dy: -120 }, { t: "Timber rail", at: [0.56, 0.13, -0.35], dx: 90, dy: 170 }],
   },
   {

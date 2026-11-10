@@ -55,3 +55,7 @@ with conv_dow.sh at target 30,000 (none was over 60k, so no simplification), tex
 | undersluice.glb | pier row along X; vents pass through in Z; cutwater noses on +Z (so +Z is UPSTREAM here: rotate 180 deg about Y to match anicut_segment) | Y | 0.95 x 0.39 x 0.27 |
 | head_sluice.glb | arched wall along X, front face +Z; wing walls splay back toward -Z | Y | 0.95 x 0.24 x 0.23 |
 | abutment.glb | stair + curved wall at -X, weir stub runs toward +X; stub's sloping apron faces +Z (same downstream side as anicut_segment) | Y | 0.96 x 0.33 x 0.57 |
+
+## barrage_bay.glb (2026-11-09, agent tdy)
+- barrage_bay.glb: one bay of the Sir Arthur Cotton Barrage. Source: generated, Meshy (image to 3D, Meshy 7, Smart Topology, texture on, 15,000 polys, Private), **15 credits** (screen showed 397 before, 382 after), task 01a1c162-3a90-7637-931a-f0efd57bd908, 2026-11-09. Reference image: ChatGPT (D:/meshy/img/today/bay_v1.png, from refs 34/35/36). Licence: own generation (Private, own account). 13,504 triangles, 1.68 MB (conv_dow.sh, 2048 textures).
+- Axes: 0.95 (X) x 0.565 (Y) x 0.593 (Z). Meshy split the bay into two parallel parts: at -Z a solid weathered concrete wall (pier; its own deck and railing on top above source y = 0.07) with the rounded footing at -X; at +Z a portal (two legs, the grey riveted hoist girder with motor housing above source y = 0.09). Today.tsx uses the -Z wall (cut below the deck) as the pier and the +Z girder top as the hoist girder.

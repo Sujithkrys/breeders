@@ -211,12 +211,16 @@ export const WellsRowScene: React.FC<SceneProps> = (p) => {
 const A = 3 * PITCH, COURSE = 1 * FT, NC = 7;
 const RISE: (Course & { from: number })[] = Array.from({ length: NC }, (_, k) => {
   const w = k === 0 ? 2 * R0 : 4 * FT;
-  return { z: 0, y: 0.15 + (k + 1) * COURSE, phi: 0, w, th: COURSE - 0.025, from: A + (k === 0 ? 0 : 0.35 + (k % 2) * 0.3 + (k > 4 ? 0.9 : 0)) };
+  return { z: 0, y: 0.15 + (k + 1) * COURSE, phi: 0, w, th: COURSE - 0.025, from: A + (k === 0 ? 0 : 0.3) };
 });
 const RISE_ONE = RISE.map((c) => [c]);
+// the rear wall: a 4 ft wall on its own row of wells, a few courses up so far, starting further along
+const REAR_Z = -9.5, REAR: (Course & { from: number })[] = Array.from({ length: 4 }, (_, k) => ({ z: REAR_Z, y: 0.15 + (k + 1) * COURSE, phi: 0, w: k === 0 ? 2 * R0 : 4 * FT, th: COURSE - 0.025, from: 4 * PITCH + (k === 0 ? 0 : 0.3) }));
+const REAR_ONE = REAR.map((c) => [c]);
 export const WellsRiseScene: React.FC<SceneProps> = (p) => {
   const { ka, cam, t, L } = p, az = L.az ?? 2.5;
-  const W: WellSpec[] = useMemo(() => Array.from({ length: 24 }, (_, i) => ({ x: i * PITCH, top: 0.02, seed: 40 + i })), []);
+  // two rows of sunk wells: the front wall's row (z = 0) and the rear wall's row behind it (spacing illustrative)
+  const W: WellSpec[] = useMemo(() => [...Array.from({ length: 24 }, (_, i) => ({ x: i * PITCH, top: 0.02, seed: 40 + i })), ...Array.from({ length: 24 }, (_, i) => ({ x: i * PITCH, z: REAR_Z, top: 0.02, seed: 70 + i }))], []);
   const M = useWellMats(p, W, "rise");
   const X1 = 60;
   // the block in the mason's hands goes down onto its lime bed
@@ -235,6 +239,15 @@ export const WellsRiseScene: React.FC<SceneProps> = (p) => {
           <Blocks courses={RISE_ONE[k]} x0={c.from} x1={X1} m={M.stone} seed={60 + k} len={[0.45, 0.9]} gap={0.035} />
         </group>
       ))}
+      {/* the rear wall on its row of wells */}
+      {REAR.map((c, k) => (
+        <group key={`r${k}`}>
+          <mesh material={M.lime} position={[(c.from + X1) / 2 + 0.02, c.y - COURSE / 2, c.z]} receiveShadow><boxGeometry args={[X1 - c.from - 0.04, COURSE - 0.05, c.w - 0.08]} /></mesh>
+          <Blocks courses={REAR_ONE[k]} x0={c.from} x1={X1} m={M.stone} seed={80 + k} len={[0.45, 0.9]} gap={0.035} />
+        </group>
+      ))}
+      <Labourer action="lift" p={[REAR[1].from - 0.5, 0, REAR_Z + 1.3]} ry={Math.PI} t={t} seed={51} phase={0.35} />
+      <Labourer action="hammer" p={[REAR[1].from + 1.6, 0, REAR_Z + 1.5]} ry={2.9} t={t} seed={52} phase={0.7} />
       {/* fresh lime spread ahead of the next course; a block being lowered onto it */}
       <mesh material={M.mortar} position={[RISE[2].from - 0.45, RISE[1].y + 0.012, 0]} receiveShadow><boxGeometry args={[0.9, 0.035, RISE[2].w - 0.1]} /></mesh>
       <mesh material={M.stone} position={[RISE[2].from - 0.42, RISE[1].y + 0.04 + COURSE / 2 + 0.06 * lay, 0.05]} rotation={[0, 0.05 * lay, 0]} castShadow receiveShadow><boxGeometry args={[0.62, COURSE - 0.03, RISE[2].w - 0.12]} /></mesh>

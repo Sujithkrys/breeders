@@ -227,7 +227,7 @@ export const SeepStopBody: React.FC<{ ka: KalA; sa: SceneProps["sa"]; dt: DT; M:
   const k = 0.75 + 0.15 * Math.sin(t * 2.2);
   (M.locked.userData.u.uGlow.value as THREE.Color).setRGB(0.9 * k, 0.48 * k, 0.14 * k);
   const outline = useMemo(() => SHAPES.locked.map(([z, y]) => [-0.03, y, z] as P3), []);
-  const WY = CREST_Y - 0.45, TW = 0.35;
+  const WY = CREST_Y - 0.45, TW = 1.9;   // the river held up ~1.3 m above the water below the dam
   return (
     <>
       <DemoAnicut M={M} fill={M.sand} />
@@ -246,7 +246,7 @@ export const SeepStopBody: React.FC<{ ka: KalA; sa: SceneProps["sa"]; dt: DT; M:
 export const SeepStopScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
   const M = useMats(sa, dt), sun = useSun(ka);
   return <><Light ka={ka} cam={cam} span={40} /><FarBank /><SeepStopBody ka={ka} sa={sa} dt={dt} M={M} t={t} sun={sun} />
-    <Shoal c={[95, -0.4, 26]} s={[35, 2.0, 8]} t={t} people={[[-0.55, -0.15, -Math.PI / 2], [-0.5, 0.2, -Math.PI / 2 - 0.5], [-0.46, -0.3, -Math.PI / 2 + 0.4]]} />
+    <Shoal c={[95, 1.0, 26]} s={[35, 2.4, 8]} t={t} people={[[-0.55, -0.15, -Math.PI / 2], [-0.5, 0.2, -Math.PI / 2 - 0.5], [-0.46, -0.3, -Math.PI / 2 + 0.4]]} />
     <Birds c={[60, 9, 6]} r={9} t={t} n={7} seed={9} /></>;
 };
 

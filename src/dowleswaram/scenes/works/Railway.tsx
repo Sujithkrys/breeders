@@ -449,9 +449,9 @@ export const RailwayWideScene: React.FC<SceneProps> = (props) => {
         </group>
       </group>
       {/* the Godavari at the foot of the lines (murky, rippled), boats waiting for stone */}
-      <RealWater a={ka} y={-0.7} z0={RIVER_Z + 14} z1={700} x0={-500} x1={500} t={t} sun={sunDir(ka, -1.1, 0.26)} color="#2E4436" distortion={3} size={0.9} speed={0.8} />
-      <Model name="dowleswaram/models/country_boat" force L={9} p={[-6, -0.65, 56]} ry={0.3} />
-      <Model name="dowleswaram/models/country_boat" force L={8} p={[9, -0.65, 62]} ry={-0.5} />
+      <RealWater a={ka} y={-0.7} z0={RIVER_Z + 8} z1={700} x0={-500} x1={500} t={t} sun={sunDir(ka, -1.1, 0.26)} color="#2E4436" distortion={3} size={0.9} speed={0.8} />
+      <Model name="dowleswaram/models/country_boat" force L={9} p={[-6, -0.65, 47]} ry={0.3} />
+      <Model name="dowleswaram/models/country_boat" force L={8} p={[9, -0.65, 52]} ry={-0.5} />
     </>
   );
 };

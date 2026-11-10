@@ -6,7 +6,7 @@ out, ids = sys.argv[1], sys.argv[2].split(',')
 best = {}
 for f in glob.glob('D:/render/dow/*/keep-*.jpg'):
     d = os.path.basename(os.path.dirname(f))
-    if not re.match(r'^(drw|dem|qry|ste|hro|sec|bld|riv|fin)', d): continue
+    if not re.match(r'^(drw|dem|qry|ste|hro|sec|bld|riv|fin|tdy|dlt)', d): continue
     i = os.path.basename(f)[5:-4]; m = os.path.getmtime(f)
     if i not in best or m > best[i][0]: best[i] = (m, f)
 w, h = 540, 960; cols = min(len(ids), 5); pad = 10
