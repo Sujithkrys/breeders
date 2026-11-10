@@ -363,8 +363,8 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
     const spoil = useMemo(() => (s >= 1.5 && s < 2.5 ? [[f.wellsF + 4, -2.9, 1.3, 0.55], [f.wellsF + 10, -3.2, 1.5, 0.6], [f.wellsR + 3, 16.6, 1.4, 0.55], [f.wellsR + 9, 16.9, 1.5, 0.6], [-6, 12, 2.0, 0.8]] : []), []);
     const grass = useMemo(() => { const R = rnd(3), out: number[][] = []; for (let i = 0; i < 2600 && out.length < 1400; i++) { const x = 95 + R() * 170, z = -120 + R() * 300, y = bedH(x, z, s); if (y < WATER + 0.25) continue; for (let k = 0; k < 1 + Math.floor(R() * 3); k++) out.push([x + (R() - 0.5) * 1.4, y - 0.03, z + (R() - 0.5) * 1.4, 0.4 + R() * 0.7]); } return out; }, []);
     // palmyras only on the lanka and the far bank, at true scale (15-25 m)
-    const palms = useMemo(() => { const R = rnd(5), out: [number, number, number, number][] = []; for (let i = 0; i < 400 && out.length < 70; i++) { const x = 140 + R() * 100, z = -80 + R() * 220; if (!onLanka(x, z)) continue; out.push([x, bedH(x, z, s) - 0.1, z, 15 + R() * 10]); } for (let i = 0; i < 240; i++) { const x = FARB + 15 + Math.pow(R(), 1.4) * 220, z = -700 + R() * 1400; out.push([x, bedH(x, z, s) - 0.1, z, 15 + R() * 10]); } return out; }, []);
-    const trees = useMemo(() => { const R = rnd(9); return Array.from({ length: 40 }, (_, i) => ({ x: FARB + 20 + R() * 90, z: -700 + i * 35 + R() * 14, h: 14 + R() * 8, k: i % 3 ? "tree4" : "tree3" })); }, []);
+    const palms = useMemo<[number, number, number, number][]>(() => [], []);   // no lanka or far bank any more: water only
+    const trees = useMemo<{ x: number; z: number; h: number; k: string }[]>(() => [], []);
     // talus surface tapered at its front
     const talusTop = useMemo(() => (x: number, z: number) => (done ? apronY(z) * 0.85 : apronY(z) * (1 - ss(fr.talus, fr.talus + 8, x))), []);
     const keep = useMemo(() => (x: number, _z: number, r: number) => (!cut || x - r * 1.25 > 0) && x < fr.talus + 8, []);
@@ -463,12 +463,12 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
           <FlowRibbon pts={Array.from({ length: 12 }, (_, i) => { const z = -300 + i * 50; return [330 + 20 * Math.sin(i * 0.7), z] as [number, number]; })} y={WATER + 0.01} w={60} t={t} speed={0.8} lines={0.2} lace={0.0} seed={7} />
           {s < 6.8 ? <><Model name="dowleswaram/models/country_boat" force L={9} p={[22, WATER - 0.4, -34]} ry={1.62} /><Model name="dowleswaram/models/country_boat" force L={8} p={[81, WATER - 0.4, 34]} ry={0.05} /></> : null}
         </> : <>
-          <RealWater a={ka} y={POND} z0={-1300} z1={-1.0} x0={-700} x1={FARB + 30} t={t} sun={sun} color="#566A70" distortion={1.0} size={0.7} speed={0.35} />
+          <RealWater a={ka} y={POND} z0={-6000} z1={-1.0} x0={-6000} x1={6000} t={t} sun={sun} color="#566A70" distortion={1.0} size={0.7} speed={0.35} />
           <Sheet x0={XS} x1={LN + 40} dx={0.5} t={t} seed={1} />
           <Sheet x0={LN + 40} x1={FAR1 - 5} dx={2.5} t={t} live={false} seed={2} />
           <ToeFoam x0={XS} x1={FAR1 - 5} dx={1.2} t={t} len={8} seed={1} opacity={0.5} />
           <group position={[0, -0.55, 0]}><Staged pts={SHAPES.apron} x0={X0} X={FAR1 - 5} m={A.rock} /></group>
-          <ShapeWater a={ka} y={TAIL} outline={[[-700, Z_TOE + 0.6], [FARB + 30, Z_TOE + 0.6], [FARB + 30, 1300], [-700, 1300]]} t={t} color="#5E6E70" distortion={1.6} size={1.1} speed={1.4} env={0.35} rough={0.4} />
+          <ShapeWater a={ka} y={TAIL} outline={[[-6000, Z_TOE + 0.6], [6000, Z_TOE + 0.6], [6000, 6000], [-6000, 6000]]} t={t} color="#5E6E70" distortion={1.6} size={1.1} speed={1.4} env={0.35} rough={0.4} />
           <Plume p={[20, TAIL + 0.4, Z_TOE + 3]} t={t} n={50} rise={2.2} spread={60} size={3} life={5} wind={[0, 0.3, 2.2]} color="#FFF0DA" opacity={0.12} seed={21} />
           <Model name="dowleswaram/models/country_boat" force L={10} p={[34, POND - 0.45, -26]} ry={0.25} />
           <Model name="dowleswaram/models/country_boat" force L={9} p={[150, POND - 0.45, -70]} ry={-0.3} />
@@ -597,11 +597,11 @@ const Track: React.FC<{ s: number; m: THREE.Material }> = ({ s, m }) => {
 const RiverWater: React.FC<{ a: SceneProps["ka"]; dam: boolean; t: number; color?: string }> = ({ a, dam, t, color = "#5C6D72" }) => {
   const geo = useMemo(() => {
     const xs: number[] = [], zs: number[] = [];
-    for (let x = -700; x < -60; x += 40) xs.push(x); for (let x = -60; x < 150; x += 1) xs.push(x); for (let x = 150; x <= FARB + 40; x += 30) xs.push(x);
-    for (let z = -1400; z < -70; z += 40) zs.push(z); for (let z = -70; z < 90; z += 1) zs.push(z); for (let z = 90; z <= 1400; z += 40) zs.push(z);
+    for (let x = -6000; x < -60; x += 40) xs.push(x); for (let x = -60; x < 150; x += 1) xs.push(x); for (let x = 150; x <= 6000; x += 40) xs.push(x);
+    for (let z = -6000; z < -70; z += 40) zs.push(z); for (let z = -70; z < 90; z += 1) zs.push(z); for (let z = 90; z <= 6000; z += 40) zs.push(z);
     const lev = (x: number, z: number) => {
       if (!dam) return WATER;
-      if (x < XB - 0.6 && z > ZU + 0.5 && z < ZD - 0.5) return -4;                       // inside the dam: dry
+      if (x < XB - 0.6 && z > ZU + 0.5 && z < ZD - 0.5 && x > islandX(z) - 68) return -4;                       // inside the dam: dry
       return WATER + 0.55 * (1 - ss(ZU - 4, ZD - 10, z)) * (1 - ss(XB + 40, XB + 140, x));   // the held-back pool, falling past the site
     };
     const pos = new Float32Array(xs.length * zs.length * 3), uv = new Float32Array(xs.length * zs.length * 2), idx: number[] = [];

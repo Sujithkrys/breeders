@@ -62,7 +62,7 @@ export const chX = (z: number) => 2.5 * Math.sin(z * 0.021 + 0.4);
 export const ZU = -11.5, ZD = 56, XB = 64.5;
 export const W = 0.35;                 // the river's level in the dry season (held outside the dam)
 export const FARB = 640;               // the far bank of the river
-export const workD = (x: number, z: number) => Math.max(x - XB - 0.5 * chX(z), ZU - z, z - ZD);   // < 0 inside the dam
+export const workD = (x: number, z: number) => Math.max(x - XB - 0.5 * chX(z), ZU - z, z - ZD, islandX(z) - 70 - x);   // < 0 inside the dam
 const lankaQ = (x: number, z: number) => Math.pow((x - 190) / 62, 2) + Math.pow((z - 30) / 140, 2);
 const barQ = (x: number, z: number) => Math.pow((x - 118) / 24, 2) + Math.pow((z - 30) / 85, 2);
 export const onLanka = (x: number, z: number) => lankaQ(x, z) < 0.75;
@@ -83,9 +83,8 @@ export function bedH(x: number, z: number, s: number) {
   if (s >= 0.8 && s < 1.5) { const dc = canalD(x, z); h = Math.min(h, h - 0.5 * (1 - ss(0.4, 1.3, dc)) - 0.35 * (1 - ss(1.0, 3.2, Math.hypot(x - SUMP[0], z - SUMP[1])))); }
   // the drainage channel dug below the site, inside the dam
   if (s >= 0.8 && s < 7.95) { const dz = Math.abs(z - DRAIN_Z - 0.6 * Math.sin(x * 0.05)); h = Math.min(h, h - 0.75 * (1 - ss(0.5, 1.5, dz)) * ss(-28, -22, x) * (1 - ss(-3, -1, d))); }
-  h = Math.max(h, 0.5 * ss(1.1, 0.8, barQ(x, z)) + 0.05 * n, 4.8 * ss(1.1, 0.8, lankaQ(x, z)) + 0.2 * n);   // the bar and the lanka beyond
-  h += 7.0 * ss(FARB - 20, FARB + 10, x);                                                            // the far bank
-  h = Math.max(h, 5.0 * ss(islandX(z) + 3, islandX(z) - 4, x) + h * (1 - ss(islandX(z) + 3, islandX(z) - 4, x)));   // the work's own island
+  // (water only around the work: no sand bar, far lanka or far bank - the user wants the river to read as water)
+  { const a = ss(islandX(z) + 3, islandX(z) - 4, x) * ss(islandX(z) - 86, islandX(z) - 70, x); h = Math.max(h, 5.0 * a + h * (1 - a)); }   // the work's own island: a narrow lanka, water beyond
   return h;
 }
 // the open foundation pit in front of the near end (x < 0), floor PIT.F, sides at about 1 : 1.1

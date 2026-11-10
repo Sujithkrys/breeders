@@ -61,10 +61,9 @@ export const SurveyScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
       <KalLight a={ka} at={[0, 0, 0, -6, 0, 0]} az={0.95} span={30} sun={3.6} exposure={0.8} minEl={0.3} env={0.6} />
       {/* 1847: the work starts inside a temporary sand dam in the middle of the river; the river held outside it */}
       <Terrain h={sandH} x0={-26} x1={40} z0={-60} z1={60} dx={0.35} m={m.sand} col={sandCol} />
-      <Terrain h={() => FARB} x0={-760} x1={-560} z0={-600} z1={600} dx={4} m={m.sand} col={sandCol} />
-      <ShapeWater a={ka} y={RIV} outline={[[-700, -600], [-27, -600], [-27, 600], [-700, 600]]} t={t} color="#5C6D72" distortion={1.1} size={1.2} speed={0.7} env={0.8} rough={0.24} />
-      <ShapeWater a={ka} y={RIV} outline={[[-27, -600], [400, -600], [400, -61], [-27, -61]]} t={t} color="#5C6D72" distortion={1.1} size={1.2} speed={0.7} env={0.8} rough={0.24} />
-      <ShapeWater a={ka} y={RIV} outline={[[-27, 61], [400, 61], [400, 600], [-27, 600]]} t={t} color="#5C6D72" distortion={1.1} size={1.2} speed={0.7} env={0.8} rough={0.24} />
+      <ShapeWater a={ka} y={RIV} outline={[[-6000, -6000], [-27, -6000], [-27, 6000], [-6000, 6000]]} t={t} color="#5C6D72" distortion={1.1} size={1.2} speed={0.7} env={0.8} rough={0.24} />
+      <ShapeWater a={ka} y={RIV} outline={[[-27, -6000], [6000, -6000], [6000, -61], [-27, -61]]} t={t} color="#5C6D72" distortion={1.1} size={1.2} speed={0.7} env={0.8} rough={0.24} />
+      <ShapeWater a={ka} y={RIV} outline={[[-27, 61], [6000, 61], [6000, 6000], [-27, 6000]]} t={t} color="#5C6D72" distortion={1.1} size={1.2} speed={0.7} env={0.8} rough={0.24} />
       {[[-27.5, 0, 3.2, 63], [7, -61.5, 35, 3.2], [7, 61.5, 35, 3.2]].map(([x, z, sx, sz], i) => <mesh key={i} position={[x, -0.25, z]} scale={[sx, 1.15, sz]} material={bundM} castShadow receiveShadow><sphereGeometry args={[1, 32, 12]} /></mesh>)}
       <Grass at={grass} m={m.grass} />
       <RangingRods at={rods} m={m} h={2.4} />
@@ -78,8 +77,6 @@ export const SurveyScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
       {/* a bundle of spare rods on the sand by the level */}
       {[0, 1, 2, 3].map((i) => <mesh key={i} position={[-2.9 + i * 0.03, sandH(-2.9, 1.5) + 0.03 + (i % 2) * 0.04, 1.5]} rotation={[0, 0.5 + i * 0.03, Math.PI / 2]} material={m.rod} castShadow><cylinderGeometry args={[0.022, 0.022, 2.4, 8]} /></mesh>)}
       {/* the far side: a scrub lanka, palms and trees on the bank in the haze */}
-      <Palmyras at={palms} />
-      <Grove at={broad} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1, 0]} material={m.bed}><planeGeometry args={[4000, 4000]} /></mesh>
     </>
   );

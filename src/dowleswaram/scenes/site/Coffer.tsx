@@ -199,7 +199,7 @@ export const CofferScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
       <Terrain h={cofferH} x0={-600} x1={-78} z0={-72} z1={70} dx={3} m={m.sand} col={col} />
       <Terrain h={cofferH} x0={58} x1={600} z0={-72} z1={70} dx={3} m={m.sand} col={col} />
       {/* the river all round the temporary dam (only the dam ring and the lanka stand above it) */}
-      <ShapeWater a={ka} y={1.45} outline={[[-600, -600], [600, -600], [600, 600], [-600, 600]]} holes={[LOOP]} t={t} color="#5C6D72" distortion={1.1} size={1.2} speed={0.9} dir={[0.45, 0.9]} env={0.8} rough={0.24} />
+      <ShapeWater a={ka} y={1.45} outline={[[-6000, -6000], [6000, -6000], [6000, 6000], [-6000, 6000]]} holes={[LOOP]} t={t} color="#5C6D72" distortion={1.1} size={1.2} speed={0.9} dir={[0.45, 0.9]} env={0.8} rough={0.24} />
       <ShapeWater a={ka} y={W} outline={water.outline} holes={water.holes} t={t} color="#6C7A78" distortion={1.3} size={1.1} speed={0.9} dir={[0.45, 0.9]} env={0.35} rough={0.42} />
       <Torrent normals={ka.normals} x0={NX0} x1={NX1} z0={NZ0} z1={NZ1} nx={340} nz={250} prof={wProf} amp={wAmp} foam={wFoam} t={t} speed={0.3} scale={0.45} color="#6C7A78" foamColor="#EEEBE2" seed={4} rough={0.42} env={0.38} sharp={0.9} shade={0.6} foamK={1} />
       {/* inside the ring: the trapped pool drawn down below the river, puddles on the wet floor */}
@@ -228,7 +228,6 @@ export const CofferScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
       {[iChain + 2, iChain + 15].map((i, k) => { const [x, z] = off(i, -0.6); return <HeadBasket key={k} p={[x, TOP, z]} m={m.w} stone={false} tilt={[0.3 * k, 0.1]} />; })}
       <Men list={people} t={t} w={m.w} />
       <Rocks pts={spoil} m={m.mud} seed={21} flat={0.5} />
-      <TreeLine palms={banks.palms} broad={banks.broad} />
       <Plume p={[-20, 0, 20]} t={t} n={40} rise={2} spread={30} size={6} life={9} wind={[2, 0, -1]} color="#E6D2B0" opacity={0.06} seed={31} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.5, 0]} material={m.bed}><planeGeometry args={[4000, 4000]} /></mesh>
     </>

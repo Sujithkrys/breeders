@@ -128,12 +128,12 @@ const FullWater: React.FC<{ s: RiverStage; ka: SceneProps["ka"]; t: number; f: N
   const { geo, mat, n1 } = useMemo(() => {
     const ends = Object.values(s.lay.arms).flat().sort((a, b) => a[0] - b[0]);
     const lineZ = (x: number) => { if (x <= ends[0][0]) return ends[0][1]; for (let i = 1; i < ends.length; i++) if (x <= ends[i][0]) { const [a, b] = [ends[i - 1], ends[i]]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0] || 1); } return ends[ends.length - 1][1]; };
-    const { x0, x1, z0, z1 } = s.info, n = 360;
+    const x0 = -60000, x1 = 60000, z0 = -60000, z1 = 60000, n = 600;   // to the horizon
     const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, n, n); geo.rotateX(-Math.PI / 2); geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) p.setY(i, Y(p.getZ(i) < lineZ(p.getX(i)) + 20 ? f.up : f.down ?? f.up));
     geo.computeVertexNormals();
-    const n1 = ka.normals.clone(); n1.wrapS = n1.wrapT = THREE.RepeatWrapping; n1.repeat.set(18000 / 40, 18000 / 40); n1.needsUpdate = true;
+    const n1 = ka.normals.clone(); n1.wrapS = n1.wrapT = THREE.RepeatWrapping; n1.repeat.set(120000 / 40, 120000 / 40); n1.needsUpdate = true;
     const k = f.ripple ?? 0.3;
     const mat = new THREE.MeshStandardMaterial({ color: f.color, roughness: f.rough ?? 0.22, metalness: 0, normalMap: n1, normalScale: new THREE.Vector2(k, k), envMapIntensity: 1.0 });
     return { geo, mat, n1 };
@@ -527,6 +527,8 @@ export const riverScene = (o: RiverOpt): React.FC<SceneProps> => ({ ka, dt, cam,
           <Walls s={s} dt={dt} />
           <Dams s={s} dt={dt} hf={hf} />
           <Trees s={s} hf={hf} wl={o.full?.up} />
+          {/* a full river (water only): nothing that would stand in the water - camps, huts, kilns, heaps, rail, people, far groves */}
+          {o.full ? null : <>
           <FarGroves s={s} hf={hf} />
           {o.stage === "flood" ? <Debris s={s} hf={hf} wf={wf} t={t} /> : null}
           <Huts list={huts} hf={hf} />
@@ -536,11 +538,14 @@ export const riverScene = (o: RiverOpt): React.FC<SceneProps> => ({ ka, dt, cam,
           {o.smokeAt ? <Smoke at={o.smokeAt.map(([x, z]) => [x, Y(hf(x, z)) + 3, z] as V3)} t={t} size={7} n={8} rise={30} op={0.35} /> : null}
           {o.crowds ? <People crowds={o.crowds} t={t} hf={hf} families={!!o.families} /> : null}
           {o.boats ? <Boats list={o.boats} level={wf} t={t} /> : null}
+          </>}
           {pegs ? <primitive object={pegs} /> : null}
+          {o.full ? null : <>
           {limeLine ? <mesh geometry={limeLine} material={new THREE.MeshStandardMaterial({ color: "#F2EDE2", roughness: 0.9 })} /> : null}
           {wells ? <primitive object={wells} /> : null}
           {frames ? <primitive object={frames} /> : null}
           {(o.sluices ?? []).map((q, i) => <SluiceBlock key={i} {...q} hf={hf} top={BED + 12 * FT + 1} dt={dt} />)}
+          </>}
         </group>
       ) : null}
     </>

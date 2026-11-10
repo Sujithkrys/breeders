@@ -41,7 +41,7 @@ const TAGS4 = [
 
 // ---------------------------------------------------------------- 1847: preparation; the line pegged across all four arms
 const O1847: RiverOpt = {
-  stage: "1847", full: { up: 16.05, color: "#5B6E74" }, pegs: true, families: true, rail: 0.62, railWagons: true, kilns: KILNS, heaps: [...HEAPS_Q, ...HEAPS_BANK],
+  stage: "1847", full: { up: 20.5, color: "#5B6E74" }, pegs: true, families: true, rail: 0.62, railWagons: true, kilns: KILNS, heaps: [...HEAPS_Q, ...HEAPS_BANK],
   camps: [CAMP_E, CAMP_E2, CAMP_W, CAMP_L], wellsAt: [{ arm: "Dowleswaram", f0: 0.55, f1: 0.97 }],
   smokeAt: [[2380, 1330], [2470, 1420], [-4120, 1620], [2640, 560]],
   crowds: [
@@ -56,7 +56,7 @@ const O1847: RiverOpt = {
 };
 // ---------------------------------------------------------------- 1848: Dowleswaram + Maddur dry behind sand dams
 const O1848: RiverOpt = {
-  stage: "1848", full: { up: 16.05, color: "#5B6E74" }, rail: 1, kilns: KILNS, heaps: [...HEAPS_Q, ...HEAPS_BANK, [1100, 1010, 14], [-1950, 1110, 12]], camps: [CAMP_E, CAMP_E2, CAMP_W, CAMP_L],
+  stage: "1848", full: { up: 20.5, color: "#5B6E74" }, rail: 1, kilns: KILNS, heaps: [...HEAPS_Q, ...HEAPS_BANK, [1100, 1010, 14], [-1950, 1110, 12]], camps: [CAMP_E, CAMP_E2, CAMP_W, CAMP_L],
   spur: [[1990, 900], [1700, 975], [1200, 990], [700, 1000]],
   smokeAt: [[2380, 1330], [2470, 1420], [-4120, 1620]],
   sluices: [{ at: [1880, 886], len: 28, dep: 16, ry: -0.03 }],
@@ -87,7 +87,7 @@ const O1849: RiverOpt = {
 };
 // ---------------------------------------------------------------- monsoon: the river bank to bank; nobody on the bed
 const OFLOOD: RiverOpt = {
-  stage: "flood", full: { up: 17.3, color: "#7E6B52", rough: 0.36, ripple: 1.0 }, surf: true, rail: 1, railWagons: false, kilns: KILNS, camps: [CAMP_E, CAMP_E2, CAMP_W], sun: 2.6, exposure: 0.8,
+  stage: "flood", full: { up: 20.5, color: "#7E6B52", rough: 0.36, ripple: 1.0 }, surf: true, rail: 1, railWagons: false, kilns: KILNS, camps: [CAMP_E, CAMP_E2, CAMP_W], sun: 2.6, exposure: 0.8,
   sluices: [{ at: [1880, 886], len: 28, dep: 16, ry: -0.03 }],
   crowds: [
     { pts: [[2050, 700], [2100, 1300], [2180, 1800]], n: 160, spread: 30, speed: 0.1, work: true, seed: 61 },
@@ -116,7 +116,7 @@ const O1850: RiverOpt = {
 };
 // ---------------------------------------------------------------- 1852: complete
 const O1852: RiverOpt = {
-  stage: "1852", full: { up: 16.05, down: 15.3, color: "#5B6E74" }, surf: true,
+  stage: "1852", full: { up: 20.5, down: 19.7, color: "#5B6E74" }, surf: true,
   sluices: [
     { at: [1880, 886], len: 28, dep: 16, ry: -0.03 }, { at: [-1060, 975], len: 28, dep: 16, ry: 0 }, { at: [-3490, 1075], len: 28, dep: 16, ry: 0.03 },   // under-sluices at the ends
     { at: [2060, 700], len: 30, dep: 12, ry: 0.9 }, { at: [-1380, 1120], len: 22, dep: 12, ry: 0 }, { at: [-3700, 940], len: 26, dep: 12, ry: -0.8 },     // head sluices
@@ -134,7 +134,7 @@ const LANKA_X = [-2390, -1385, 138];
 export const RIVER_LOOKS: DowLook[] = [
   {
     id: "branches", Scene: S1847, cam: cam(3600, 2100, 5900, -900, 700, 62), az: 2.7, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
-    label: "The Site", tags: LANKA_X.map((x, i) => ({ t: "Lanka", at: at(x, 14, 700), dy: i % 2 ? 130 : -130 })),
+    label: "The Site", tags: TAGS4,
     cap: <>Ikkada Godavari <O>naalugu paayalu</O></>,
   },
   {
