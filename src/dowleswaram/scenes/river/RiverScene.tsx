@@ -459,7 +459,7 @@ const SluiceBlock: React.FC<{ at: P2; len: number; dep: number; ry: number; hf: 
 export type RiverOpt = {
   stage: Stage; az?: number; sun?: number; exposure?: number; span?: number;
   rail?: number; railWagons?: boolean; spur?: P2[]; camps?: { at: P2; n: number; ry?: number; spread?: number }[]; kilns?: P2[]; heaps?: [number, number, number][];
-  crowds?: Crowd[]; families?: boolean; boats?: Boat[]; pegs?: boolean; planLine?: boolean; band?: boolean; wellsAt?: { arm: string; f0: number; f1: number }[]; frames?: P2[];
+  crowds?: Crowd[]; families?: boolean; boats?: Boat[]; pegs?: boolean; planLine?: boolean; band?: boolean; surf?: boolean; wellsAt?: { arm: string; f0: number; f1: number }[]; frames?: P2[];
   sluices?: { at: P2; len: number; dep: number; ry: number }[]; smokeAt?: P2[]; quarryWork?: boolean;
   // full river: one water surface across the whole bed (only lankas and banks stand above it); [upstream, downstream]
   // levels in m ASL, split at the anicut line; colour and roughness for the season
@@ -485,11 +485,11 @@ export const riverScene = (o: RiverOpt): React.FC<SceneProps> => ({ ka, dt, cam,
     return v;
   }, [s]);
   const pegs = useMemo(() => {
-    if (!s || !(o.pegs || o.band)) return null;
+    if (!s || !(o.pegs || o.band || o.surf)) return null;
     const pts: { p: V3; s: V3; c?: THREE.Color }[] = [];
     // planLine: the four planned walls drawn across the arms as one broad orange band each (a map-style mark, drawn wider than the wall so it reads from the air)
-    const PL = !!o.planLine, BD = !!o.band && !PL;   // band: the finished anicut + apron, ~45 m, to scale
-    Object.values(s.lay.arms).forEach(([a, b]) => { const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / (PL || BD ? 5 : 12)); for (let i = 0; i <= n; i++) { const p = lerp2(a, b, i / n); pts.push({ p: [p[0], Y(hf(p[0], p[1])), p[1]], s: PL ? [5.2, 3 * EXAG, 120] : BD ? [5.2, Math.max(0.5, Y(BED + 4) - Y(hf(p[0], p[1]))), 45] : [0.5, 2.2 * EXAG, 0.5], c: new THREE.Color(PL ? "#FF5A1F" : BD ? "#E9DFCB" : i % 2 ? "#F4EFE4" : "#C0392B") }); } });
+    const PL = !!o.planLine, BD = !!o.band && !PL, SF = !!o.surf && !!o.full;   // surf: flood water breaking white over the wall line   // band: the finished anicut + apron, ~45 m, to scale
+    Object.values(s.lay.arms).forEach(([a, b]) => { const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / (PL || BD || SF ? 5 : 12)); for (let i = 0; i <= n; i++) { const p = lerp2(a, b, i / n); pts.push(SF ? (() => { const r = (k: number) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); }; return { p: [p[0] + (r(1) - 0.5) * 6, Y(o.full!.up) + 0.1 + r(2) * 0.3, p[1] + 30 + (r(3) - 0.5) * 50], s: [9 + r(4) * 10, 0.4 + r(5) * 0.6, 70 + r(6) * 130], ry: (r(7) - 0.5) * 0.5, c: new THREE.Color().setHSL(0.1, 0.12, 0.8 + r(8) * 0.12) }; })() : { p: [p[0], Y(hf(p[0], p[1])), p[1]], s: PL ? [5.2, 3 * EXAG, 120] : BD ? [5.2, Math.max(0.5, Y(BED + 4) - Y(hf(p[0], p[1]))), 45] : [0.5, 2.2 * EXAG, 0.5], c: new THREE.Color(PL ? "#FF5A1F" : BD ? "#E9DFCB" : i % 2 ? "#F4EFE4" : "#C0392B") }); } });
     const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0);
     return instanced(g, new THREE.MeshStandardMaterial({ roughness: 0.8, color: "#FFFFFF", emissive: PL ? "#FF5A1F" : "#000000", emissiveIntensity: PL ? 0.55 : 0 }), pts, false);
   }, [s, hf]);

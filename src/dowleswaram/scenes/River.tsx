@@ -87,7 +87,7 @@ const O1849: RiverOpt = {
 };
 // ---------------------------------------------------------------- monsoon: the river bank to bank; nobody on the bed
 const OFLOOD: RiverOpt = {
-  stage: "flood", full: { up: 15.4, color: "#7A6650", rough: 0.42, ripple: 0.7 }, rail: 1, railWagons: false, kilns: KILNS, camps: [CAMP_E, CAMP_E2, CAMP_W], sun: 2.6, exposure: 0.8,
+  stage: "flood", full: { up: 17.3, color: "#7E6B52", rough: 0.36, ripple: 1.0 }, surf: true, rail: 1, railWagons: false, kilns: KILNS, camps: [CAMP_E, CAMP_E2, CAMP_W], sun: 2.6, exposure: 0.8,
   sluices: [{ at: [1880, 886], len: 28, dep: 16, ry: -0.03 }],
   crowds: [
     { pts: [[2050, 700], [2100, 1300], [2180, 1800]], n: 160, spread: 30, speed: 0.1, work: true, seed: 61 },
@@ -154,7 +154,7 @@ export const RIVER_LOOKS: DowLook[] = [
     cap: <>Thaathkaalika kattalatho <O>chuttu moosi</O></>,
   },
   {
-    id: "river-flood", Scene: SFLOOD, sky: "cloud", cam: cam(-5800, 2500, -4300, -1500, 900, 66), az: 2.4, t: 3, haze: [9000 * SC, 60000 * SC], hazeColor: "#B9AE9C", glow: 0.08,
+    id: "river-flood", Scene: SFLOOD, sky: "cloud", cam: cam(-1500, 330, 2150, -650, 960, 50), az: 2.4, t: 3, haze: [9000 * SC, 60000 * SC], hazeColor: "#B9AE9C", glow: 0.08,
     label: "Monsoon", progress: { year: "1849", k: 0.6 },
     cap: <>Varadhalu <O>malli malli</O> kottinaa</>,
   },
