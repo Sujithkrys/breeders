@@ -173,18 +173,20 @@ export const DrapedLines: React.FC<{ d: MapData; rings: XY[][]; color: string; w
 }) => {
   const lines = useMemo(() => rings.map((r) => {
     const g = new LineGeometry(); g.setPositions(drape(d, r, lift));
-    const m = new LineMaterial({ color: new THREE.Color(color).getHex(), linewidth: width, transparent: opacity < 1, opacity, depthWrite: false });
+    const m = new LineMaterial({ color: new THREE.Color(color).getHex(), linewidth: width, transparent: true, opacity, depthWrite: false });
     m.resolution.set(res[0], res[1]);
     const l = new Line2(g, m); l.computeLineDistances(); l.renderOrder = 5;
     return l;
-  }), [d, rings, color, width, opacity, lift, res[0], res[1]]);
+  }), [d, rings, color, width, lift, res[0], res[1]]);
+  // opacity animates without rebuilding the lines
+  lines.forEach((l) => { (l.material as LineMaterial).opacity = opacity; l.visible = opacity > 0.002; });
   return <>{lines.map((l, i) => <primitive key={i} object={l} />)}</>;
 };
 
 // ---------- the map world ----------
 export type MapWorldProps = {
   d: MapData; look: Look; step?: number; box?: Box;
-  outline?: { color: string; width: number; glow?: boolean };
+  outline?: { color: string; width: number; glow?: boolean; opacity?: number };
   borders?: { color: string; width: number; opacity: number; only?: string[] };
   water?: boolean; res: [number, number];
 };
@@ -215,8 +217,8 @@ export const MapWorld: React.FC<MapWorldProps> = ({ d, look, step = 2, box, outl
       {borders ? <DrapedLines d={d} rings={borderRings} color={borders.color} width={borders.width} opacity={borders.opacity} res={res} /> : null}
       {outline ? (
         <>
-          {outline.glow ? <DrapedLines d={d} rings={d.outline} color="#5CC8FF" width={outline.width * 3.2} opacity={0.22} lift={0.035} res={res} /> : null}
-          <DrapedLines d={d} rings={d.outline} color={outline.color} width={outline.width} lift={0.04} res={res} />
+          {outline.glow ? <DrapedLines d={d} rings={d.outline} color="#5CC8FF" width={outline.width * 3.2} opacity={0.22 * (outline.opacity ?? 1)} lift={0.035} res={res} /> : null}
+          <DrapedLines d={d} rings={d.outline} color={outline.color} width={outline.width} opacity={outline.opacity ?? 1} lift={0.04} res={res} />
         </>
       ) : null}
     </>

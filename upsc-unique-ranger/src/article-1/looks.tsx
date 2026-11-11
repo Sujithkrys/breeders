@@ -86,7 +86,7 @@ export const mapLook = (id: string, line: string, cap: React.ReactNode, label?: 
 });
 
 /** A brass plate lying on a surface (or standing at an angle). */
-const Plate: React.FC<{ text: string; sub?: string; position: [number, number, number]; rotation?: [number, number, number]; w?: number }> = ({ text, sub, position, rotation = [-Math.PI / 2, 0, 0], w = 0.42 }) => {
+export const Plate: React.FC<{ text: string; sub?: string; position: [number, number, number]; rotation?: [number, number, number]; w?: number }> = ({ text, sub, position, rotation = [-Math.PI / 2, 0, 0], w = 0.42 }) => {
   const mat = React.useMemo(() => new THREE.MeshStandardMaterial({ map: brassTex(text, sub), metalness: 0.75, roughness: 0.38 }), [text, sub]);
   return <mesh position={position} rotation={rotation} material={mat} castShadow><boxGeometry args={[w, w * 0.2375, 0.012]} /></mesh>;
 };
@@ -97,7 +97,50 @@ const deskWorld = (dx: number, dy: number, dz: number): [number, number, number]
   const d = kvrDesk, c = Math.cos(d.ry), s = Math.sin(d.ry);
   return [d.x + dx * c + dz * s, dy, d.z - dx * s + dz * c];
 };
-const TABLE_Z = DAIS_Z + 3.4;
+export const TABLE_Z = DAIS_Z + 3.4;
+
+export const HALL: Record<string, Parameters<typeof HallShot>[0]["spec"]> = {
+  "hall-wide": {
+    cam: { pos: [3.2, 6.6, 9.8], look: [0, 1.8, DAIS_Z + 1.2], fov: 52 }, people: 0.75, blur: 0.25,
+  },
+  "hall-desk": {
+    // from beside the President's desk, over the papers, out to the House
+    cam: { pos: [-1.6, DAIS_H + 1.55, DAIS_Z - 0.6], look: [0.6, 1.0, 2.5], fov: 46 }, focusAt: [0, DAIS_H + 0.9, DAIS_Z - 0.1], blur: 2.2, people: 0.8,
+    extra: (m) => ({
+      dais: (
+        <>
+          {[[-0.7, -0.2, 0.1], [-0.2, -0.3, -0.15], [0.35, -0.25, 0.2], [0.8, -0.35, -0.1]].map(([x, z, r], k) => (
+            <mesh key={k} material={m.paper} position={[x, DAIS_H + 0.848 + k * 0.003, z - 0.4]} rotation={[0, r, 0]} castShadow><boxGeometry args={[0.24, 0.004, 0.34]} /></mesh>
+          ))}
+          <mesh material={m.book} position={[-1.0, DAIS_H + 0.9, -0.55]} castShadow><boxGeometry args={[0.24, 0.1, 0.32]} /></mesh>
+          <mesh material={m.book} position={[-1.0, DAIS_H + 0.99, -0.55]} rotation={[0, 0.15, 0]} castShadow><boxGeometry args={[0.22, 0.08, 0.3]} /></mesh>
+          <mesh material={m.black} position={[1.05, DAIS_H + 0.88, -0.6]} castShadow><cylinderGeometry args={[0.05, 0.06, 0.07, 16]} /></mesh>
+        </>
+      ),
+    }),
+  },
+  "name-plates": {
+    // the four names on brass plates, two by two on the officials' table (Kamath, 9.144.17: "Bharat, Hindustan, Hind ... Bharatvarsh")
+    cam: { pos: [0.15, 2.75, TABLE_Z + 1.45], look: [0, 0.82, TABLE_Z + 0.12], fov: 44 }, focusAt: [0, 0.82, TABLE_Z + 0.12], blur: 1.2, people: 0.7,
+    extra: () => ({
+      table: (
+        <>
+          {["BHARAT", "HINDUSTAN", "HIND", "BHARATVARSH"].map((t, k) => (
+            <Plate key={t} text={t} w={0.46} position={[(k % 2 ? 1 : -1) * 0.265, 0.84, -0.08 + Math.floor(k / 2) * 0.34]} rotation={[-Math.PI / 2, 0, (k % 2 ? -1 : 1) * 0.03]} />
+          ))}
+        </>
+      ),
+    }),
+  },
+  "seat-kvr": {
+    cam: { pos: deskWorld(-0.9, 1.7, -1.2), look: deskWorld(0.05, 0.82, -0.12), fov: 40 }, focusAt: deskWorld(0, 0.82, -0.2), blur: 2.0, people: 0.75,
+    extra: () => ({ desk: (i) => (i === KVR ? <Plate text="KALA VENKATA RAO" sub="MADRAS" w={0.5} position={[0, 0.835, -0.2]} rotation={[-Math.PI / 2, 0, Math.PI]} /> : null) }),
+  },
+  "hands": {
+    // from the back rows towards the dais, members' raised hands against the light
+    cam: { pos: [0.9, 2.9, CENTRE[1] + 11.2], look: [0, 1.5, DAIS_Z + 1], fov: 46 }, focusAt: [0, 1.6, CENTRE[1] + 7.2], blur: 0.8, people: 0.95, armsUp: 1, exposure: 0.95,
+  },
+};
 
 // ---- hall looks (cameras in metres; the dais is north, at z = DAIS_Z)
 const hallLook = (id: string, line: string, cap: React.ReactNode, spec: Parameters<typeof HallShot>[0]["spec"], label?: string, tag?: string): LookDef => ({
@@ -127,7 +170,24 @@ const ADOPTED = (hiLast: boolean) => [
   { kind: "p" as const, text: "(2) The States and the territories thereof shall be the States and their territories for the time being specified in Parts I, II and III of the First Schedule.’ ”" },
   { kind: "p" as const, text: "The amendment was adopted.", hi: hiLast },
 ];
-const DOC: Record<string, DocSpec> = {
+export const DOC: Record<string, DocSpec> = {
+  // L7: the vote on Kamath's amendment, paras 9.144.172–174 (verbatim)
+  tally: {
+    sheets: [{ pos: [0, 0.03, 0], rot: 0.035, curl: 0.55, top: 170, blocks: [CAD49, RULE,
+      { kind: "p", text: "Mr. President : The question is :" },
+      { kind: "p", text: "“That in amendment No. 130 of List IV (Eighth Week), for the proposed clauses (1) and (2) of article 1, the following be substituted :—" },
+      { kind: "p", text: "‘India or Bharat shall be a Union of Sovereign States of India or Bharat to be called U. S. S. I. or U. S. S. B. on the lines of U. S. S. R.’ ”" },
+      { kind: "p", text: "The amendment was negatived." },
+      { kind: "gap" },
+      { kind: "p", text: "Mr. President : The question is :" },
+      { kind: "p", text: "“That in amendment No. 130 of List IV (Eighth Week), for the proposed clause (1) of article 1, the following be substituted :—" },
+      { kind: "p", text: "‘(1) Bharat, or, in the English language, India, shall be a Union of States.’ ”" },
+      { kind: "p", text: "The Assembly divided by show of hands." },
+      { kind: "v", text: "Ayes : 38", hi: true },
+      { kind: "v", text: "Noes : 51", hi: true },
+      { kind: "p", text: "The amendment was negatived." }] }],
+    aim: { on: "sheet", u: 0.36, hiV: true }, off: [1.4, 11.5, 10.5], lookShift: [0, 0, 1.0], fov: 30, blur: 2.2,
+  },
   "book-cover": { book: { open: false, pos: [0, 0, 0], rot: -0.12, cover: ["THE", "CONSTITUTION", "OF INDIA"] }, aim: { on: "world", u: 0, world: [0, 1.4, 0] }, off: [2.5, 23, 20], lookShift: [0, 0, 3.4], fov: 34, blur: 1.0 },
   "book-part1": { book: BOOK_OPEN, aim: { on: "right", u: 0.32, hiV: true }, off: [-2.5, 13, 11.5], lookShift: [-1.2, 0, 1.6], fov: 36, blur: 1.6 },
   "art1-line": { book: BOOK_OPEN, aim: { on: "right", u: 0.31, hiV: true }, off: [0.5, 6.6, 6.0], lookShift: [0, 0, -0.3], fov: 32, blur: 3 },
@@ -169,50 +229,15 @@ export const LOOKS: LookDef[] = [
   docLook("book-cover", "L1", <>Rendoo <O>raajyaangam lone</O></>, "Constitution of India"),
   docLook("book-part1", "L1", <>Ekkada? <O>Modhati article</O> lone</>, "Part I"),
   docLook("art1-line", "L2", <><O>India, that is Bharat,</O> shall be a Union of States</>, "Article 1(1)"),
-  hallLook("hall-wide", "L3", <>Ee <O>okka line</O> kosam</>, {
-    cam: { pos: [3.2, 6.6, 9.8], look: [0, 1.8, DAIS_Z + 1.2], fov: 52 }, people: 0.75, blur: 0.25,
-  }, "18 Sep 1949"),
-  hallLook("hall-desk", "L3", <><O>Constituent Assembly</O> lo pedha debate</>, {
-    // from beside the President's desk, over the papers, out to the House
-    cam: { pos: [-1.6, DAIS_H + 1.55, DAIS_Z - 0.6], look: [0.6, 1.0, 2.5], fov: 46 }, focusAt: [0, DAIS_H + 0.9, DAIS_Z - 0.1], blur: 2.2, people: 0.8,
-    extra: (m) => ({
-      dais: (
-        <>
-          {[[-0.7, -0.2, 0.1], [-0.2, -0.3, -0.15], [0.35, -0.25, 0.2], [0.8, -0.35, -0.1]].map(([x, z, r], k) => (
-            <mesh key={k} material={m.paper} position={[x, DAIS_H + 0.848 + k * 0.003, z - 0.4]} rotation={[0, r, 0]} castShadow><boxGeometry args={[0.24, 0.004, 0.34]} /></mesh>
-          ))}
-          <mesh material={m.book} position={[-1.0, DAIS_H + 0.9, -0.55]} castShadow><boxGeometry args={[0.24, 0.1, 0.32]} /></mesh>
-          <mesh material={m.book} position={[-1.0, DAIS_H + 0.99, -0.55]} rotation={[0, 0.15, 0]} castShadow><boxGeometry args={[0.22, 0.08, 0.3]} /></mesh>
-          <mesh material={m.black} position={[1.05, DAIS_H + 0.88, -0.6]} castShadow><cylinderGeometry args={[0.05, 0.06, 0.07, 16]} /></mesh>
-        </>
-      ),
-    }),
-  }, "Constitution Hall", "New Delhi"),
-  hallLook("name-plates", "L4", <>Bharat, Hindustan, Hind, <O>Bharatavarsha</O></>, {
-    // the four names on brass plates, two by two on the officials' table (Kamath, 9.144.17: "Bharat, Hindustan, Hind ... Bharatvarsh")
-    cam: { pos: [0.15, 2.75, TABLE_Z + 1.45], look: [0, 0.82, TABLE_Z + 0.12], fov: 44 }, focusAt: [0, 0.82, TABLE_Z + 0.12], blur: 1.2, people: 0.7,
-    extra: () => ({
-      table: (
-        <>
-          {["BHARAT", "HINDUSTAN", "HIND", "BHARATVARSH"].map((t, k) => (
-            <Plate key={t} text={t} w={0.46} position={[(k % 2 ? 1 : -1) * 0.265, 0.84, -0.08 + Math.floor(k / 2) * 0.34]} rotation={[-Math.PI / 2, 0, (k % 2 ? -1 : 1) * 0.03]} />
-          ))}
-        </>
-      ),
-    }),
-  }, "Names proposed"),
-  hallLook("seat-kvr", "L5", <><O>Kala Venkata Rao</O> gaaru</>, {
-    cam: { pos: deskWorld(-0.9, 1.7, -1.2), look: deskWorld(0.05, 0.82, -0.12), fov: 40 }, focusAt: deskWorld(0, 0.82, -0.2), blur: 2.0, people: 0.75,
-    extra: () => ({ desk: (i) => (i === KVR ? <Plate text="KALA VENKATA RAO" sub="MADRAS" w={0.5} position={[0, 0.835, -0.2]} rotation={[-Math.PI / 2, 0, Math.PI]} /> : null) }),
-  }),
+  hallLook("hall-wide", "L3", <>Ee <O>okka line</O> kosam</>, HALL["hall-wide"], "18 Sep 1949"),
+  hallLook("hall-desk", "L3", <><O>Constituent Assembly</O> lo pedha debate</>, HALL["hall-desk"], "Constitution Hall", "New Delhi"),
+  hallLook("name-plates", "L4", <>Bharat, Hindustan, Hind, <O>Bharatavarsha</O></>, HALL["name-plates"], "Names proposed"),
+  hallLook("seat-kvr", "L5", <><O>Kala Venkata Rao</O> gaaru</>, HALL["seat-kvr"]),
   mapLook("ap-dot", "L5", <>Ippati <O>Andhra Pradesh</O> lo puttina sabhyudu</>),
   docLook("kvr-quote", "L5", <>Bharat - <O>Rugvedham lone</O> undhi</>, "18 Sep 1949", "Para 9.144.133"),
   docLook("amend-sheet", "L6", <><O>Bharat</O> ni mundhu pettamannaaru</>, "18 Sep 1949", "H. V. Kamath's amendment"),
-  hallLook("hands", "L7", <>Voting - <O>show of hands</O></>, {
-    // from the back rows towards the dais, members' raised hands against the light
-    cam: { pos: [0.9, 2.9, CENTRE[1] + 11.2], look: [0, 1.5, DAIS_Z + 1], fov: 46 }, focusAt: [0, 1.6, CENTRE[1] + 7.2], blur: 0.8, people: 0.95, armsUp: 1, exposure: 0.95,
-  }, "18 Sep 1949"),
-  { id: "tally", line: "L7", cap: <><O>38 vs 51</O> - odipoyindhi</>, label: "18 Sep 1949", scrim: true, render: () => <A1Tally bare /> },
+  hallLook("hands", "L7", <>Voting - <O>show of hands</O></>, HALL["hands"], "18 Sep 1949"),
+  docLook("tally", "L7", <><O>38 vs 51</O> - odipoyindhi</>, "18 Sep 1949"),
   docLook("ambedkar-sheet", "L8", <><O>Ambedkar</O> gaari maate nilichindhi</>, "18 Sep 1949", "Dr. B. R. Ambedkar's amendment"),
   docLook("adopted-line", "L8", <><O>India, that is Bharat</O></>, "Adopted"),
   docLook("two-words", "L9", <>Rendo padham - <O>Union of States</O></>),

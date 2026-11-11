@@ -2,6 +2,13 @@
 
 Newest first. Add a few lines after every film: what worked, what didn't, what to do differently.
 
+## Article 1, film v1 (2026-11-11)
+
+- **Build the film from the frame sheet.** Each shot takes its still's framing as its midpoint and moves around it (`move()` in Film.tsx: push, orbit, rise). The approved framing is always seen.
+- **Scene motion carries the story, not only the camera:** tiles dropping onto the base, layers lifting, hands rising in a ripple, plates sliding in, blocks dropping and toppling, the highlighter sweeping the quoted line, borders and outline fading in, a counter.
+- **Animate opacity without rebuilding geometry** (DrapedLines sets material opacity each frame). Rebuilding draped lines per frame is slow.
+- **Render time:** full quality (GTAO, 4096 shadows) is about 6.4 s a frame in software WebGL, too slow for 2,745 frames. Film mode (`fast`) is about 2.5 s a frame and looks nearly the same in motion.
+
 ## Article 1, frame sheet v2 (2026-11-11)
 
 - **The user wants beautiful maps.** A plain plaster relief was rejected. What works: satellite colour on real terrain, a depth-tinted seafloor under thin matte water, neighbours desaturated, a thin white outline with a soft sky-blue glow, and blue-haze fog so the world never ends in a hard edge.

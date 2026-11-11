@@ -30,20 +30,20 @@ export const Studio: React.FC<{ bg: string; env?: number; exposure?: number }> =
 };
 
 /** One shadow-casting key light. `size` is the half-width of the shadow frustum. */
-export const Key: React.FC<{ pos: [number, number, number]; target?: [number, number, number]; color?: string; intensity?: number; size?: number; far?: number }> = ({
-  pos, target = [0, 0, 0], color = "#FFF4E6", intensity = 3, size = 30, far = 400,
+export const Key: React.FC<{ pos: [number, number, number]; target?: [number, number, number]; color?: string; intensity?: number; size?: number; far?: number; map?: number }> = ({
+  pos, target = [0, 0, 0], color = "#FFF4E6", intensity = 3, size = 30, far = 400, map = 4096,
 }) => {
   const light = useMemo(() => {
     const l = new THREE.DirectionalLight(color, intensity);
     l.position.set(...pos);
     l.target.position.set(...target);
     l.castShadow = true;
-    l.shadow.mapSize.set(4096, 4096);
+    l.shadow.mapSize.set(map, map);
     const c = l.shadow.camera;
     c.left = -size; c.right = size; c.top = size; c.bottom = -size; c.near = 1; c.far = far;
     l.shadow.bias = -0.0002; l.shadow.normalBias = 0.02; l.shadow.radius = 4;
     return l;
-  }, [pos.join(), target.join(), color, intensity, size, far]);
+  }, [pos.join(), target.join(), color, intensity, size, far, map]);
   return <><primitive object={light} /><primitive object={light.target} /></>;
 };
 

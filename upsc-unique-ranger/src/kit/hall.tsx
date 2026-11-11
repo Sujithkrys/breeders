@@ -268,7 +268,13 @@ export const OfficialsTable: React.FC<{ m: HallMats; children?: React.ReactNode 
 );
 
 /** Most members raise a hand in a show of hands; a few do not. */
-const handUp = (armsUp: number, seed: string) => (armsUp > 0 && random(`${seed}h`) < (armsUp >= 1 ? 1.01 : 0.92) ? Math.min(1, armsUp) : 0);
+// armsUp animates 0 → 1: each member starts at their own moment (a ripple of hands), all are up by 1.
+const handUp = (armsUp: number, seed: string) => {
+  if (armsUp <= 0) return 0;
+  const start = random(`${seed}d`) * 0.55;
+  const k = Math.min(1, Math.max(0, (armsUp - start) / 0.45));
+  return k * k * (3 - 2 * k);
+};
 
 /** The whole hall: room, dais, rostrum, officials' table, desks; figures where `people` > 0. */
 export const Hall: React.FC<{ m: HallMats; people?: number; armsUp?: number; deskChild?: (i: number) => React.ReactNode; daisChild?: React.ReactNode; tableChild?: React.ReactNode }> = ({

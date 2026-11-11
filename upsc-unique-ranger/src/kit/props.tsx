@@ -31,6 +31,7 @@ export type Block = { kind: "h" | "c" | "p" | "v" | "gap" | "rule" | "b"; text?:
 export const pageTex = (blocks: Block[], opts: { w?: number; h?: number; font?: string; top?: number } = {}) => {
   const W = opts.w ?? 1700, H = opts.h ?? 2700, M = 150, mono = opts.font ?? "'Geist Mono'";
   let hiV = 0.5;
+  const hiRows: { v: number; u0: number; u1: number }[] = []; // each highlighted line: centre v, start/end u
   const t = canvasTex(W, H, (g) => {
     g.fillStyle = "#EEE6D3"; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 9000; i++) {
@@ -53,6 +54,12 @@ export const pageTex = (blocks: Block[], opts: { w?: number; h?: number; font?: 
       const lines = wrap(b.text!, font, W - M * 2);
       if (b.hi) hiV = 1 - (y + (lines.length * lh) / 2 - lh / 2) / H;
       for (const ln of lines) {
+        if (b.hi) {
+          g.font = font;
+          const x0 = b.kind === "h" || b.kind === "c" ? W / 2 - g.measureText(ln).width / 2 : b.kind === "v" ? M + 300 : M;
+          const fs = parseInt(font.split(" ")[1]);
+          hiRows.push({ v: 1 - (y - fs * 0.32) / H, u0: (x0 - 10) / W, u1: (x0 + g.measureText(ln).width + 10) / W });
+        }
         g.font = font; g.fillStyle = ink; g.globalAlpha = 0.86 + random(`i${y}`) * 0.12; g.textBaseline = "alphabetic";
         if (b.kind === "h" || b.kind === "c") { g.textAlign = "center"; g.fillText(ln, W / 2, y); }
         else { g.textAlign = "left"; g.fillText(ln, b.kind === "v" ? M + 300 : M, y); }
@@ -61,5 +68,5 @@ export const pageTex = (blocks: Block[], opts: { w?: number; h?: number; font?: 
       y += b.kind === "p" || b.kind === "b" ? 22 : 8;
     }
   });
-  return { tex: t, hiV };
+  return { tex: t, hiV, hiRows };
 };

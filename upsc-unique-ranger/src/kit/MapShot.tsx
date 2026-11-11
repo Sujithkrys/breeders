@@ -12,7 +12,7 @@ let mapPromise: Promise<MapData> | null = null;
 export const getMap = () => (mapPromise ??= loadMap());
 
 export type Cam = { pos: [number, number, number]; look: [number, number, number]; fov: number };
-export type MapLabel = { lon: number; lat: number; text: string; sub?: string; dot?: boolean; size?: number };
+export type MapLabel = { lon: number; lat: number; text: string; sub?: string; dot?: boolean; size?: number; opacity?: number };
 export type TileSpec = {
   /** states/UTs drawn as tiles; others hidden. "all" = every one. */
   which: "all" | "states" | "uts" | string[];
@@ -24,15 +24,18 @@ export type TileSpec = {
   highlight?: string[];
   base?: boolean; // dark stone base plate under India
   liftStates?: number; liftUts?: number;
+  /** per-tile lift, for animation (added to the other lifts) */
+  liftFn?: (name: string, ut: boolean, index: number) => number;
+  seamOpacity?: number;
   seams?: string; // colour of glowing seams along every state border, on the tile tops
-  ghost?: { pos: [number, number, number]; size: [number, number] }; // empty glass plate, clause 3(c)
+  ghost?: { pos: [number, number, number]; size: [number, number]; opacity?: number }; // empty glass plate, clause 3(c)
 };
 export type MapShotSpec = {
   cam: Cam;
   look: Look;
   outline?: { color: string; width: number; glow?: boolean };
   borders?: { color: string; width: number; opacity: number; only?: string[] };
-  hiBorders?: { names: string[]; color: string; width: number };
+  hiBorders?: { names: string[]; color: string; width: number; opacity?: number };
   box?: Box; step?: number;
   sun?: [number, number, number]; sunIntensity?: number; exposure?: number;
   bg?: string; fog?: [number, number];
@@ -72,9 +75,9 @@ const Tiles: React.FC<{ d: MapData; spec: TileSpec; look: Look }> = ({ d, spec, 
           <meshStandardMaterial color="#14161B" roughness={0.9} />
         </mesh>
       ) : null}
-      {spec.seams ? <DrapedSeams d={d} color={spec.seams} /> : null}
-      {geos.map(({ s, g }) => {
-        const lift = (spec.lift?.[s.name] ?? 0) + (spec.liftAll ?? 0) + (s.ut ? spec.liftUts ?? 0 : spec.liftStates ?? 0);
+      {spec.seams ? <DrapedSeams d={d} color={spec.seams} opacity={spec.seamOpacity ?? 1} /> : null}
+      {geos.map(({ s, g }, i) => {
+        const lift = (spec.lift?.[s.name] ?? 0) + (spec.liftAll ?? 0) + (s.ut ? spec.liftUts ?? 0 : spec.liftStates ?? 0) + (spec.liftFn?.(s.name, s.ut, i) ?? 0);
         const hi = spec.highlight?.includes(s.name);
         const [cx, cz] = toWorld(d, s.label);
         const k = spec.gap ?? 0.972; // small gaps so every state reads as its own tile
@@ -89,20 +92,20 @@ const Tiles: React.FC<{ d: MapData; spec: TileSpec; look: Look }> = ({ d, spec, 
 };
 
 /** Glowing seams on the tile tops (all state borders at y = 0). */
-const DrapedSeams: React.FC<{ d: MapData; color: string }> = ({ d, color }) => {
+const DrapedSeams: React.FC<{ d: MapData; color: string; opacity: number }> = ({ d, color, opacity }) => {
   const { width, height } = useVideoConfig();
   const flat = useMemo(() => ({ ...d, h: new Float32Array(d.h.length) }), [d]); // flat: tiles have no relief
   const rings = useMemo(() => d.meta.states.flatMap((s) => s.rings), [d]);
   return (
     <>
-      <DrapedLines d={flat} rings={rings} color={color} width={5} opacity={0.3} lift={0.03} res={[width, height]} />
-      <DrapedLines d={flat} rings={rings} color="#FFFFFF" width={1.4} opacity={0.9} lift={0.035} res={[width, height]} />
+      <DrapedLines d={flat} rings={rings} color={color} width={5} opacity={0.3 * opacity} lift={0.03} res={[width, height]} />
+      <DrapedLines d={flat} rings={rings} color="#FFFFFF" width={1.4} opacity={0.9 * opacity} lift={0.035} res={[width, height]} />
     </>
   );
 };
 
 /** An empty glass plate with a dashed sky-blue rim: "such other territories as may be acquired". */
-const Ghost: React.FC<{ pos: [number, number, number]; size: [number, number] }> = ({ pos, size }) => {
+const Ghost: React.FC<{ pos: [number, number, number]; size: [number, number]; opacity?: number }> = ({ pos, size, opacity = 1 }) => {
   const rim = useMemo(() => {
     const [w, h] = size, pts: THREE.Vector3[] = [];
     const c: [number, number][] = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2], [-w / 2, -h / 2]];
@@ -116,20 +119,23 @@ const Ghost: React.FC<{ pos: [number, number, number]; size: [number, number] }>
     <group position={pos}>
       <mesh castShadow>
         <boxGeometry args={[size[0], 0.4, size[1]]} />
-        <meshStandardMaterial color="#9FD8F5" transparent opacity={0.16} roughness={0.05} metalness={0.2} depthWrite={false} />
+        <meshStandardMaterial color="#9FD8F5" transparent opacity={0.16 * opacity} roughness={0.05} metalness={0.2} depthWrite={false} />
       </mesh>
-      <primitive object={rim} />
+      <primitive object={rim} visible={opacity > 0.05} />
     </group>
   );
 };
 
-export const MapShot: React.FC<{ spec: MapShotSpec; children?: React.ReactNode }> = ({ spec, children }) => {
+/** fast: film mode (no AO, smaller shadow map, lighter terrain) so a 90 s film renders in reasonable time. */
+export const MapShot: React.FC<{ spec: MapShotSpec; children?: React.ReactNode; fast?: boolean }> = ({ spec, children, fast }) => {
   const { width, height } = useVideoConfig();
   const [handle] = useState(() => delayRender("map"));
   const [d, setD] = useState<MapData | null>(null);
   useEffect(() => { Promise.all([getMap(), loadPageFonts()]).then(([m]) => setD(m)).catch((e) => cancelRender(e)); }, []);
   const bg = spec.bg ?? "#0D1B2C"; // deep blue haze: the far land fades into it like atmosphere
   const focus = spec.focusAt ? Math.hypot(...(spec.cam.pos.map((v, i) => v - spec.focusAt![i]) as [number, number, number])) : Math.hypot(...(spec.cam.pos.map((v, i) => v - spec.cam.look[i]) as [number, number, number]));
+  const hiNames = spec.hiBorders?.names.join() ?? "";
+  const hiRings = React.useMemo(() => (d && spec.hiBorders ? d.meta.states.filter((s) => spec.hiBorders!.names.includes(s.name)).flatMap((s) => s.rings) : []), [d, hiNames]);
   const labels = d && spec.labels ? spec.labels.map((l) => {
     const [x, z] = toWorld(d, lonLat(d, l.lon, l.lat));
     const y = Math.max(0, heightAt(d, x, z)) + (spec.tiles ? (spec.tiles.depth ?? 0.4) * 0 : 0.05);
@@ -142,25 +148,25 @@ export const MapShot: React.FC<{ spec: MapShotSpec; children?: React.ReactNode }
           <Rig {...spec.cam} />
           <Studio bg={bg} env={0.35} exposure={spec.exposure ?? 1.05} />
           <fog attach="fog" args={[bg, spec.fog?.[0] ?? 45, spec.fog?.[1] ?? 95]} />
-          <Key pos={spec.sun ?? [-40, 38, -30]} intensity={spec.sunIntensity ?? 3.2} size={30} color="#FFF3E2" far={300} />
+          <Key pos={spec.sun ?? [-40, 38, -30]} intensity={spec.sunIntensity ?? 3.2} size={30} color="#FFF3E2" far={300} map={fast ? 2048 : 4096} />
           <hemisphereLight args={["#BFD3EA", "#1E1A16", 0.55]} />
-          {spec.hideTerrain ? null : <MapWorld d={d} look={spec.look} step={spec.step ?? 2} box={spec.box} outline={spec.outline} borders={spec.borders} water={spec.water ?? true} res={[width, height]} />}
+          {spec.hideTerrain ? null : <MapWorld d={d} look={spec.look} step={fast ? Math.max(3, spec.step ?? 2) : spec.step ?? 2} box={spec.box} outline={spec.outline} borders={spec.borders} water={spec.water ?? true} res={[width, height]} />}
           {spec.tiles ? <Tiles d={d} spec={spec.tiles} look={spec.look} /> : null}
           {spec.hiBorders && !spec.hideTerrain ? (
             <>
-              <DrapedLines d={d} rings={d.meta.states.filter((s) => spec.hiBorders!.names.includes(s.name)).flatMap((s) => s.rings)} color={spec.hiBorders.color} width={spec.hiBorders.width * 3.2} opacity={0.25} lift={0.05} res={[width, height]} />
-              <DrapedLines d={d} rings={d.meta.states.filter((s) => spec.hiBorders!.names.includes(s.name)).flatMap((s) => s.rings)} color="#FFFFFF" width={spec.hiBorders.width} lift={0.055} res={[width, height]} />
+              <DrapedLines d={d} rings={hiRings} color={spec.hiBorders.color} width={spec.hiBorders.width * 3.2} opacity={0.25 * (spec.hiBorders.opacity ?? 1)} lift={0.05} res={[width, height]} />
+              <DrapedLines d={d} rings={hiRings} color="#FFFFFF" width={spec.hiBorders.width} opacity={spec.hiBorders.opacity ?? 1} lift={0.055} res={[width, height]} />
             </>
           ) : null}
           {spec.tiles?.ghost ? <Ghost {...spec.tiles.ghost} /> : null}
-          <Output focus={focus} blur={spec.blur ?? 0.25} aoRadius={0.6} />
+          <Output focus={focus} blur={spec.blur ?? 0.25} aoRadius={0.6} ao={!fast} />
           <Ready handle={handle} />
         </ThreeCanvas>
       ) : null}
       {/* soft vignette: keeps the eye in the middle and hides the edge of the world */}
       <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse 85% 70% at 50% 42%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%)" }} />
       {labels.map((l, i) => (
-        <div key={i} style={{ position: "absolute", left: l.x, top: l.y, transform: "translate(-50%, -100%)", textAlign: "center", fontFamily: SANS, color: "#fff", textShadow: "0 2px 10px rgba(0,0,0,0.7)" }}>
+        <div key={i} style={{ position: "absolute", left: l.x, top: l.y, opacity: l.opacity ?? 1, transform: `translate(-50%, ${-100 + (1 - (l.opacity ?? 1)) * 20}%)`, textAlign: "center", fontFamily: SANS, color: "#fff", textShadow: "0 2px 10px rgba(0,0,0,0.7)" }}>
           <div style={{ fontWeight: 600, fontSize: l.size ?? 34, whiteSpace: "nowrap" }}>{l.text}</div>
           {l.sub ? <div style={{ fontWeight: 500, fontSize: (l.size ?? 34) * 0.62, opacity: 0.85, whiteSpace: "nowrap" }}>{l.sub}</div> : null}
           {l.dot !== false ? <div style={{ width: 14, height: 14, borderRadius: 7, background: "#5CC8FF", border: "3px solid #fff", margin: "8px auto 0", boxShadow: "0 0 14px rgba(92,200,255,0.9)" }} /> : null}

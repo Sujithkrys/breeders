@@ -21,6 +21,8 @@ export type DocSpec = {
   off: [number, number, number]; // camera offset from the aim point
   lookShift?: [number, number, number]; // shift the look-at point (to place the subject in the frame)
   fov?: number; blur?: number; deskTint?: string;
+  /** sky-blue highlighter sweeping along the highlighted lines of a sheet; progress 0..1 */
+  marker?: { sheet: number; progress: number };
 };
 
 const paperGeometry = (curl = 0.55) => {
@@ -72,9 +74,27 @@ const blockTex = (text: string, hi: boolean) => {
   return t;
 };
 
-type Built = { sheets: { tex: THREE.Texture; hiV: number }[]; left?: { tex: THREE.Texture; hiV: number }; right?: { tex: THREE.Texture; hiV: number }; cover?: THREE.Texture };
+type Page = ReturnType<typeof pageTex>;
+type Built = { sheets: Page[]; left?: Page; right?: Page; cover?: THREE.Texture };
 
-const Scene: React.FC<{ spec: DocSpec; oak: WoodSet; b: Built }> = ({ spec, oak, b }) => {
+/** Highlighter bars on a sheet (local plane coordinates), filled in reading order up to `progress`. */
+const Marker: React.FC<{ rows: Page["hiRows"]; progress: number }> = ({ rows, progress }) => {
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#5CC8FF", transparent: true, opacity: 0.38, depthWrite: false }), []);
+  const total = rows.reduce((a, r) => a + (r.u1 - r.u0), 0);
+  let left = progress * total;
+  return (
+    <>
+      {rows.map((r, k) => {
+        const len = Math.max(0, Math.min(r.u1 - r.u0, left)); left -= r.u1 - r.u0;
+        if (len <= 0.001) return null;
+        const w = len * SHEET.w, x = (r.u0 - 0.5) * SHEET.w + w / 2, y = (r.v - 0.5) * SHEET.h;
+        return <mesh key={k} material={mat} position={[x, y, 0.05]} renderOrder={4}><planeGeometry args={[w, 0.36]} /></mesh>;
+      })}
+    </>
+  );
+};
+
+const Scene: React.FC<{ spec: DocSpec; oak: WoodSet; b: Built; fast?: boolean }> = ({ spec, oak, b, fast }) => {
   const desk = useMemo(() => new THREE.MeshStandardMaterial({ ...oak, color: spec.deskTint ?? "#7C6E62", roughness: 1 }), [oak, spec.deskTint]);
   const geos = useMemo(() => (spec.sheets ?? []).map((s) => paperGeometry(s.curl ?? 0.55)), [spec]);
   const pageL = useMemo(() => bookPageGeometry(-1), []), pageR = useMemo(() => bookPageGeometry(1), []);
@@ -84,12 +104,13 @@ const Scene: React.FC<{ spec: DocSpec; oak: WoodSet; b: Built }> = ({ spec, oak,
   return (
     <>
       <Studio bg="#0E0F11" env={0.45} exposure={1.0} />
-      <Key pos={[-30, 26, -8]} intensity={3.2} size={16} color="#FFEBD2" />
+      <Key pos={[-30, 26, -8]} intensity={3.2} size={16} color="#FFEBD2" map={fast ? 2048 : 4096} />
       <hemisphereLight args={["#CFD8E2", "#3A2E22", 0.3]} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} material={desk} receiveShadow><planeGeometry args={[90, 90]} /></mesh>
       {(spec.sheets ?? []).map((s, i) => (
         <mesh key={i} geometry={geos[i]} rotation={[-Math.PI / 2, 0, s.rot ?? 0]} position={s.pos} castShadow receiveShadow>
           <meshStandardMaterial map={b.sheets[i].tex} roughness={0.95} side={THREE.DoubleSide} />
+          {spec.marker && spec.marker.sheet === i ? <Marker rows={b.sheets[i].hiRows} progress={spec.marker.progress} /> : null}
         </mesh>
       ))}
       {bk ? (
@@ -144,7 +165,7 @@ const BlockWord: React.FC<{ text: string; pos: [number, number, number]; rot?: n
 
 let oakP: Promise<WoodSet> | null = null;
 
-export const DocShot: React.FC<{ spec: DocSpec }> = ({ spec }) => {
+export const DocShot: React.FC<{ spec: DocSpec; fast?: boolean }> = ({ spec, fast }) => {
   const { width, height } = useVideoConfig();
   const [handle] = useState(() => delayRender("doc"));
   const [st, setSt] = useState<{ oak: WoodSet; b: Built } | null>(null);
@@ -184,8 +205,8 @@ export const DocShot: React.FC<{ spec: DocSpec }> = ({ spec }) => {
       {st ? (
         <ThreeCanvas width={width} height={height} shadows gl={{ antialias: true, preserveDrawingBuffer: true }} style={{ position: "absolute", inset: 0 }}>
           <Rig {...cam} />
-          <Scene spec={spec} oak={st.oak} b={st.b} />
-          <Output focus={focus} blur={spec.blur ?? 2} aoRadius={0.25} />
+          <Scene spec={spec} oak={st.oak} b={st.b} fast={fast} />
+          <Output focus={focus} blur={spec.blur ?? 2} aoRadius={0.25} ao={!fast} />
           <Ready handle={handle} />
         </ThreeCanvas>
       ) : null}

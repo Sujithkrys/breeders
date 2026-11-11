@@ -68,6 +68,9 @@ npx remotion studio upsc-unique-ranger/src/index.ts --public-dir upsc-unique-ran
 
 Whole frame sheet for a film: `bash upsc-unique-ranger/scripts/sheet.sh 0.5`.
 
+The film (all shots in motion, silent): `bash upsc-unique-ranger/scripts/film.sh`. It renders 300-frame chunks into `/tmp/upsc-film` (resumable: rerun after a crash) and joins them into `films/<topic>/video/`. In the cloud container it takes about 2.5 s a frame (software WebGL, film mode: no AO, 2048 shadows).
+Retime a film by editing `dur` in `src/<topic>/Film.tsx` once the voice-over exists.
+
 To rebuild the map data (rarely needed): `PYTHONPATH=/tmp/upsc-pylib python3 upsc-unique-ranger/scripts/india-map-data.py` (needs `pip install --target /tmp/upsc-pylib pyshp`). The v1 plaster relief data comes from `scripts/india-relief.py`.
 
 Network hosts the research and data need (cloud environment "breeders"): www.constitutionofindia.net, eparlib.nic.in, eparlib.sansad.in, legislative.gov.in, upload.wikimedia.org, commons.wikimedia.org, gibs.earthdata.nasa.gov, tiles.maps.eox.at. Wikimedia needs a User-Agent and rate-limits, so batch the requests.
