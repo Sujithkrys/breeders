@@ -1,6 +1,6 @@
 # Article 1: script v1 and shot list (2026-11-11, PROVISIONAL, awaiting approval)
 
-First film for the new page (not kathavitu; the page name and end card are still to be decided). 9:16 vertical (1080×1920), under 2 minutes, Telugu voice-over, Tenglish captions, about 2.2 s per shot. The script is in `script-v1-telugu.txt`; every fact and its source is in `sources.md`.
+First film for **UPSC Unique Ranger** (not kathavitu). The page name sits small at the top-right; there is no Breeders end card. The user is choosing the voice. 9:16 vertical (1080×1920), under 2 minutes, Telugu voice-over, Tenglish captions, about 2.2 s per shot. The script is in `script-v1-telugu.txt`; every fact and its source is in `sources.md`.
 
 Length: about 15 lines, similar in size to Dowleswaram v11 (530 aksharas, about 108 s), so expect roughly 95–110 s of voice. That is an estimate until the voice-over exists.
 
@@ -49,16 +49,12 @@ Length: about 15 lines, similar in size to Dowleswaram v11 (530 aksharas, about 
 
 About 37 frames at about 2.2–3 s each.
 
-## Look frames to approve first (3 stills)
-1. **hook-map:** sets the map's material, light, the brass plates and the caption system.
-2. **hall-wide:** the 1949 Constitution Hall: architecture, light, empty benches with nameplates. Shows how people appear without faces.
-3. **tally:** the document world: paper, ink, ledger type, stamp. Shows how numbers and quotes look on real paper.
-
-Rendering note: this cloud container has no GPU, so 3D stills will be slow. Your laptop pipeline (`scripts/dow-look.sh` style) is faster for the sheet.
+## Look frames (v1, 2026-11-11, in `frames/`, awaiting the user's review)
+1. **hook-map** (`frames/v1-hook-map.jpg`, code `src/article-1/HookMap.tsx`): the plaster relief of India (official outline, real elevation) on a walnut plinth, brass plates INDIA and BHARAT. It sets the map's material, light and the caption system.
+2. **tally** (`frames/v1-tally.jpg`, code `src/article-1/Tally.tsx`): the printed proceedings of 18 Sep 1949 on a desk, the camera on "Ayes : 38 / Noes : 51". Every line on the page is verbatim from paras 9.144.172–174. It sets the document world.
+3. **hall-wide (not made yet):** the 1949 Constitution Hall needs reference photos of the real hall (dome, benches, dais) before it can be built honestly. Collect 3–5 references into `research/`.
 
 ## Open questions for the user
-1. **Page name and end card.** What is the new page called? Does it use the Breeders end card or its own?
-2. **Voice.** Is it the same voice as the kathavitu reels, or a new one for this page?
-3. **L5 framing.** "Ippati Andhra Pradesh lo puttina" is accurate (born in Mukkamala, elected from Madras). Do you want this regional hook, or is it too local for the new page's audience?
-4. **Numbers on screen.** 28 states and 8 UTs comes from secondary sources and must be checked against the official First Schedule on the day the film is published.
-5. **Telugu.** The script needs a native-speaker read before voice-over, as the earthquake brief says.
+1. **L5 framing.** "Ippati Andhra Pradesh lo puttina" is accurate (born in Mukkamala, elected from Madras). Keep this regional hook?
+2. **Numbers on screen.** 28 states and 8 UTs comes from secondary sources and must be checked against the official First Schedule on the day the film is published.
+3. **Telugu.** The script needs a native-speaker read before voice-over.
