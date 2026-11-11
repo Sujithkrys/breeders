@@ -15,3 +15,6 @@ assets/fonts/
 public/applepay/site/
 
 __pycache__/
+
+# Full-quality film renders are over GitHub's 100 MB limit; the repo keeps the *-repo.mp4 copy
+upsc-unique-ranger/films/*/video/*-film.mp4
