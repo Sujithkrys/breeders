@@ -1,0 +1,59 @@
+// USA, Civil War (L11): the lower 48 as stone tiles; the 11 Confederate states pulled away along a crack.
+// Borders are today's (public/geo/us-states.json, Natural Earth): the frame's tag says so.
+import { ThreeCanvas } from "@remotion/three";
+import React, { useEffect, useMemo, useState } from "react";
+import { AbsoluteFill, cancelRender, delayRender, staticFile, useVideoConfig } from "remotion";
+import * as THREE from "three";
+import { Key, Output, Ready, Rig, Studio } from "./three";
+import { loadPageFonts } from "./ui";
+
+type US = { extent: { x: number; y: number }; states: { name: string; csa: boolean; rings: [number, number][][] }[] };
+
+const Scene: React.FC<{ us: US }> = ({ us }) => {
+  const union = useMemo(() => new THREE.MeshStandardMaterial({ color: "#8FA3B8", roughness: 0.6 }), []);
+  const south = useMemo(() => new THREE.MeshStandardMaterial({ color: "#C9A27A", roughness: 0.6 }), []);
+  const base = useMemo(() => new THREE.MeshStandardMaterial({ color: "#1B1D22", roughness: 0.5 }), []);
+  const tiles = useMemo(() => us.states.map((s) => {
+    const shapes = s.rings.map((r) => new THREE.Shape(r.map(([x, y]) => new THREE.Vector2(x, y))));
+    const g = new THREE.ExtrudeGeometry(shapes, { depth: 0.8, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 1, curveSegments: 1 });
+    g.rotateX(-Math.PI / 2); g.translate(-us.extent.x / 2, 0, us.extent.y / 2); g.computeVertexNormals();
+    // shrink a little about its own centre so each state reads as its own tile
+    g.computeBoundingBox(); const c = new THREE.Vector3(); g.boundingBox!.getCenter(c);
+    g.translate(-c.x, 0, -c.z); g.scale(0.985, 1, 0.985); g.translate(c.x, 0, c.z);
+    return { s, g };
+  }), [us]);
+  return (
+    <>
+      <Studio bg="#0E1116" env={0.4} exposure={1.05} />
+      <Key pos={[-30, 40, -20]} intensity={3} size={34} />
+      <hemisphereLight args={["#C9D6E6", "#221E1A", 0.5]} />
+      <mesh position={[0, -0.55, 0]} material={base} receiveShadow><boxGeometry args={[us.extent.x + 6, 1, us.extent.y + 6]} /></mesh>
+      {tiles.map(({ s, g }) => (
+        // the South slides away (down and to the south-east) and drops: the crack of 1861
+        <mesh key={s.name} geometry={g} material={s.csa ? south : union} position={s.csa ? [1.0, -0.25, 1.4] : [0, 0, 0]} castShadow receiveShadow />
+      ))}
+    </>
+  );
+};
+
+export const USShot: React.FC = () => {
+  const { width, height } = useVideoConfig();
+  const [handle] = useState(() => delayRender("us"));
+  const [us, setUs] = useState<US | null>(null);
+  useEffect(() => {
+    Promise.all([fetch(staticFile("geo/us-states.json")).then((r) => r.json() as Promise<US>), loadPageFonts()]).then(([u]) => setUs(u)).catch((e) => cancelRender(e));
+  }, []);
+  const cam = { pos: [3, 92, 70] as [number, number, number], look: [2, 0, 2] as [number, number, number], fov: 40 };
+  return (
+    <AbsoluteFill style={{ background: "#0E1116" }}>
+      {us ? (
+        <ThreeCanvas width={width} height={height} shadows gl={{ antialias: true, preserveDrawingBuffer: true }} style={{ position: "absolute", inset: 0 }}>
+          <Rig {...cam} />
+          <Scene us={us} />
+          <Output focus={Math.hypot(1, 92, 68)} blur={0.3} aoRadius={0.6} />
+          <Ready handle={handle} />
+        </ThreeCanvas>
+      ) : null}
+    </AbsoluteFill>
+  );
+};

@@ -5,7 +5,7 @@ import { loadFont } from "@remotion/fonts";
 import React from "react";
 import { staticFile } from "remotion";
 
-export const ORANGE = "#FF7A1A";
+export const ACCENT = "#5CC8FF"; // sky blue: the one highlighted phrase in each caption
 export const PAGE_NAME = "UPSC Unique Ranger";
 
 const FONTS: [string, string, string][] = [
@@ -26,7 +26,7 @@ export const MONO = "'Geist Mono', monospace";
 const shadow = "0 2px 18px rgba(0,0,0,0.45), 0 1px 3px rgba(0,0,0,0.55)";
 
 /** Highlighted word inside a caption. */
-export const O: React.FC<{ children: React.ReactNode }> = ({ children }) => <span style={{ color: ORANGE }}>{children}</span>;
+export const O: React.FC<{ children: React.ReactNode }> = ({ children }) => <span style={{ color: ACCENT }}>{children}</span>;
 
 /** Bottom caption (Tenglish), max two lines, clear of the subject. opacity lets films fade it. */
 export const Caption: React.FC<{ children: React.ReactNode; opacity?: number }> = ({ children, opacity = 1 }) => (

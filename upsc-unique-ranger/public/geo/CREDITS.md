@@ -12,3 +12,13 @@ Files:
 - `india-mask.png`: 255 inside India.
 - `india-mesh.png`: 900 px wide copy for the browser (R×256+G = value, B = mask).
 - `india-outline.json`: projected outline rings, grid and extent.
+
+## Coloured map (scripts/india-map-data.py)
+
+- **Satellite colour:** NASA Blue Marble Next Generation (NASA Earth Observatory, via NASA GIBS). Public domain. Credit line: "Imagery: NASA Blue Marble."
+- **States, UTs and India outline:** DataMeet India community, `datameet/maps` (States/Admin2, Country/india-composite), CC BY 4.0. Credit line: "Boundaries: DataMeet (CC BY 4.0)."
+  It has 36 units (28 states + 8 UTs), current as of 2026.
+- **Terrain and seafloor:** AWS Terrain Tiles, as above.
+- **USA (frame usa-1861):** Natural Earth 1:50m admin-1 states, public domain. These are today's borders, which the frame says on screen.
+
+Files: `region-height.png` (land and seafloor, packed), `region-sat.jpg`, `states.json`, `india-composite.json`, `us-states.json`.

@@ -26,7 +26,7 @@ Each film should leave the folder richer than it found it: new research in `rese
 - **Maps.** Use only the official India outline (`public/geo/`, India's point of view, including all of J&K and Ladakh). Never draw India from another source. Before publishing, compare against the Survey of India political map.
 - **People.** Never draw a real person's face or figure in code. Show nameplates, their written or spoken words, seats and desks.
 - **Quotes.** Anything shown as a document or quote must be verbatim from the source, with its paragraph or page number noted in the code comment.
-- **Type.** Inter for captions and labels, Geist Mono for documents and small tags. Sans only. Caption: 62 px, weight 600, white, one orange (`#FF7A1A`) key phrase. Label: top-left, short ("Article 1", "18 Sep 1949").
+- **Type.** Inter for captions and labels, Geist Mono for documents and small tags. Sans only. Caption: 62 px, weight 600, white, one sky-blue (`#5CC8FF`) key phrase (user decision, 2026-11-11). Label: top-left, short ("Article 1", "18 Sep 1949").
 - **Safe zones (9:16).** Label and page name in the top 10%. Subject 12–58%. Caption band 62–76%. Keep the bottom 24% and the right 12% clear of anything important (platform buttons). Use `Scrim` on bright shots so the type stays readable.
 
 ## Folder map
@@ -37,10 +37,17 @@ LESSONS.md           what each film taught us, newest first
 films/<topic>/       script, shot list, sources.md, frames/ (look frames and approved stills)
 research/            primary sources kept as text, reusable across films
   constituent-assembly/   CAD transcripts (paragraph-numbered)
+  constitution-hall/      Commons photos of the Assembly in session (reference only) + REFS.md
 scripts/             data builders (python3 -I scripts/<name>.py) and render helpers
 src/                 Remotion code for this page only (own entry: src/index.ts)
-  kit/               shared: ui.tsx (captions, labels, page mark, scrim), three.tsx (studio, lights, post, rig),
-                     india.tsx (the India relief model)
+  kit/               shared, reuse these first:
+                       ui.tsx        captions (white + sky blue), labels, page mark, scrim
+                       three.tsx     studio, key light, post (GTAO + depth of field), camera rig, textures
+                       map.tsx, MapShot.tsx   the coloured map world (terrain, seafloor, satellite, borders, state tiles)
+                       USShot.tsx    US states as tiles (Civil War frame)
+                       hall.tsx, HallShot.tsx the Constitution Hall (dais, jaali, desks, members without faces)
+                       DocShot.tsx, props.tsx printed pages, the Constitution book, word blocks, brass plates
+                       india.tsx     the v1 plaster relief (kept)
   <topic>/           one folder per film
 public/              this page's assets only: fonts/, tex/ (CC0 textures), geo/ (map data + CREDITS.md)
 ```
@@ -59,4 +66,8 @@ Studio, to preview on your laptop:
 npx remotion studio upsc-unique-ranger/src/index.ts --public-dir upsc-unique-ranger/public
 ```
 
-To rebuild the map data (rarely needed): `python3 -I upsc-unique-ranger/scripts/india-relief.py`.
+Whole frame sheet for a film: `bash upsc-unique-ranger/scripts/sheet.sh 0.5`.
+
+To rebuild the map data (rarely needed): `PYTHONPATH=/tmp/upsc-pylib python3 upsc-unique-ranger/scripts/india-map-data.py` (needs `pip install --target /tmp/upsc-pylib pyshp`). The v1 plaster relief data comes from `scripts/india-relief.py`.
+
+Network hosts the research and data need (cloud environment "breeders"): www.constitutionofindia.net, eparlib.nic.in, eparlib.sansad.in, legislative.gov.in, upload.wikimedia.org, commons.wikimedia.org, gibs.earthdata.nasa.gov, tiles.maps.eox.at. Wikimedia needs a User-Agent and rate-limits, so batch the requests.

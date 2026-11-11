@@ -2,6 +2,17 @@
 
 Newest first. Add a few lines after every film: what worked, what didn't, what to do differently.
 
+## Article 1, frame sheet v2 (2026-11-11)
+
+- **The user wants beautiful maps.** A plain plaster relief was rejected. What works: satellite colour on real terrain, a depth-tinted seafloor under thin matte water, neighbours desaturated, a thin white outline with a soft sky-blue glow, and blue-haze fog so the world never ends in a hard edge.
+- **Never use glossy water.** A shiny sea plane blows out to white at grazing angles. Use a Lambert (matte) water plane.
+- **The hall is built from photos.** The 1946 photo of the Assembly in session gives the anatomy: panelling with light frames, marble column pairs, a canopied dais, white jaali, curved desk rows. Collect references into `research/` first, then build.
+- **Show people as figures, not faces.** White khadi, caps, raised hands. Readable and honest. Check that the figures nearest the camera actually do the action: random seeds once left every front-row member with a hand down.
+- **Documents must be verbatim and framed on the start of the line.** A 9:16 frame can't show a whole page width at a readable size. Aim at the left margin of the key line and let the right side crop.
+- **Don't invent props that carry meaning.** No "ADOPTED" stamp and no fake scripture page. Use the record's own words.
+- **States/UTs data:** DataMeet `States/Admin2` matches the 2026 First Schedule (36 units).
+- **Subtitles:** white with a sky-blue (`#5CC8FF`) key phrase, the user's choice.
+
 ## Article 1, look frames v1 (2026-11-11)
 
 - **A 9:16 frame and a country map fight each other.** India is wider than the frame allows when it's seen at an angle, so the map can only fill about a third of the height. Put the map in the upper half, the brass plates and caption below it, and accept the dark lower band. Close-ups (one state, one coast) will fill the frame better.

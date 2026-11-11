@@ -17,42 +17,54 @@ Length: about 15 lines, similar in size to Dowleswaram v11 (530 aksharas, about 
 | Line | Voice (Tenglish) | Frames | Caption on those frames |
 |---|---|---|---|
 | L1 | Mana dheshaaniki rendu perlu - India, Bharat. Rendoo raajyaangam lone unnaayi. Ekkada? Modhati article lone. | hook-map (relief map rises out of darkness, two brass name plates "INDIA" / "BHARAT" on the plinth) | `Mana dheshaaniki <O>rendu perlu</O>` |
-| | | manuscript-close (the original Constitution manuscript, cover then first page) | `Rendoo <O>raajyaangam lone</O>` |
-| | | manuscript-art1 (calligraphed page, "1." in view) | `Ekkada? <O>Modhati article</O> lone` |
-| L2 | Article 1, modhati line - "India, that is Bharat, shall be a Union of States." | art1-line (camera tracks along the calligraphed line as it is read) | `<O>India, that is Bharat,</O> shall be a Union of States` |
+| | | book-cover (a printed copy of the Constitution, closed, on a desk) | `Rendoo <O>raajyaangam lone</O>` |
+| | | book-part1 (the book open at PART I; Article 1 verbatim on the right page) | `Ekkada? <O>Modhati article</O> lone` |
+| L2 | Article 1, modhati line - "India, that is Bharat, shall be a Union of States." | art1-line (close on clause (1) in the printed book) | `<O>India, that is Bharat,</O> shall be a Union of States` |
 | L3 | Ee okka line kosam, 1949 September 18 na Constituent Assembly lo pedha debate jarigindhi. | hall-wide (Constitution Hall, wide; label "18 Sep 1949") | `Ee <O>okka line</O> kosam` |
-| | | hall-desk (President's desk, the Article 1 amendment sheets) | `<O>Constituent Assembly</O> lo pedha debate` |
+| | | hall-desk (beside the President's desk on the dais, papers, out to the House) | `<O>Constituent Assembly</O> lo pedha debate` |
 | L4 | Bharat, Hindustan, Hind, Bharatavarsha - chaala perlu vachchaayi. | name-plates (four plates slide onto the desk one per name) | `Bharat, Hindustan, Hind, <O>Bharatavarsha</O>` |
-| L5 | Ippati Andhra Pradesh lo puttina sabhyudu Kala Venkata Rao gaaru - Bharat ane peru Rugvedham lone undhi ani support chesaaru. | seat-kvr (bench nameplate "Kala Venkata Rao · Madras") | `<O>Kala Venkata Rao</O> gaaru` |
-| | | ap-dot (AP relief map, one marker "Mukkamala"; label "born 1900") | `Ippati <O>Andhra Pradesh</O> lo puttina sabhyudu` |
-| | | veda-page (an old manuscript page, label "Rig Veda") | `Bharat - <O>Rugvedham lone</O> undhi` |
-| L6 | H. V. Kamath gaaru - "Bharat, or in the English language, India" ani, Bharat ni mundhu pettamannaaru. | amend-sheet (typed amendment; "Bharat" slides in front of "India") | `<O>Bharat</O> ni mundhu pettamannaaru` |
+| L5 | Ippati Andhra Pradesh lo puttina sabhyudu Kala Venkata Rao gaaru - Bharat ane peru Rugvedham lone undhi ani support chesaaru. | seat-kvr (brass plate on his desk: "Kala Venkata Rao · Madras") | `<O>Kala Venkata Rao</O> gaaru` |
+| | | ap-dot (Andhra Pradesh lit on the map; tag "Kala Venkata Rao · born 1900") | `Ippati <O>Andhra Pradesh</O> lo puttina sabhyudu` |
+| | | kvr-quote (the printed record, para 9.144.133: "The name Bharat is in the Rig Veda") | `Bharat - <O>Rugvedham lone</O> undhi` |
+| L6 | H. V. Kamath gaaru - "Bharat, or in the English language, India" ani, Bharat ni mundhu pettamannaaru. | amend-sheet (the printed record, para 9.144.15: Kamath's amendment) | `<O>Bharat</O> ni mundhu pettamannaaru` |
 | L7 | Voting lo aa savarana 38 ki 51 tho odipoyindhi. | hands (show of hands: rows of raised arms in silhouette, no faces) | `Voting - <O>show of hands</O>` |
 | | | tally (minutes ledger: Ayes 38, Noes 51; label "18 Sep 1949") | `<O>38 vs 51</O> - odipoyindhi` |
-| L8 | Chivariki Ambedkar gaari maate nilichindhi - "India, that is Bharat." | ambedkar-sheet (typed draft with "India, that is, Bharat"; nameplate "Dr. B. R. Ambedkar · Chairman, Drafting Committee") | `<O>Ambedkar</O> gaari maate nilichindhi` |
-| | | adopted-stamp (stamp "ADOPTED" lands on the sheet) | `<O>India, that is Bharat</O>` |
-| L9 | Ippudu rendo mukhyamaina padham - Union of States. Federation ani endhuku raayaledhu? | two-words (two typeset words on blocks: FEDERATION / UNION) | `Rendo padham - <O>Union of States</O>` |
-| | | federation-out (the FEDERATION block slides off; UNION stays) | `<O>Federation</O> ani endhuku raayaledhu?` |
-| L10 | Ambedkar gaaru cheppaaru - ee dhesham states oppandham chesukuni kalisi erpadindhi kaadhu. Andhuke ye state ki vidipoye hakku ledhu. | quote-card (the 4 Nov 1948 transcript line on paper, label "4 Nov 1948") | `States <O>oppandham</O> tho erpadindhi kaadhu` |
-| | | map-base (state tiles seated into one stone base plate, no gaps) | `Okate <O>base</O>` |
-| | | tile-locked (one generic, unlabelled tile lifts a few mm and is held back) | `Ye state ki <O>vidipoye hakku ledhu</O>` |
-| L11 | America lo idhe prashnaki civil war dhaakaa vellindhi. Andhuke modhatlone clear gaa raasaaru. | usa-1861 (US relief map, crack line between North and South; label "USA 1861") | `America lo - <O>civil war</O> dhaakaa` |
+| L8 | Chivariki Ambedkar gaari maate nilichindhi - "India, that is Bharat." | ambedkar-sheet (the printed record, para 9.144.180: the amendment put to the vote) | `<O>Ambedkar</O> gaari maate nilichindhi` |
+| | | adopted-line (close on "The amendment was adopted." No invented stamp) | `<O>India, that is Bharat</O>` |
+| L9 | Ippudu rendo mukhyamaina padham - Union of States. Federation ani endhuku raayaledhu? | two-words (two wooden blocks on a desk: FEDERATION, UNION) | `Rendo padham - <O>Union of States</O>` |
+| | | federation-out (FEDERATION knocked flat, out of focus; UNION stands) | `<O>Federation</O> ani endhuku raayaledhu?` |
+| L10 | Ambedkar gaaru cheppaaru - ee dhesham states oppandham chesukuni kalisi erpadindhi kaadhu. Andhuke ye state ki vidipoye hakku ledhu. | quote-card (the printed record of 4 Nov 1948, para 7.48.248) | `States <O>oppandham</O> tho erpadindhi kaadhu` |
+| | | map-base (all 36 states/UTs as satellite-topped tiles on one stone base) | `Okate <O>base</O>` |
+| | | tile-locked (every seam glowing, tiles locked flush; no state singled out) | `Ye state ki <O>vidipoye hakku ledhu</O>` |
+| L11 | America lo idhe prashnaki civil war dhaakaa vellindhi. Andhuke modhatlone clear gaa raasaaru. | usa-1861 (the 11 Confederate states pull away from the rest; tag "Today's state borders") | `America lo - <O>civil war</O> dhaakaa` |
 | | | india-whole (back to the seated India map, camera pulls out) | `Andhuke <O>modhatlone clear</O> gaa` |
 | L12 | Article 1 dhesham sarihaddhulu kooda chebuthundhi - states, union territories, inka mundhu mundhu dheshamlo kalise bhoobhaagaalu. | layer-states (states layer lifts into view) | `<O>States</O>` |
 | | | layer-uts (UT layer lifts into view) | `<O>Union territories</O>` |
-| | | layer-acquired (an empty dashed plate labelled "may be acquired", clause 3(c)) | `Inka <O>kalise bhoobhaagaalu</O>` |
-| L13 | 1961 lo Goa alaage India lo bhaagamaindhi. | goa (the Goa tile seats into the coast; label "1961", tag "12th Amendment, 1962") | `<O>1961</O> lo Goa` |
-| L14 | Ye state edho First Schedule lo untundhi - ippudu 28 states, 8 union territories. | schedule (First Schedule pages turn) | `Ye state edho - <O>First Schedule</O>` |
-| | | count (counter ticks over the map: 28 + 8) | `<O>28 states, 8 UTs</O>` |
+| | | layer-acquired (an empty glass plate with a dashed sky-blue rim, clause 3(c)) | `Inka <O>kalise bhoobhaagaalu</O>` |
+| L13 | 1961 lo Goa alaage India lo bhaagamaindhi. | goa (the west coast in satellite colour, Goa outlined; label "Goa", tag "12th Amendment, 1962") | `<O>1961</O> lo Goa` |
+| L14 | Ye state edho First Schedule lo untundhi - ippudu 28 states, 8 union territories. | schedule (the book open at THE FIRST SCHEDULE) | `Ye state edho - <O>First Schedule</O>` |
+| | | count (top-down map, all 36 borders) | `<O>28 states, 8 UTs</O>` |
 | L15 | Paripaalana kosam raashtraalugaa vidadheesinaa - dhesham okkate, prajalu okkate. | admin-lines (state borders glow faintly as thin lines on the relief) | `Paripaalana kosam <O>raashtraalu</O>` |
 | | | one-nation (pull-out to the whole relief map, borders fade back) | `Dhesham okkate, <O>prajalu okkate</O>` |
 
 About 37 frames at about 2.2–3 s each.
 
-## Look frames (v1, 2026-11-11, in `frames/`, awaiting the user's review)
-1. **hook-map** (`frames/v1-hook-map.jpg`, code `src/article-1/HookMap.tsx`): the plaster relief of India (official outline, real elevation) on a walnut plinth, brass plates INDIA and BHARAT. It sets the map's material, light and the caption system.
-2. **tally** (`frames/v1-tally.jpg`, code `src/article-1/Tally.tsx`): the printed proceedings of 18 Sep 1949 on a desk, the camera on "Ayes : 38 / Noes : 51". Every line on the page is verbatim from paras 9.144.172–174. It sets the document world.
-3. **hall-wide (not made yet):** the 1949 Constitution Hall needs reference photos of the real hall (dome, benches, dais) before it can be built honestly. Collect 3–5 references into `research/`.
+## Frame sheet (v2, 2026-11-11): all 30 frames, awaiting the user's review
+Sheet: `frames/article-1-sheet-v2.jpg`; frames: `frames/sheet-v2/<id>.jpg`; code: `src/article-1/looks.tsx` (one entry per frame).
+Rebuild: `bash upsc-unique-ranger/scripts/sheet.sh 0.5` from the repo root.
+
+Three worlds, each reusable for later films:
+- **Map** (`src/kit/map.tsx`, `MapShot.tsx`): real terrain and seafloor, NASA Blue Marble colour, India in full colour with its neighbours dimmed, a glowing outline, DataMeet state borders, and state tiles for the "Union of States" shots.
+- **Constitution Hall** (`src/kit/hall.tsx`, `HallShot.tsx`): rebuilt from Commons photos of the Assembly (`research/constitution-hall/`). It has the round hall, dark panelling with light frames, marble column pairs, the President's dais under a carved canopy, the white jaali screens, desks in curved rows and members in khadi, without faces.
+- **Documents** (`src/kit/DocShot.tsx`): the printed Constitution, the printed debate record and wooden word blocks on a desk. Every line is verbatim.
+
+Changes from v1:
+- Captions: white with a sky-blue key phrase (user decision).
+- "Manuscript" became the printed Constitution. Faking the calligraphed original would not be honest.
+- "Veda page" became the printed record of Kala Venkata Rao's words. We do not invent a scripture page.
+- "Adopted stamp" became the record's own line "The amendment was adopted." No invented props.
+
+v1 look frames (plaster map, first tally) are kept in `frames/v1-*.jpg` for comparison.
 
 ## Open questions for the user
 1. **L5 framing.** "Ippati Andhra Pradesh lo puttina" is accurate (born in Mukkamala, elected from Madras). Keep this regional hook?

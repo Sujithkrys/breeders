@@ -1,14 +1,20 @@
 // UPSC Unique Ranger: its own Remotion root, separate from the Breeders films.
 // Studio:  npx remotion studio upsc-unique-ranger/src/index.ts --public-dir upsc-unique-ranger/public
-// Still:   see upsc-unique-ranger/README.md (Rendering)
+// Still:   bash upsc-unique-ranger/scripts/still.sh <id> <out.jpg> [scale]
+// Sheet:   bash upsc-unique-ranger/scripts/sheet.sh article-1 [scale]
 import React from "react";
-import { Still } from "remotion";
+import { AbsoluteFill, Still } from "remotion";
 import { A1HookMap } from "./article-1/HookMap";
+import { LookFrame, LOOKS } from "./article-1/looks";
 import { A1Tally } from "./article-1/Tally";
 
 export const Root: React.FC = () => (
   <>
-    <Still id="A1-hook-map" component={A1HookMap} width={1080} height={1920} />
-    <Still id="A1-tally" component={A1Tally} width={1080} height={1920} />
+    {LOOKS.map((l) => (
+      <Still key={l.id} id={`A1-${l.id}`} component={() => <AbsoluteFill><LookFrame look={l} /></AbsoluteFill>} width={1080} height={1920} />
+    ))}
+    {/* v1 look frames, kept for comparison */}
+    <Still id="A1v1-hook-map" component={A1HookMap} width={1080} height={1920} />
+    <Still id="A1v1-tally" component={A1Tally} width={1080} height={1920} />
   </>
 );
