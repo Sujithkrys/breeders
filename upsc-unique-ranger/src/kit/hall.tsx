@@ -268,7 +268,7 @@ export const OfficialsTable: React.FC<{ m: HallMats; children?: React.ReactNode 
 );
 
 /** Most members raise a hand in a show of hands; a few do not. */
-const handUp = (armsUp: number, seed: string) => (armsUp > 0 && random(`${seed}h`) < 0.92 ? armsUp : 0);
+const handUp = (armsUp: number, seed: string) => (armsUp > 0 && random(`${seed}h`) < (armsUp >= 1 ? 1.01 : 0.92) ? Math.min(1, armsUp) : 0);
 
 /** The whole hall: room, dais, rostrum, officials' table, desks; figures where `people` > 0. */
 export const Hall: React.FC<{ m: HallMats; people?: number; armsUp?: number; deskChild?: (i: number) => React.ReactNode; daisChild?: React.ReactNode; tableChild?: React.ReactNode }> = ({
