@@ -15,3 +15,13 @@ assets/fonts/
 public/applepay/site/
 
 __pycache__/
+
+# kathavitu film assets live in kathavitu/<film>/public; public/<film> are local junctions (kathavitu/link-public.cmd)
+/public/bridge
+/public/fracture
+/public/dowleswaram
+/public/kaleshwaram
+/public/polavaram
+/public/steel
+/public/humans
+/public/power
