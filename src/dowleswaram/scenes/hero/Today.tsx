@@ -185,7 +185,7 @@ const Gantry: React.FC<{ y: number; t: number }> = ({ y, t }) => {
 };
 
 export const TodayScene: React.FC<SceneProps> = ({ sa, ka, dt, t, L }) => {
-  const aerial = L?.id === "delta-wide";   // the last shot from the air: no low-water flats or loose stones
+  const aerial = L?.id === "delta-wide" || L?.id === "hook-barrage";   // the last shot from the air: no low-water flats or loose stones
   const az = 0.6, sun = sunDir(ka, az, 0.2), gr = useGround();
   const m = useMemo(() => {
     const rockSet = [sa.rock.map, sa.rock.normalMap, sa.rock.roughnessMap];

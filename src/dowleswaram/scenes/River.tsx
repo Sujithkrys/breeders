@@ -128,13 +128,24 @@ const O1852: RiverOpt = {
 const S1847 = riverScene(O1847), S1848 = riverScene(O1848), S1849 = riverScene(O1849), SFLOOD = riverScene(OFLOOD), S1850 = riverScene(O1850), S1852 = riverScene(O1852);
 const HAZE = "#D2C2A6";
 // L4 (1847): the same river as every other aerial - the four arms between the lankas, then the four planned walls
-const S1847P = riverScene({ ...O1847, planLine: true });
+const OBR: RiverOpt = { ...O1847, full: { up: 16.05, color: "#5B6E74" } };   // lankas stand above the water here
+const SBR = riverScene(OBR), S1847P = riverScene({ ...OBR, planLine: true });
 const LANKA_X = [-2390, -1385, 138];
+// the four channels from straight above (a clean map), the planned walls drawing on one channel after another
+const SMAP = riverScene({ ...OBR, planLine: true, planReveal: true, divert: true });
+const ARM_X: [string, number][] = [["Vijeswaram", -3090], ["Maddur", -1900], ["Ralli", -650], ["Dowleswaram", 1200]];
 
 export const RIVER_LOOKS: DowLook[] = [
+  // "neellanni samudramlo kalisipoyevi": the river running away downstream, toward the sea
+  { id: "river-sea", Scene: S1847, cam: cam(-800, 1500, -3600, -800, 7000, 58), az: 2.3, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
+    tags: [{ t: "To the sea, unused", at: at(-800, 21, 9000), dy: -160 }] },
   {
-    id: "branches", Scene: S1847, cam: cam(3600, 2100, 5900, -900, 700, 62), az: 2.7, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
-    label: "The Site", tags: TAGS4,
+    id: "arms-map", Scene: SMAP, cam: cam(-900, 7400, 1700, -900, 1000, 62), az: 2.3, t: 3, sky: "clear", haze: [14000 * SC, 90000 * SC], hazeColor: HAZE, glow: 0.12,
+    label: "Four channels", tags: [...ARM_X.map(([t], i) => ({ t, at: arm(t, 0.5), dy: i % 2 ? 160 : -160 })), ...LANKA_X.map((x) => ({ t: "Lanka", at: at(x, 17, 300), k: "note" as const, dy: 0 }))],
+  },
+  {
+    id: "branches", Scene: SBR, cam: cam(3600, 2100, 5900, -900, 700, 62), az: 2.7, t: 3, sky: "clear", haze: [11000 * SC, 80000 * SC], hazeColor: HAZE, glow: 0.12,
+    label: "The Site", tags: LANKA_X.map((x, i) => ({ t: "Lanka", at: at(x, 16, 700), dy: i % 2 ? 130 : -130 })),
     cap: <>Ikkada Godavari <O>naalugu paayalu</O></>,
   },
   {

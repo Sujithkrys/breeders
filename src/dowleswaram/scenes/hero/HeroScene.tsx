@@ -44,6 +44,7 @@ export type HeroOpt = {
   farBank?: number;                // a real far bank (land, palms, village, temple) where the weir ends at this x
   pondColor?: string; tailColor?: string; waterEnv?: number;   // river colour (greenish-brown Godavari) and how much sky it shows               // the near bank carried on wide (for the high views): fields and palmyras             // men standing on the crest in the flow (as in ref 03), at these x
   extra?: React.FC<SceneProps>;
+  dry?: boolean;                   // dry season: river held just below the crest, low below; the whole wall, slope and apron show, no spill
   low?: boolean;                   // low water (refs 03, 31): river just over the crest, a thin spill, the river below low
   cut?: number;
   jet?: string;                    // under-sluice jets as white broken water of this colour (close frontal look)
@@ -127,7 +128,7 @@ export const heroScene = (o: HeroOpt = {}): React.FC<SceneProps> => (props) => {
   const { sa, ka, dt, t } = props;
   const AZ = o.az ?? HERO_AZ, OPEN = o.open ?? [1, 3], crowd = o.crowd ?? true, boats = o.boats ?? "work";
   const sun = sunDir(ka, AZ, o.minEl ?? 0.12);
-  const PW = o.low ? CREST_Y + 0.05 : POND, TW = o.tw ?? (o.low ? 0.75 : TAIL), cut = o.cut, near = cut === undefined;
+  const PW = o.dry ? CREST_Y - 0.45 : o.low ? CREST_Y + 0.05 : POND, TW = o.tw ?? (o.dry ? 0.35 : o.low ? 0.75 : TAIL), cut = o.cut, near = cut === undefined;
   const plane = useMemo(() => new THREE.Plane(new THREE.Vector3(-1, 0, 0), cut ?? 1e6), [cut]);
   const wrap = (el: React.ReactNode) => near ? el : <Clip plane={plane}>{el}</Clip>;
   const gr = useGround();
@@ -215,12 +216,12 @@ export const heroScene = (o: HeroOpt = {}): React.FC<SceneProps> => (props) => {
         {near ? <RealWater a={ka} y={TW} x0={0.5} x1={400} z0={US_D * 0.6} z1={3000} t={t} sun={sun} color={o.tailColor ?? "#5A5A48"} distortion={1.3} size={1.2} speed={1.1} /> : null}
       </Matt>
       {/* over the crest, down the slope in standing waves, the white tail: near stretch alive, far stretch textured */}
-      {o.low ? <ThinSpill x0={FAR_X} x1={-0.6} t={t} /> : <>
+      {o.dry ? null : o.low ? <ThinSpill x0={FAR_X} x1={-0.6} t={t} /> : <>
       <Sheet x0={NEAR_X} x1={-0.6} dx={0.3} t={t} />
       <Sheet x0={FAR_X} x1={NEAR_X} dx={4} t={t} live={false} seed={3} />
       </>}
       <Rocks pts={apronRocks} m={m.talus} seed={31} flat={0.8} />
-      {o.low ? <ToeFoam x0={-400} x1={-0.6} dx={0.8} t={t} len={2.5} y={TW + 0.04} heave={0.25} tile={3} stretch={0.8} opacity={0.5} streak za={TOE_Z - 0.3} zl={TOE_Z + 0.6} /> : <>
+      {o.dry ? null : o.low ? <ToeFoam x0={-400} x1={-0.6} dx={0.8} t={t} len={2.5} y={TW + 0.04} heave={0.25} tile={3} stretch={0.8} opacity={0.5} streak za={TOE_Z - 0.3} zl={TOE_Z + 0.6} /> : <>
       <ToeFoam x0={-160} x1={-0.6} dx={0.5} t={t} len={12} tile={o.foamTile ?? 6} stretch={o.foamTile ? 0.8 : 1} streak={!!o.foamTile} opacity={o.foamTile ? 0.6 : 1} />
       <ToeFoam x0={FAR_X} x1={-160} dx={6} t={t} live={false} seed={2} len={10} />
       <Spray x0={o.spray?.[0] ?? -30} x1={o.spray?.[1] ?? -1.5} step={2.4} t={t} size={0.045} n={110} />

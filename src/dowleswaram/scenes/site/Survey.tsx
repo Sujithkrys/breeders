@@ -51,10 +51,10 @@ export const SurveyScene: React.FC<SceneProps> = ({ sa, ka, dt, cam, t }) => {
   const party = useMemo<ManP[]>(() => [
     // the observer at the eyepiece, looking straight down the telescope (his head turned square to it at the look's moment)
     { a: "idle", at: [-1.72, sandH(-1.72, 0.08), 0.08], ry: -Math.PI / 2, seed: 10, phase: 0.0769 - kOf(10) * 0.37, s: 0.97, tint: { turban: "#F0EAE0" } },
-    { a: "idle", at: [-4.5, sandH(-4.5, -1.0), -1.0], ry: 1.2, seed: 3, phase: 0.4, tint: { turban: "#D8CFC0", dhoti: "#F2E8DA" } },
+    { a: "hammer", at: [-4.5, sandH(-4.5, -1.0), -1.0], ry: 1.2, seed: 3, phase: 0.4, tint: { turban: "#D8CFC0", dhoti: "#F2E8DA" } },
     { a: "idle", at: [-15.2, sandH(-15.2, 0.45), 0.45], ry: Math.PI / 2 + 0.25, seed: 4, phase: 0.2 },
     { a: "walk", at: [-7.5, sandH(-7.5, -1.6), -1.6], ry: -Math.PI / 2 - 0.08, seed: 6, phase: 0.3, tint: { turban: "#8E2A22" } },
-    { a: "idle", at: [-21.5, sandH(-21.5, -0.5), -0.5], ry: Math.PI / 2 + 0.6, seed: 8, phase: 0.7 },
+    { a: "hammer", at: [-21.5, sandH(-21.5, -0.5), -0.5], ry: Math.PI / 2 + 0.6, seed: 8, phase: 0.7 },
   ], []);
   return (
     <>

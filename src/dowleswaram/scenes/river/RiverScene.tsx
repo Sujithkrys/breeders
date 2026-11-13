@@ -135,11 +135,54 @@ const FullWater: React.FC<{ s: RiverStage; ka: SceneProps["ka"]; t: number; f: N
     geo.computeVertexNormals();
     const n1 = ka.normals.clone(); n1.wrapS = n1.wrapT = THREE.RepeatWrapping; n1.repeat.set(120000 / 40, 120000 / 40); n1.needsUpdate = true;
     const k = f.ripple ?? 0.3;
-    const mat = new THREE.MeshStandardMaterial({ color: f.color, roughness: f.rough ?? 0.22, metalness: 0, normalMap: n1, normalScale: new THREE.Vector2(k, k), envMapIntensity: 1.0 });
+    const mat = new THREE.MeshStandardMaterial({ color: f.color, roughness: f.rough ?? 0.34, metalness: 0, normalMap: n1, normalScale: new THREE.Vector2(k, k), envMapIntensity: 1.0 });
     return { geo, mat, n1 };
   }, [s, ka]);
-  n1.offset.set(0, -t * 0.012);
+  n1.offset.set(0.004 * t, -t * (f.up > 17 ? 0.09 : 0.06));   // the current runs downstream (+z), visibly; faster in flood
   return <mesh geometry={geo} material={mat} renderOrder={1} receiveShadow />;
+};
+
+// the river flowing (aerials): pale foam streaks riding the current downstream (+z) over the whole river, fading in and
+// out as they travel; with surf, white water tumbling off the anicut line and drifting away below it. All driven by t.
+export const closedArm = (t: number) => Math.max(-1, Math.min(3, Math.floor((t - 0.5) / 0.62)));
+const Flow: React.FC<{ s: RiverStage; t: number; f: NonNullable<RiverOpt["full"]>; surf: boolean; divert?: boolean }> = ({ s, t, f, surf, divert }) => {
+  const { im, seeds, lineZ, N, M } = useMemo(() => {
+    const ends = Object.values(s.lay.arms).flat().sort((a, b) => a[0] - b[0]);
+    const lineZ = (x: number) => { if (x <= ends[0][0]) return ends[0][1]; for (let i = 1; i < ends.length; i++) if (x <= ends[i][0]) { const [a, b] = [ends[i - 1], ends[i]]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0] || 1); } return ends[ends.length - 1][1]; };
+    const arms = Object.values(s.lay.arms), R = rnd(41), N = 1400, M = surf ? 900 : 0, seeds: number[][] = [];
+    for (let i = 0; i < N; i++) seeds.push([-7000 + R() * 14000, -6000 + R() * 15000, R(), 0.6 + R() * 0.8, R()]);
+    for (let i = 0; i < M; i++) { const [a, b] = arms[i % arms.length], k = R(); seeds.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, R(), 0.6 + R() * 0.8, R()]); }
+    const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({ color: "#F4F1EA", transparent: true, opacity: 0.2, depthWrite: false });
+    const im = new THREE.InstancedMesh(g, mat, N + M); im.frustumCulled = false; im.renderOrder = 2;
+    return { im, seeds, lineZ, N, M };
+  }, [s, surf]);
+  const o = new THREE.Object3D(), span = 15000, armL = Object.values(s.lay.arms), ca = divert ? closedArm(t) : -1, box = ca >= 0 ? armL[ca] : null;
+  seeds.forEach(([x, z, ph, sp, w], i) => {
+    let px: number, pz: number, k: number, len: number, wid: number;
+    if (i < N) {   // current streaks: travel downstream at ~40 units/s, wrap round, fade at both ends of their run
+      const run = ((ph * span + t * 40 * sp) % span); pz = -6000 + ((z + 6000 + run) % span); px = x + 30 * Math.sin(pz * 0.002 + w * 6);
+      k = Math.sin(Math.PI * ((ph + t * 0.05 * sp) % 1)); len = 160 + 220 * w; wid = 4 + 6 * sp;
+    } else {       // spill: off the line, sliding 0..320 units below it, shrinking as it goes
+      const life = (ph + t * 0.35 * sp) % 1; px = x + (w - 0.5) * 20; pz = lineZ(x) + 30 + life * 320; k = 1 - life; len = 40 + 70 * w; wid = 16 + 18 * sp;
+    }
+    // diversion: no current in the closed channel between its temporary dam and the line (the river goes round)
+    const shut = box && px > Math.min(box[0][0], box[1][0]) - 60 && px < Math.max(box[0][0], box[1][0]) + 60 && pz > lineZ(px) - 900 && pz < lineZ(px) + 700;
+    const y = Y(pz < lineZ(px) + 20 ? f.up : f.down ?? f.up) + (shut ? -50 : 0.35);
+    o.position.set(px, y, pz); o.scale.set(wid * (0.3 + 0.7 * k), 1, len * (0.2 + 0.8 * k)); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+  });
+  im.instanceMatrix.needsUpdate = true;
+  return <primitive object={im} />;
+};
+
+const DivertDams: React.FC<{ s: RiverStage; t: number; lvl: number }> = ({ s, t, lvl }) => {
+  const meshes = useMemo(() => Object.values(s.lay.arms).map(([a, b]) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) + 160, m = new THREE.Mesh(new THREE.BoxGeometry(L, 1, 70), new THREE.MeshStandardMaterial({ color: "#B4855A", roughness: 1, emissive: "#6A3A14", emissiveIntensity: 0.25 }));
+    m.position.set((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2 - 420); m.rotation.y = -Math.atan2(dz, dx); return m;
+  }), [s]);
+  const ca = closedArm(t);
+  meshes.forEach((m, k) => { m.visible = k === ca; m.position.y = Y(lvl) + 1.2; m.scale.set(1, 6, 2.2); });
+  return <>{meshes.map((m, k) => <primitive key={k} object={m} />)}</>;
 };
 
 // ---------------------------------------------------------------- the anicut (1852 section), per arm and stage
@@ -460,7 +503,7 @@ const SluiceBlock: React.FC<{ at: P2; len: number; dep: number; ry: number; hf: 
 export type RiverOpt = {
   stage: Stage; az?: number; sun?: number; exposure?: number; span?: number;
   rail?: number; railWagons?: boolean; spur?: P2[]; camps?: { at: P2; n: number; ry?: number; spread?: number }[]; kilns?: P2[]; heaps?: [number, number, number][];
-  crowds?: Crowd[]; families?: boolean; boats?: Boat[]; pegs?: boolean; planLine?: boolean; band?: boolean; surf?: boolean; wellsAt?: { arm: string; f0: number; f1: number }[]; frames?: P2[];
+  crowds?: Crowd[]; families?: boolean; boats?: Boat[]; pegs?: boolean; planLine?: boolean; band?: boolean; surf?: boolean; planReveal?: boolean; divert?: boolean; wellsAt?: { arm: string; f0: number; f1: number }[]; frames?: P2[];   // planReveal: the planned walls draw on arm by arm with t (0.6 -> 2.8)
   sluices?: { at: P2; len: number; dep: number; ry: number }[]; smokeAt?: P2[]; quarryWork?: boolean;
   // full river: one water surface across the whole bed (only lankas and banks stand above it); [upstream, downstream]
   // levels in m ASL, split at the anicut line; colour and roughness for the season
@@ -523,7 +566,7 @@ export const riverScene = (o: RiverOpt): React.FC<SceneProps> => ({ ka, dt, cam,
       {s ? (
         <group scale={SC}>
           <Terrain s={s} />
-          {o.full ? <FullWater s={s} ka={ka} t={t} f={o.full} /> : <Water s={s} ka={ka} t={t} />}
+          {o.full ? <><FullWater s={s} ka={ka} t={t} f={o.full} />{o.planReveal && !o.divert ? null : <Flow s={s} t={t} f={o.full} surf={!!o.surf} divert={!!o.divert} />}{o.divert ? <DivertDams s={s} t={t} lvl={o.full.up} /> : null}</> : <Water s={s} ka={ka} t={t} />}
           <Walls s={s} dt={dt} />
           <Dams s={s} dt={dt} hf={hf} />
           <Trees s={s} hf={hf} wl={o.full?.up} />
@@ -539,7 +582,7 @@ export const riverScene = (o: RiverOpt): React.FC<SceneProps> => ({ ka, dt, cam,
           {o.crowds ? <People crowds={o.crowds} t={t} hf={hf} families={!!o.families} /> : null}
           {o.boats ? <Boats list={o.boats} level={wf} t={t} /> : null}
           </>}
-          {pegs ? <primitive object={pegs} /> : null}
+          {pegs ? (() => { if (o.planReveal) { const n = (pegs as THREE.InstancedMesh & { _n?: number }); n._n ??= n.count; n.count = Math.round(n._n * Math.max(0, Math.min(1, (t - 0.6) / 2.2))); } return <primitive object={pegs} />; })() : null}
           {o.full ? null : <>
           {limeLine ? <mesh geometry={limeLine} material={new THREE.MeshStandardMaterial({ color: "#F2EDE2", roughness: 0.9 })} /> : null}
           {wells ? <primitive object={wells} /> : null}

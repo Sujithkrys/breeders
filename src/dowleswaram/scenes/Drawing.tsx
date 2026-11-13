@@ -12,7 +12,17 @@ const o = siteOffsets(1), X1 = GAP.x0 + GAP.len;
 const add = (a: [number, number, number], b: [number, number, number]): [number, number, number] => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
 export const DRAWING_LOOKS: DowLook[] = [
+    // "Cotton dora nethruthvamlo 1847 lo start": close on the 1847 plan itself, who and when
   {
+    id: "cotton-sheet", Scene: TableScene, cam: [9, 13, 13, 0, 0.3, -7, 30, 0.35], t: 2, glow: 0.2, label: "1847",
+    tags: [{ t: "Engineer: Arthur Cotton", at: [0, 0.3, -7], dy: -200 }, { t: "Work starts: 1847", at: [0, 0.3, -7], k: "note", dy: -130 }],
+  },
+  // "neellani aapi, mattam penchi, kaaluvalloki - idhe plan": the section rising out of the drawing, the plan in three words
+  {
+    id: "plan-lift", Scene: LiftScene, cam: [-2.5, 22, 43, 3.5, -2.2, 10.5, 34, 0.4], t: 2.1, glow: 0.35, label: "The plan",
+    tags: [{ t: "Hold the river", at: [3.5, 2, 6], dy: -230 }, { t: "Raise the level", at: [3.5, 2, 6], dy: -160 }, { t: "Into the canals", at: [3.5, 2, 6], dy: -90 }],
+  },
+{
     id: "drawing-table", Scene: TableScene, cam: [23, 24, 29, 1, 0.5, -5, 32, 0.45], t: 2, glow: 0.2,
     label: "1847 plan", cap: <>Adhi kooda <O>1800s</O> lo!</>,
   },

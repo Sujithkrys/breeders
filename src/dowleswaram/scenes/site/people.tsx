@@ -440,7 +440,7 @@ const stoneGeo = (() => { const g = new THREE.IcosahedronGeometry(0.12, 3); cons
 // travel along his facing (metres) at time t, with the same per-man variation the component uses
 export function labourerTravel(action: Action, t: number, phase = 0, speed = 1, seed = 0) {
   const k = fr(Math.sin(seed * 12.9898 + 4.1) * 43758.5453);
-  return motion(action, { t, ph: phase + k * 0.37, spd: speed * (0.95 + 0.1 * k), amp: 0.9 + 0.2 * k, k }).travel;
+  return motion(action, { t, ph: phase + k * 0.37, spd: speed * (0.8 + 0.4 * k), amp: 0.9 + 0.2 * k, k }).travel;
 }
 const TURBANS = [null, "#8E2A22", "#C4682C", "#A8442E", "#D8CFC0", "#7A4A30"] as (string | null)[];
 const DHOTIS = ["#FFFFFF", "#F2E8DA", "#E2D3BE", "#FFF6EA", "#D8C6AE"];
@@ -465,7 +465,7 @@ export const Men: React.FC<{ list: ManP[]; t: number; w: WorkMats }> = ({ list, 
   useEffect(() => { if (men) { advance(performance.now()); requestAnimationFrame(() => continueRender(handle)); } }, [men, handle, advance]);
   if (!men) return null;
   return <>{list.map((q, i) => {
-    const man = men[i], k = kOf(q.seed), spd = (q.speed ?? 1) * (0.95 + 0.1 * k), ph = (q.phase ?? 0) + k * 0.37;
+    const man = men[i], k = kOf(q.seed), spd = (q.speed ?? 1) * (0.8 + 0.4 * k)   /* wide natural spread: nobody moves in step */, ph = (q.phase ?? 0) + k * 0.37;
     const d0 = motion(q.a, { t: T0, ph, spd, amp: 0.9 + 0.2 * k, k }).travel;
     const { P, travel, tools } = motion(q.a, { t, ph, spd, amp: 0.9 + 0.2 * k, k });
     applyPose(man, P);

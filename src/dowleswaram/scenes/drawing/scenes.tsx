@@ -10,6 +10,7 @@
 // the exploded scene is in metres.
 import React, { useMemo } from "react";
 import * as THREE from "three";
+import { rnd } from "../../../steel/kit";
 import { SceneProps } from "../../kit";
 import { CREST_Y, WELL_DEPTH, Z_CREST, Z_TOE, slopeY, useAnicutMats } from "../section/anicut";
 import { limeMat, stoneMat } from "../section/mats";
@@ -98,7 +99,22 @@ const Standing: React.FC<SceneProps & { alpha: number; solid: number; ghost: num
   return sink > 0 ? <Clip plane={plane}>{body}</Clip> : body;
 };
 
-export const TableScene: React.FC<SceneProps> = (p) => <Desk {...p} plan lay={{ roll: [10, -29, 0.05], ink: [-10, -18], pen: [20, 10] }} />;
+// dust drifting through the lamplight over the desk (the table shot's life; everything is a function of t)
+const Motes: React.FC<{ t: number }> = ({ t }) => {
+  const { im, seeds } = React.useMemo(() => {
+    const R = rnd(77), seeds = Array.from({ length: 260 }, () => [R(), R(), R(), R()]);
+    const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial({ color: "#FFF4DC", transparent: true, opacity: 0.55, depthWrite: false }), seeds.length);
+    im.frustumCulled = false; return { im, seeds };
+  }, []);
+  const o = new THREE.Object3D();
+  seeds.forEach(([a, b, c, d], i) => {
+    const x = -22 + a * 44 + 3 * Math.sin(t * 0.35 + d * 9), z = -30 + b * 50 + 2 * Math.cos(t * 0.3 + a * 7), y = 2 + ((c * 26 + t * (0.6 + d)) % 26);
+    o.position.set(x, y, z); o.scale.setScalar(0.035 + 0.05 * d); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+  });
+  im.instanceMatrix.needsUpdate = true;
+  return <primitive object={im} />;
+};
+export const TableScene: React.FC<SceneProps> = (p) => <><Desk {...p} plan lay={{ roll: [10, -29, 0.05], ink: [-10, -18], pen: [20, 10] }} /><Motes t={p.t} /></>;
 
 export const LiftScene: React.FC<SceneProps> = (p) => {
   const { t } = p;

@@ -21,6 +21,7 @@ import { APRON_END, COURSES, CREST_Y, SHAPES, WELL_DEPTH, Z_CREST, Z_TOE, apronY
 import { hook, masonryMat, stoneMat, strataSand } from "../section/mats";
 import { Blocks, BrickStack, DimLine, EdgeLine, Fill, GlowLine, P2, P3, Rocks, RubbleFace, faceX, poly, ringGeo } from "../section/parts";
 import { POND, Sheet, TAIL, ToeFoam } from "./water";
+const DRY_POND = 3.05;   // just below the finished crest: water held back, not going over
 import { CANAL, SUMP, CH0, DRAIN_Z, CH1, FAR1, FARB, W0, XB, XS, ZD, ZU, islandX, onLanka, workD, Fronts, LN, NW, PIT, R0, RI, ROWS, S, SEC, WATER, bedH, chX, clipY, fronts, groundH, pitH, ss, yRange } from "./world";
 
 const BLEN: [number, number] = [0.6, 1.0];
@@ -165,7 +166,8 @@ const HeadBasketLike: React.FC<{ m: THREE.Material; fill?: THREE.Material }> = (
 );
 
 // ---------- the scene ----------
-export const buildScene = (stage: number): React.FC<SceneProps> => {
+// dry: the finished work in the dry season - the pool held below the crest, nothing over the top, the stone all showing
+export const buildScene = (stage: number, dry = false): React.FC<SceneProps> => {
   const Comp: React.FC<SceneProps> = ({ sa, ka, dt, cam, t, L }) => {
     const s = stage, f = useMemo(() => fronts(s), []);
     const cut = false, done = s >= 7.95;
@@ -463,15 +465,15 @@ export const buildScene = (stage: number): React.FC<SceneProps> => {
           <FlowRibbon pts={Array.from({ length: 12 }, (_, i) => { const z = -300 + i * 50; return [330 + 20 * Math.sin(i * 0.7), z] as [number, number]; })} y={WATER + 0.01} w={60} t={t} speed={0.8} lines={0.2} lace={0.0} seed={7} />
           {s < 6.8 ? <><Model name="dowleswaram/models/country_boat" force L={9} p={[22, WATER - 0.4, -34]} ry={1.62} /><Model name="dowleswaram/models/country_boat" force L={8} p={[81, WATER - 0.4, 34]} ry={0.05} /></> : null}
         </> : <>
-          <RealWater a={ka} y={POND} z0={-6000} z1={-1.0} x0={-6000} x1={6000} t={t} sun={sun} color="#566A70" distortion={1.0} size={0.7} speed={0.35} />
-          <Sheet x0={XS} x1={LN + 40} dx={0.5} t={t} seed={1} />
+          <RealWater a={ka} y={dry ? DRY_POND : POND} z0={-6000} z1={-1.0} x0={-6000} x1={6000} t={t} sun={sun} color="#566A70" distortion={1.0} size={0.7} speed={0.35} />
+          {dry ? null : <><Sheet x0={XS} x1={LN + 40} dx={0.5} t={t} seed={1} />
           <Sheet x0={LN + 40} x1={FAR1 - 5} dx={2.5} t={t} live={false} seed={2} />
-          <ToeFoam x0={XS} x1={FAR1 - 5} dx={1.2} t={t} len={8} seed={1} opacity={0.5} />
+          <ToeFoam x0={XS} x1={FAR1 - 5} dx={1.2} t={t} len={8} seed={1} opacity={0.5} /></>}
           <group position={[0, -0.55, 0]}><Staged pts={SHAPES.apron} x0={X0} X={FAR1 - 5} m={A.rock} /></group>
-          <ShapeWater a={ka} y={TAIL} outline={[[-6000, Z_TOE + 0.6], [6000, Z_TOE + 0.6], [6000, 6000], [-6000, 6000]]} t={t} color="#5E6E70" distortion={1.6} size={1.1} speed={1.4} env={0.35} rough={0.4} />
-          <Plume p={[20, TAIL + 0.4, Z_TOE + 3]} t={t} n={50} rise={2.2} spread={60} size={3} life={5} wind={[0, 0.3, 2.2]} color="#FFF0DA" opacity={0.12} seed={21} />
-          <Model name="dowleswaram/models/country_boat" force L={10} p={[34, POND - 0.45, -26]} ry={0.25} />
-          <Model name="dowleswaram/models/country_boat" force L={9} p={[150, POND - 0.45, -70]} ry={-0.3} />
+          <ShapeWater a={ka} y={dry ? TAIL - 0.6 : TAIL} outline={[[-6000, Z_TOE + 0.6], [6000, Z_TOE + 0.6], [6000, 6000], [-6000, 6000]]} t={t} color="#5E6E70" distortion={1.6} size={1.1} speed={1.4} env={0.35} rough={0.4} />
+          {dry ? null : <Plume p={[20, TAIL + 0.4, Z_TOE + 3]} t={t} n={50} rise={2.2} spread={60} size={3} life={5} wind={[0, 0.3, 2.2]} color="#FFF0DA" opacity={0.12} seed={21} />}
+          <Model name="dowleswaram/models/country_boat" force L={10} p={[34, (dry ? DRY_POND : POND) - 0.45, -26]} ry={0.25} />
+          <Model name="dowleswaram/models/country_boat" force L={9} p={[150, (dry ? DRY_POND : POND) - 0.45, -70]} ry={-0.3} />
         </>}
 
         {/* the far bank: palmyras and trees in the haze; kans grass on the bars; birds; dust off the works */}

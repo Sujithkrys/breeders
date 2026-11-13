@@ -137,4 +137,7 @@ export type DowLook = {
   label?: string; tags?: Tg[]; cap?: React.ReactNode; haze?: [number, number]; hazeColor?: string; glow?: number; u?: number;
   // build-progress tracker under the label: year text + fraction of the anicut built (0..1)
   progress?: { year: string; k: number };
+  // a continuous shot: the camera along a path, and tags that change with the scene clock t
+  camFn?: (t: number) => number[]; tagsFn?: (t: number) => Tg[];
+  overlay?: React.ReactNode;   // extra 2D overlay (parts list, fact bar, gauges)
 };

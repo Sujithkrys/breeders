@@ -91,7 +91,7 @@ export const FieldScene: React.FC<SceneProps & { wet: boolean }> = ({ ka, dt, t,
           <Model name="dowleswaram/models/country_boat" force L={11} p={[-7, CANAL_W - 0.4, ZC]} ry={0} />
           <mesh position={[-7.4, CANAL_W + 3.0, ZC]} material={m.mast} castShadow><cylinderGeometry args={[0.07, 0.09, 6, 8]} /></mesh>
           <mesh position={[-7.3, CANAL_W + 1.3, ZC]} rotation={[0, 0.3, 0]} material={m.sail} castShadow><shapeGeometry args={[sail]} /></mesh>
-          <Labourer action="dig" p={[CX - 2.5, fieldH(CX - 2.5, oz + 0.9, true), oz + 0.9]} ry={1.35} t={t} seed={3} tint={{ dhoti: "#E9E2D0", turban: "#B5462E" }} />
+          <Labourer action="carry" p={[CX - 2.5, fieldH(CX - 2.5, oz + 0.9, true), oz + 0.9]} ry={1.35} t={t} seed={3} tint={{ dhoti: "#E9E2D0", turban: "#B5462E" }} />
           <Labourer action="dig" prop={false} p={[2.9, 0, -6.4]} ry={-2.3} t={t} phase={0.4} seed={8} tint={{ dhoti: "#D9C9A6", turban: "#E3D9C3" }} />
           <Labourer action="carry" p={[CX + 1.75, fieldH(CX + 1.75, -24, true), -24]} ry={0} t={t} seed={12} />
         </>
@@ -101,7 +101,7 @@ export const FieldScene: React.FC<SceneProps & { wet: boolean }> = ({ ka, dt, t,
           <Blades at={P.mid} hue={[0.09, 0.12]} sat={0.4} lum={[0.34, 0.48]} n={7} w={0.035} bend={0.14} spread={0.14} seed={8} />
           <Blades at={P.grass} hue={[0.1, 0.14]} sat={0.42} lum={[0.4, 0.56]} n={9} w={0.025} bend={0.6} spread={0.18} seed={5} />
           <Plough p={[0.25, fieldH(0.25, 0.4, false) + 0.02, 0.4]} ry={0.55} />
-          <Labourer action="idle" p={[CX - 1.75, fieldH(CX - 1.75, Z0, false), Z0]} ry={Math.PI - 0.4} t={t} seed={5} tint={{ dhoti: "#D8CDB6", turban: "#C9BFA8" }} />
+          <Labourer action="dig" p={[CX - 1.75, fieldH(CX - 1.75, Z0, false), Z0]} ry={Math.PI - 0.4} t={t} seed={5} tint={{ dhoti: "#D8CDB6", turban: "#C9BFA8" }} />
         </>
       )}
     </>

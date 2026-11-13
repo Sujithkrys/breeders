@@ -9,6 +9,9 @@ import { CanalScene, FamineScene, FIELD_CAM } from "./delta/FieldScene";
 import { TodayScene, px as todayPx } from "./hero/Today";
 
 export const DELTA_LOOKS: DowLook[] = [
+  // "Enduku? ...samudramlo kalisipoyevi, deltalo karuvu": the dry delta field before the anicut, the river water lost
+  { id: "famine-why", Scene: FamineScene, cam: FIELD_CAM, t: 3, sky: "clear", haze: [25, 520], hazeColor: "#E4D3B0", glow: 0.08, label: "Before 1847",
+    tags: [{ t: "River water lost to the sea", at: [-7, 0.3, -34], dx: -30, dy: -190 }, { t: "fields dry, famine (1832-33)", at: [-7, 0.3, -34], k: "note", dx: -30, dy: -120 }] },
   {
     id: "famine-1830s", Scene: FamineScene, cam: FIELD_CAM, t: 3, sky: "clear", haze: [25, 520], hazeColor: "#E4D3B0", glow: 0.08,
     label: "1830s", cap: <>Okappudu <O>karuvutho</O> alladina jilla</>,
@@ -25,6 +28,5 @@ export const DELTA_LOOKS: DowLook[] = [
   {
     id: "delta-wide", Scene: TodayScene, cam: [95, 62, 75, -420, 0, -70, 50, 0], t: 3, sky: "cloud", haze: [900, 8000], hazeColor: "#E6B88A", glow: 0.14,
     label: "2026", cap: <>Godavari delta ni <O>annapurna</O> chesindhi</>,
-    tags: [{ t: "Sir Arthur Cotton Barrage", at: [todayPx(16), 22, -30], dx: 0, dy: -170 }],
   },
 ];
