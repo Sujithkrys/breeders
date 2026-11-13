@@ -2,6 +2,8 @@
 
 All kathavitu explainer films live here: code, assets (GLBs, textures, voice), scripts, research and references. The rest of the Breeders repo is untouched.
 
+**How we make them (pipeline, 3D assets, code):** [HOW-WE-MAKE-THE-FILMS.md](HOW-WE-MAKE-THE-FILMS.md)
+
 | folder | film | inside |
 |---|---|---|
 | `bridge/` | Samudram lo bridge ela kadataaru? (sea bridge) | `src` (BridgeFilm, BridgeLooks, timeline.gen.ts), `public` (GLBs, voice) |
@@ -15,6 +17,7 @@ All kathavitu explainer films live here: code, assets (GLBs, textures, voice), s
 | `power/` | Who runs India | `src`, `public` |
 | `scripts/` | render, look, timeline, VO and audio scripts (`bridge-*`, `dow-*`, `kal-*`, `pol-*`, `steel-*`, `motor-*`, `plate-*`) | |
 | `references/viral-explainers/` | viral explainer reference reels | |
+| `tools/meshy/` | GLB optimiser (conv.sh) and the code rig for the Dowleswaram labourer | |
 
 ## Setup after a clone (Windows)
 

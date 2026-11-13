@@ -15,7 +15,7 @@ bash kathavitu/scripts/dow-pub.sh
 # build the project ONCE (the public folder is copied once, not per chunk: saves disk space and ~25 s a chunk)
 B=D:/render/dow/bundle-film; rm -rf $B
 npx remotion bundle kathavitu/dowleswaram/src/entry.ts --public-dir=D:/render/dow/pubslim --out-dir=$B > $W/bundle.log 2>&1 || { echo "bundle failed"; tail -5 $W/bundle.log; exit 1; }
-N=$(python -c "import re;print(round(float(re.search(r'FILM_SECONDS = ([0-9.]+)',open('${TL:-src/dowleswaram/timeline.gen.ts}').read()).group(1))*${FPS:-30}))")
+N=$(python -c "import re;print(round(float(re.search(r'FILM_SECONDS = ([0-9.]+)',open('${TL:-kathavitu/dowleswaram/src/timeline.gen.ts}').read()).group(1))*${FPS:-30}))")
 echo "frames: $N"
 STEP=300; A=0; : > $W/list.txt
 while [ $A -lt $N ]; do
@@ -44,7 +44,7 @@ print(blank + frozen, blank, frozen)")
 done
 ffmpeg -v error -y -f concat -safe 0 -i $W/list.txt -c copy $W/video.mp4 || exit 1
 # the voice (timing.ts VO_FILE), loudness-normalised to -16 LUFS; the picture runs on past it (the held last image)
-VO=public/$(python -c "import re;print(re.search(r'VO_FILE[^\"]*\"([^\"]+)\"',open('${TL:-src/dowleswaram/timeline.gen.ts}').read()).group(1))")
+VO=public/$(python -c "import re;print(re.search(r'VO_FILE[^\"]*\"([^\"]+)\"',open('${TL:-kathavitu/dowleswaram/src/timeline.gen.ts}').read()).group(1))")
 if [ -f "$VO" ]; then
   ffmpeg -v error -y -i $W/video.mp4 -i "$VO" -map 0:v -map 1:a -c:v copy -af "loudnorm=I=-16:TP=-1.5:LRA=11,apad" -c:a aac -b:a 192k -ar 48000 -t $(python -c "print($N/${FPS:-30})") "$OUT" || exit 1
 else cp $W/video.mp4 "$OUT"; fi
