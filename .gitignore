@@ -18,3 +18,6 @@ __pycache__/
 
 # Full-quality film renders are over GitHub's 100 MB limit; the repo keeps the *-repo.mp4 copy
 upsc-unique-ranger/films/*/video/*-film.mp4
+
+# Oracle render box settings (written by oracle-setup.sh)
+.render-env

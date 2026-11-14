@@ -5,9 +5,12 @@
 # Output: upsc-unique-ranger/films/article-1/video/article-1-film.mp4 (1080x1920, 30 fps, silent)
 set -euo pipefail
 comp="${COMP:-A1-Film}"; total="${TOTAL:-2745}"; size=300; conc="${CONC:-3}"
-work=/tmp/upsc-film; out="upsc-unique-ranger/films/article-1/video"
+work="${WORK:-/tmp/upsc-film}"; out="${OUT:-upsc-unique-ranger/films/article-1/video}"
 mkdir -p "$work" "$out"
-browser=""; for b in /opt/pw-browsers/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell; do [ -x "$b" ] && browser="--browser-executable=$b"; done
+# Browser: $BROWSER_EXECUTABLE if set (Oracle/ARM setup sets it), else the cloud container's, else Remotion's own.
+browser=""
+if [ -n "${BROWSER_EXECUTABLE:-}" ]; then browser="--browser-executable=$BROWSER_EXECUTABLE"
+else for b in /opt/pw-browsers/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell; do [ -x "$b" ] && browser="--browser-executable=$b"; done; fi
 echo "bundling"; npx remotion bundle upsc-unique-ranger/src/index.ts --public-dir upsc-unique-ranger/public --out-dir "$work/bundle" > "$work/bundle.log" 2>&1
 : > "$work/list.txt"
 for ((a = 0; a < total; a += size)); do
