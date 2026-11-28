@@ -25,6 +25,10 @@ export type TileSpec = {
   highlight?: string[];
   base?: boolean; // dark stone base plate under India
   liftStates?: number; liftUts?: number;
+  /** second highlight colour group (warm sides) */
+  highlight2?: string[];
+  /** stretch tiles taller (1 = normal); the top rises, the base stays */
+  scaleY?: number;
   /** per-tile lift, for animation (added to the other lifts) */
   liftFn?: (name: string, ut: boolean, index: number) => number;
   seamOpacity?: number;
@@ -41,6 +45,8 @@ export type MapShotSpec = {
   sun?: [number, number, number]; sunIntensity?: number; exposure?: number;
   bg?: string; fog?: [number, number];
   hideTerrain?: boolean; water?: boolean;
+  /** extra draped line sets (e.g. constituency boundaries), in the same projected coordinates as states.json */
+  lines?: { rings: [number, number][][]; color: string; width: number; opacity: number; glow?: boolean }[];
   /** cloud opacity (0 = none); sky = horizon dome (terrain shots) */
   clouds?: number; sky?: boolean;
   tiles?: TileSpec;
@@ -53,6 +59,7 @@ const Tiles: React.FC<{ d: MapData; spec: TileSpec; look: Look }> = ({ d, spec, 
   const top = useMemo(() => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }), [tex]);
   const side = useMemo(() => new THREE.MeshStandardMaterial({ color: "#E6DFD0", roughness: 0.8 }), []);
   const hiSide = useMemo(() => new THREE.MeshStandardMaterial({ color: "#5CC8FF", roughness: 0.6, emissive: "#1C6C99", emissiveIntensity: 0.6 }), []);
+  const hiSide2 = useMemo(() => new THREE.MeshStandardMaterial({ color: "#FFB35C", roughness: 0.6, emissive: "#995A1C", emissiveIntensity: 0.6 }), []);
   const depth = spec.depth ?? 0.4;
   const list = d.meta.states.filter((s) => spec.which === "all" ? true : spec.which === "states" ? !s.ut : spec.which === "uts" ? s.ut : spec.which.includes(s.name));
   const geos = useMemo(() => list.map((s) => {
@@ -83,12 +90,13 @@ const Tiles: React.FC<{ d: MapData; spec: TileSpec; look: Look }> = ({ d, spec, 
       {spec.seams ? <DrapedSeams d={d} color={spec.seams} opacity={spec.seamOpacity ?? 1} /> : null}
       {geos.map(({ s, g }, i) => {
         const lift = (spec.lift?.[s.name] ?? 0) + (spec.liftAll ?? 0) + (s.ut ? spec.liftUts ?? 0 : spec.liftStates ?? 0) + (spec.liftFn?.(s.name, s.ut, i) ?? 0);
-        const hi = spec.highlight?.includes(s.name);
+        const hi = spec.highlight?.includes(s.name), hi2 = spec.highlight2?.includes(s.name);
         const [cx, cz] = toWorld(d, s.label);
         const k = spec.gap ?? 0.972; // small gaps so every state reads as its own tile
+        const sy = spec.scaleY ?? 1;
         return (
-          <group key={s.name} position={[cx * (1 - k), lift, cz * (1 - k)]} scale={[k, 1, k]}>
-            <mesh geometry={g} material={[top, hi ? hiSide : side]} castShadow receiveShadow />
+          <group key={s.name} position={[cx * (1 - k), lift + depth * (sy - 1), cz * (1 - k)]} scale={[k, sy, k]}>
+            <mesh geometry={g} material={[top, hi ? hiSide : hi2 ? hiSide2 : side]} castShadow receiveShadow />
           </group>
         );
       })}
@@ -168,6 +176,12 @@ export const MapShot: React.FC<{ spec: MapShotSpec; children?: React.ReactNode; 
             </>
           ) : null}
           {spec.tiles?.ghost ? <Ghost {...spec.tiles.ghost} /> : null}
+          {(spec.lines ?? []).map((l, i) => (
+            <React.Fragment key={i}>
+              {l.glow ? <DrapedLines d={d} rings={l.rings} color={l.color} width={l.width * 3} opacity={0.25 * l.opacity} lift={0.045} res={[width, height]} /> : null}
+              <DrapedLines d={d} rings={l.rings} color={l.color} width={l.width} opacity={l.opacity} lift={0.05} res={[width, height]} />
+            </React.Fragment>
+          ))}
           <Output focus={focus} blur={spec.blur ?? 0.25} aoRadius={0.6} ao={!fast} />
           <Ready handle={handle} />
         </ThreeCanvas>

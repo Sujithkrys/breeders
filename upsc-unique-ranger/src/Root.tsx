@@ -5,6 +5,7 @@
 import React from "react";
 import { AbsoluteFill, Composition, Still } from "remotion";
 import { A1Film, FILM_FRAMES, FPS } from "./article-1/Film";
+import { DelimitationFilm, FILM_FRAMES as DL_FRAMES } from "./delimitation/Film";
 import { A1HookMap } from "./article-1/HookMap";
 import { LookFrame, LOOKS } from "./article-1/looks";
 import { A1Tally } from "./article-1/Tally";
@@ -13,6 +14,8 @@ export const Root: React.FC = () => (
   <>
     {/* Article 1: the whole film, silent (voice-over added later) */}
     <Composition id="A1-Film" component={A1Film} durationInFrames={FILM_FRAMES} fps={FPS} width={1080} height={1920} />
+    {/* Delimitation 2026: timed to its voice-over */}
+    <Composition id="DL-Film" component={DelimitationFilm} durationInFrames={DL_FRAMES} fps={FPS} width={1080} height={1920} />
     {LOOKS.map((l) => (
       <Still key={l.id} id={`A1-${l.id}`} component={() => <AbsoluteFill><LookFrame look={l} /></AbsoluteFill>} width={1080} height={1920} />
     ))}
