@@ -182,7 +182,7 @@ export const MapShot: React.FC<{ spec: MapShotSpec; children?: React.ReactNode; 
               <DrapedLines d={d} rings={l.rings} color={l.color} width={l.width} opacity={l.opacity} lift={0.05} res={[width, height]} />
             </React.Fragment>
           ))}
-          <Output focus={focus} blur={spec.blur ?? 0.25} aoRadius={0.6} ao={!fast} />
+          <Output focus={focus} blur={spec.blur ?? 0.25} aoRadius={0.6} ao={!fast} skipDof={fast && !spec.tiles} />
           <Ready handle={handle} />
         </ThreeCanvas>
       ) : null}

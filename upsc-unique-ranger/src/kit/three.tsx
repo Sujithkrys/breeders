@@ -48,7 +48,7 @@ export const Key: React.FC<{ pos: [number, number, number]; target?: [number, nu
 };
 
 /** Render through GTAO + depth of field. blur 0 = sharp; focus = distance from camera to the sharp plane. */
-export const Output: React.FC<{ focus: number; blur: number; ao?: boolean; aoRadius?: number }> = ({ focus, blur, ao = true, aoRadius = 1.2 }) => {
+export const Output: React.FC<{ focus: number; blur: number; ao?: boolean; aoRadius?: number; skipDof?: boolean }> = ({ focus, blur, ao = true, aoRadius = 1.2, skipDof = false }) => {
   const { gl, scene, camera, size } = useThree();
   const { composer, bokeh } = useMemo(() => {
     const c = new EffectComposer(gl, new THREE.WebGLRenderTarget(size.width, size.height, { samples: 4, type: THREE.HalfFloatType }));
@@ -60,10 +60,10 @@ export const Output: React.FC<{ focus: number; blur: number; ao?: boolean; aoRad
       c.addPass(g);
     }
     const b = new BokehPass(scene, camera, { focus: 10, aperture: 0, maxblur: 0.01 });
-    c.addPass(b);
+    if (!skipDof) c.addPass(b); // depth of field is costly in software GL; skipped where it would barely show
     c.addPass(new OutputPass());
     return { composer: c, bokeh: b };
-  }, [gl, scene, camera, ao, aoRadius]);
+  }, [gl, scene, camera, ao, aoRadius, skipDof]);
   useFrame(() => {
     if (composer.renderTarget1.width !== size.width || composer.renderTarget1.height !== size.height) {
       composer.setPixelRatio(1);
