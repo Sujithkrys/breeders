@@ -1,5 +1,6 @@
 // Article 1, the film: 30 shots in script order (films/article-1/v1-shotlist.md), every shot in motion.
-// Silent; the voice-over is added later, so retime by editing `dur` in SHOTS (frames at 30 fps).
+// Timed to the voice-over (films/article-1/audio/article-1-vo.mp3, line times in audio/line-times.md):
+// each line's shots share that line's length in proportion to their original durations. Frames at 30 fps.
 // Each shot takes its framing from the frame sheet (looks.tsx) and animates the camera and the scene around it.
 import React from "react";
 import { AbsoluteFill, random, Sequence, useCurrentFrame } from "remotion";
@@ -57,20 +58,20 @@ const NAMES = ["BHARAT", "HINDUSTAN", "HIND", "BHARATVARSH"];
 
 export const SHOTS: Shot[] = [
   // L1
-  { id: "hook-map", dur: 120, render: map("hook-map", (s, p) => {
+  { id: "hook-map", dur: 149, render: map("hook-map", (s, p) => {
     const t = easeOut(p);
     return { ...s, cam: { ...s.cam, pos: lerp3([s.cam.pos[0] - 4, s.cam.pos[1] + 22, s.cam.pos[2] + 18], s.cam.pos, t), look: lerp3([s.cam.look[0], 0, s.cam.look[2] - 4], s.cam.look, t) },
       outline: { ...s.outline!, opacity: sm(p, 0.3, 0.7) } };
   }) },
-  { id: "book-cover", dur: 75, render: doc("book-cover", (s, p) => moveDoc(s, p, { orbit: 0.45, push: 0.25 })) },
-  { id: "book-part1", dur: 75, render: doc("book-part1", (s, p) => moveDoc(s, p, { push: 0.35, orbit: -0.12 })) },
+  { id: "book-cover", dur: 93, render: doc("book-cover", (s, p) => moveDoc(s, p, { orbit: 0.45, push: 0.25 })) },
+  { id: "book-part1", dur: 93, render: doc("book-part1", (s, p) => moveDoc(s, p, { push: 0.35, orbit: -0.12 })) },
   // L2: the camera reads along clause (1)
-  { id: "art1-line", dur: 120, render: doc("art1-line", (s, p) => ({ ...s, aim: { ...s.aim, u: lerp(0.24, 0.6, sm(p, 0.05, 0.95)) }, off: [s.off[0], s.off[1] * lerp(1.12, 0.95, p), s.off[2] * lerp(1.12, 0.95, p)] })) },
+  { id: "art1-line", dur: 140, render: doc("art1-line", (s, p) => ({ ...s, aim: { ...s.aim, u: lerp(0.24, 0.6, sm(p, 0.05, 0.95)) }, off: [s.off[0], s.off[1] * lerp(1.12, 0.95, p), s.off[2] * lerp(1.12, 0.95, p)] })) },
   // L3
-  { id: "hall-wide", dur: 90, render: hall("hall-wide", (s, p) => ({ ...s, cam: { ...s.cam, pos: lerp3([s.cam.pos[0] + 2.5, s.cam.pos[1] + 2.2, s.cam.pos[2] + 2.5], [s.cam.pos[0] - 0.8, s.cam.pos[1] - 0.6, s.cam.pos[2] - 1.2], sm(p, 0, 1)) } })) },
-  { id: "hall-desk", dur: 75, render: hall("hall-desk", (s, p) => ({ ...s, cam: move(s.cam, p, { orbit: 0.3, push: 0.15 }) })) },
+  { id: "hall-wide", dur: 152, render: hall("hall-wide", (s, p) => ({ ...s, cam: { ...s.cam, pos: lerp3([s.cam.pos[0] + 2.5, s.cam.pos[1] + 2.2, s.cam.pos[2] + 2.5], [s.cam.pos[0] - 0.8, s.cam.pos[1] - 0.6, s.cam.pos[2] - 1.2], sm(p, 0, 1)) } })) },
+  { id: "hall-desk", dur: 127, render: hall("hall-desk", (s, p) => ({ ...s, cam: move(s.cam, p, { orbit: 0.3, push: 0.15 }) })) },
   // L4: the four names arrive one by one
-  { id: "name-plates", dur: 105, render: hall("name-plates", (s, p) => ({ ...s, cam: move(s.cam, p, { push: 0.18, orbit: 0.08 }),
+  { id: "name-plates", dur: 124, render: hall("name-plates", (s, p) => ({ ...s, cam: move(s.cam, p, { push: 0.18, orbit: 0.08 }),
     extra: () => ({ table: (
       <>
         {NAMES.map((t, k) => {
@@ -82,22 +83,22 @@ export const SHOTS: Shot[] = [
       </>
     ) }) })) },
   // L5
-  { id: "seat-kvr", dur: 75, render: hall("seat-kvr", (s, p) => ({ ...s, cam: move(s.cam, p, { push: 0.4 }) })) },
-  { id: "ap-dot", dur: 90, render: map("ap-dot", (s, p) => ({ ...s, cam: move(s.cam, p, { orbit: 0.4, push: 0.25 }),
+  { id: "seat-kvr", dur: 78, render: hall("seat-kvr", (s, p) => ({ ...s, cam: move(s.cam, p, { push: 0.4 }) })) },
+  { id: "ap-dot", dur: 94, render: map("ap-dot", (s, p) => ({ ...s, cam: move(s.cam, p, { orbit: 0.4, push: 0.25 }),
     hiBorders: { ...s.hiBorders!, opacity: sm(p, 0.12, 0.45) }, labels: s.labels!.map((l) => ({ ...l, opacity: sm(p, 0.35, 0.6) })) })) },
-  { id: "kvr-quote", dur: 105, render: doc("kvr-quote", (s, p) => ({ ...moveDoc(s, p, { push: 0.2, orbit: 0.1 }), marker: { sheet: 0, progress: sm(p, 0.18, 0.85) } })) },
+  { id: "kvr-quote", dur: 109, render: doc("kvr-quote", (s, p) => ({ ...moveDoc(s, p, { push: 0.2, orbit: 0.1 }), marker: { sheet: 0, progress: sm(p, 0.18, 0.85) } })) },
   // L6
-  { id: "amend-sheet", dur: 120, render: doc("amend-sheet", (s, p) => ({ ...moveDoc(s, p, { push: 0.25, orbit: -0.1 }), marker: { sheet: 0, progress: sm(p, 0.2, 0.8) } })) },
+  { id: "amend-sheet", dur: 216, render: doc("amend-sheet", (s, p) => ({ ...moveDoc(s, p, { push: 0.25, orbit: -0.1 }), marker: { sheet: 0, progress: sm(p, 0.2, 0.8) } })) },
   // L7
-  { id: "hands", dur: 90, render: hall("hands", (s, p) => ({ ...s, cam: move(s.cam, p, { push: 0.15, rise: -0.3 }), armsUp: sm(p, 0.08, 0.75) })) },
-  { id: "tally", dur: 90, render: doc("tally", (s, p) => ({ ...s, lookShift: [0, 0, lerp(-2.6, 0.6, sm(p, 0, 0.6))], marker: { sheet: 0, progress: sm(p, 0.5, 0.92) } })) },
+  { id: "hands", dur: 70, render: hall("hands", (s, p) => ({ ...s, cam: move(s.cam, p, { push: 0.15, rise: -0.3 }), armsUp: sm(p, 0.08, 0.75) })) },
+  { id: "tally", dur: 71, render: doc("tally", (s, p) => ({ ...s, lookShift: [0, 0, lerp(-2.6, 0.6, sm(p, 0, 0.6))], marker: { sheet: 0, progress: sm(p, 0.5, 0.92) } })) },
   // L8
   { id: "ambedkar-sheet", dur: 90, render: doc("ambedkar-sheet", (s, p) => ({ ...moveDoc(s, p, { push: 0.22 }), marker: { sheet: 0, progress: sm(p, 0.2, 0.8) } })) },
   { id: "adopted-line", dur: 75, render: doc("adopted-line", (s, p) => ({ ...s, aim: { ...s.aim, u: lerp(0.22, 0.38, sm(p, 0, 1)) }, marker: { sheet: 0, progress: sm(p, 0.12, 0.7) } })) },
   // L9: the two words arrive; then FEDERATION falls
-  { id: "two-words", dur: 75, render: doc("two-words", (s, p) => ({ ...moveDoc(s, p, { orbit: 0.3, push: 0.12 }),
+  { id: "two-words", dur: 92, render: doc("two-words", (s, p) => ({ ...moveDoc(s, p, { orbit: 0.3, push: 0.12 }),
     blocks: { words: s.blocks!.words.map((w, k) => ({ ...w, lift: 7 * drop((p - 0.04 - k * 0.22) / 0.42) })) } })) },
-  { id: "federation-out", dur: 75, render: doc("federation-out", (s, p) => {
+  { id: "federation-out", dur: 92, render: doc("federation-out", (s, p) => {
     const t = easeIn((p - 0.1) / 0.45), fed = DOC["two-words"].blocks!.words[0], fell = s.blocks!.words[0];
     return { ...moveDoc(s, p, { push: 0.3 }), blocks: { words: [
       { ...fed, pos: lerp3(fed.pos, fell.pos, t), rot: lerp(fed.rot ?? 0, fell.rot ?? 0, t), tilt: lerp(0, fell.tilt ?? 0, t) },
@@ -105,29 +106,29 @@ export const SHOTS: Shot[] = [
     ] } };
   }) },
   // L10
-  { id: "quote-card", dur: 120, render: doc("quote-card", (s, p) => ({ ...moveDoc(s, p, { push: 0.18, orbit: 0.08 }), marker: { sheet: 0, progress: sm(p, 0.12, 0.9) } })) },
-  { id: "map-base", dur: 90, render: map("map-base", (s, p) => ({ ...s, cam: move(s.cam, p, { orbit: 0.35, push: 0.1 }),
+  { id: "quote-card", dur: 107, render: doc("quote-card", (s, p) => ({ ...moveDoc(s, p, { push: 0.18, orbit: 0.08 }), marker: { sheet: 0, progress: sm(p, 0.12, 0.9) } })) },
+  { id: "map-base", dur: 80, render: map("map-base", (s, p) => ({ ...s, cam: move(s.cam, p, { orbit: 0.35, push: 0.1 }),
     tiles: { ...s.tiles!, liftFn: (name, _ut, i) => 9 * drop((p - 0.04 - random(`drop${name}`) * 0.4) / 0.38) + i * 0 } })) },
-  { id: "tile-locked", dur: 75, render: map("tile-locked", (s, p) => ({ ...s, cam: move(s.cam, p, { push: 0.25, orbit: 0.12 }), tiles: { ...s.tiles!, seamOpacity: sm(p, 0.12, 0.55) } })) },
+  { id: "tile-locked", dur: 66, render: map("tile-locked", (s, p) => ({ ...s, cam: move(s.cam, p, { push: 0.25, orbit: 0.12 }), tiles: { ...s.tiles!, seamOpacity: sm(p, 0.12, 0.55) } })) },
   // L11
-  { id: "usa-1861", dur: 105, render: (p) => <USShot split={sm(p, 0.2, 0.75)} cam={move(US_CAM, p, { push: 0.18, orbit: 0.1 })} fast /> },
-  { id: "india-whole", dur: 75, render: map("india-whole", (s, p) => ({ ...s, cam: move(s.cam, p, { orbit: 0.22, push: -0.18 }) })) },
+  { id: "usa-1861", dur: 112, render: (p) => <USShot split={sm(p, 0.2, 0.75)} cam={move(US_CAM, p, { push: 0.18, orbit: 0.1 })} fast /> },
+  { id: "india-whole", dur: 80, render: map("india-whole", (s, p) => ({ ...s, cam: move(s.cam, p, { orbit: 0.22, push: -0.18 }) })) },
   // L12
-  { id: "layer-states", dur: 75, render: map("layer-states", (s, p) => ({ ...s, cam: move(s.cam, p, { orbit: 0.18 }), tiles: { ...s.tiles!, liftStates: 4.5 * sm(p, 0.1, 0.7) } })) },
-  { id: "layer-uts", dur: 75, render: map("layer-uts", (s, p) => ({ ...s, cam: move(s.cam, p, { orbit: 0.18 }), tiles: { ...s.tiles!, liftStates: 4.5 * (1 - sm(p, 0, 0.45)), liftUts: 4.5 * sm(p, 0.3, 0.85) } })) },
-  { id: "layer-acquired", dur: 90, render: map("layer-acquired", (s, p) => {
+  { id: "layer-states", dur: 93, render: map("layer-states", (s, p) => ({ ...s, cam: move(s.cam, p, { orbit: 0.18 }), tiles: { ...s.tiles!, liftStates: 4.5 * sm(p, 0.1, 0.7) } })) },
+  { id: "layer-uts", dur: 93, render: map("layer-uts", (s, p) => ({ ...s, cam: move(s.cam, p, { orbit: 0.18 }), tiles: { ...s.tiles!, liftStates: 4.5 * (1 - sm(p, 0, 0.45)), liftUts: 4.5 * sm(p, 0.3, 0.85) } })) },
+  { id: "layer-acquired", dur: 111, render: map("layer-acquired", (s, p) => {
     const g = s.tiles!.ghost!;
     return { ...s, cam: move(s.cam, p, { orbit: -0.15, push: 0.1 }), tiles: { ...s.tiles!, ghost: { ...g, opacity: sm(p, 0.1, 0.45), pos: [g.pos[0], lerp(7.5, g.pos[1], easeOut((p - 0.1) / 0.6)), g.pos[2]] } } };
   }) },
   // L13
-  { id: "goa", dur: 90, render: map("goa", (s, p) => ({ ...s, cam: move(s.cam, p, { push: 0.35, orbit: 0.15 }),
+  { id: "goa", dur: 117, render: map("goa", (s, p) => ({ ...s, cam: move(s.cam, p, { push: 0.35, orbit: 0.15 }),
     hiBorders: { ...s.hiBorders!, opacity: sm(p, 0.15, 0.45) }, labels: s.labels!.map((l) => ({ ...l, opacity: sm(p, 0.35, 0.6) })) })) },
   // L14
-  { id: "schedule", dur: 75, render: doc("schedule", (s, p) => moveDoc(s, p, { push: 0.32, orbit: 0.08 })) },
-  { id: "count", dur: 105, render: map("count", (s, p) => ({ ...s, cam: move(s.cam, p, { push: 0.12, orbit: 0.1 }), borders: { ...s.borders!, opacity: 0.7 * sm(p, 0.05, 0.5) } })) },
+  { id: "schedule", dur: 86, render: doc("schedule", (s, p) => moveDoc(s, p, { push: 0.32, orbit: 0.08 })) },
+  { id: "count", dur: 120, render: map("count", (s, p) => ({ ...s, cam: move(s.cam, p, { push: 0.12, orbit: 0.1 }), borders: { ...s.borders!, opacity: 0.7 * sm(p, 0.05, 0.5) } })) },
   // L15
-  { id: "admin-lines", dur: 90, render: map("admin-lines", (s, p) => ({ ...s, cam: move(s.cam, p, { orbit: 0.3, push: 0.1 }), borders: { ...s.borders!, opacity: 0.85 * sm(p, 0.05, 0.55) } })) },
-  { id: "one-nation", dur: 135, render: map("one-nation", (s, p) => ({ ...s, cam: move(s.cam, p, { push: -0.4, rise: 6, orbit: 0.15 }),
+  { id: "admin-lines", dur: 87, render: map("admin-lines", (s, p) => ({ ...s, cam: move(s.cam, p, { orbit: 0.3, push: 0.1 }), borders: { ...s.borders!, opacity: 0.85 * sm(p, 0.05, 0.55) } })) },
+  { id: "one-nation", dur: 130, render: map("one-nation", (s, p) => ({ ...s, cam: move(s.cam, p, { push: -0.4, rise: 6, orbit: 0.15 }),
     borders: { color: "#5CC8FF", width: 1.3, opacity: 0.85 * (1 - sm(p, 0.05, 0.45)) } })) },
 ];
 

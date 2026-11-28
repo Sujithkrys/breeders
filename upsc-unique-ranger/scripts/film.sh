@@ -4,7 +4,7 @@
 # Chunks: /tmp/upsc-film/chunk-NNNN.mp4 (kept between runs; delete one to re-render it)
 # Output: upsc-unique-ranger/films/article-1/video/article-1-film.mp4 (1080x1920, 30 fps, silent)
 set -euo pipefail
-comp="${COMP:-A1-Film}"; total="${TOTAL:-2745}"; size=300; conc="${CONC:-3}"
+comp="${COMP:-A1-Film}"; total="${TOTAL:-3147}"; size=300; conc="${CONC:-3}"
 work="${WORK:-/tmp/upsc-film}"; out="${OUT:-upsc-unique-ranger/films/article-1/video}"
 mkdir -p "$work" "$out"
 # Browser: $BROWSER_EXECUTABLE if set (Oracle/ARM setup sets it), else the cloud container's, else Remotion's own.
@@ -25,4 +25,9 @@ for ((a = 0; a < total; a += size)); do
   echo "file '$f'" >> "$work/list.txt"
 done
 ffmpeg -loglevel error -y -f concat -safe 0 -i "$work/list.txt" -c copy -movflags +faststart "$out/article-1-film.mp4"
-echo "done $(date +%H:%M:%S): $out/article-1-film.mp4"
+# Add the voice-over when AUDIO is set (the film is already timed to it).
+if [ -n "${AUDIO:-}" ]; then
+  ffmpeg -loglevel error -y -i "$out/article-1-film.mp4" -i "$AUDIO" -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest \
+    -movflags +faststart "$out/article-1-film-voice.mp4"
+fi
+echo "done $(date +%H:%M:%S): $out"

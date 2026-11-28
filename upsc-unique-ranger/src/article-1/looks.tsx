@@ -229,7 +229,7 @@ export const LOOKS: LookDef[] = [
   docLook("book-cover", "L1", <>Rendoo <O>raajyaangam lone</O></>, "Constitution of India"),
   docLook("book-part1", "L1", <>Ekkada? <O>Modhati article</O> lone</>, "Part I"),
   docLook("art1-line", "L2", <><O>India, that is Bharat,</O> shall be a Union of States</>, "Article 1(1)"),
-  hallLook("hall-wide", "L3", <>Ee <O>okka line</O> kosam</>, HALL["hall-wide"], "18 Sep 1949"),
+  hallLook("hall-wide", "L3", <>Ee <O>okka line</O> kosam</>, HALL["hall-wide"], "17–18 Sep 1949"),
   hallLook("hall-desk", "L3", <><O>Constituent Assembly</O> lo pedha debate</>, HALL["hall-desk"], "Constitution Hall", "New Delhi"),
   hallLook("name-plates", "L4", <>Bharat, Hindustan, Hind, <O>Bharatavarsha</O></>, HALL["name-plates"], "Names proposed"),
   hallLook("seat-kvr", "L5", <><O>Kala Venkata Rao</O> gaaru</>, HALL["seat-kvr"]),
