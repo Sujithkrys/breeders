@@ -19,8 +19,13 @@ for ((a = 0; a < total; a += size)); do
   f="$work/chunk-$(printf %04d $a).mp4"
   if [ ! -s "$f" ]; then
     echo "render $a-$b  $(date +%H:%M:%S)"
-    npx remotion render "$work/bundle" "$comp" "$f.tmp.mp4" --frames=$a-$b --gl=swangle --concurrency=$conc \
-      --crf=16 --timeout=900000 $browser > "$work/chunk-$a.log" 2>&1
+    # up to 3 tries: a software-GL tab occasionally freezes; a fresh browser usually gets through
+    for try in 1 2 3; do
+      if timeout 5400 npx remotion render "$work/bundle" "$comp" "$f.tmp.mp4" --frames=$a-$b --gl=swangle --concurrency=$conc \
+           --crf=16 --timeout=300000 $browser > "$work/chunk-$a.log" 2>&1; then break; fi
+      echo "  retry $try for $a-$b"; pkill -f chrome-headless-shell || true; sleep 5
+    done
+    [ -s "$f.tmp.mp4" ] || { echo "chunk $a-$b failed"; exit 1; }
     mv "$f.tmp.mp4" "$f"
   fi
   echo "file '$f'" >> "$work/list.txt"
