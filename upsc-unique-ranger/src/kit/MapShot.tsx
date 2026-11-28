@@ -1,7 +1,8 @@
 // One map frame: the coloured map world + optional state tiles, camera, sun, fog, and HTML labels.
 import { ThreeCanvas } from "@remotion/three";
 import React, { useEffect, useMemo, useState } from "react";
-import { AbsoluteFill, cancelRender, delayRender, useVideoConfig } from "remotion";
+import { AbsoluteFill, cancelRender, delayRender, useCurrentFrame, useVideoConfig } from "remotion";
+import { Clouds, HORIZON, Sky } from "./atmos";
 import * as THREE from "three";
 import { Box, buildColour, buildTile, DrapedLines, heightAt, lonLat, Look, MapData, MapWorld, project, toWorld } from "./map";
 import { Key, Output, Ready, Rig, Studio } from "./three";
@@ -40,6 +41,8 @@ export type MapShotSpec = {
   sun?: [number, number, number]; sunIntensity?: number; exposure?: number;
   bg?: string; fog?: [number, number];
   hideTerrain?: boolean; water?: boolean;
+  /** cloud opacity (0 = none); sky = horizon dome (terrain shots) */
+  clouds?: number; sky?: boolean;
   tiles?: TileSpec;
   labels?: MapLabel[];
   blur?: number; focusAt?: [number, number, number];
@@ -69,10 +72,12 @@ const Tiles: React.FC<{ d: MapData; spec: TileSpec; look: Look }> = ({ d, spec, 
   return (
     <>
       {baseGeo ? <mesh geometry={baseGeo} material={stone} receiveShadow castShadow /> : null}
+      {/* cool rim light from behind: tile edges catch a bright line */}
+      <directionalLight position={[0, 14, -40]} intensity={1.6} color="#CFE3FF" />
       {spec.base ? (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -depth - 1.1, 0]} receiveShadow>
           <planeGeometry args={[400, 400]} />
-          <meshStandardMaterial color="#14161B" roughness={0.9} />
+          <meshStandardMaterial color="#20252D" roughness={0.85} />
         </mesh>
       ) : null}
       {spec.seams ? <DrapedSeams d={d} color={spec.seams} opacity={spec.seamOpacity ?? 1} /> : null}
@@ -132,7 +137,9 @@ export const MapShot: React.FC<{ spec: MapShotSpec; children?: React.ReactNode; 
   const [handle] = useState(() => delayRender("map"));
   const [d, setD] = useState<MapData | null>(null);
   useEffect(() => { Promise.all([getMap(), loadPageFonts()]).then(([m]) => setD(m)).catch((e) => cancelRender(e)); }, []);
-  const bg = spec.bg ?? "#0D1B2C"; // deep blue haze: the far land fades into it like atmosphere
+  const bg = spec.bg ?? "#0D1B2C";
+  const frame = useCurrentFrame();
+  const useSky = spec.sky ?? !spec.hideTerrain; // deep blue haze: the far land fades into it like atmosphere
   const focus = spec.focusAt ? Math.hypot(...(spec.cam.pos.map((v, i) => v - spec.focusAt![i]) as [number, number, number])) : Math.hypot(...(spec.cam.pos.map((v, i) => v - spec.cam.look[i]) as [number, number, number]));
   const hiNames = spec.hiBorders?.names.join() ?? "";
   const hiRings = React.useMemo(() => (d && spec.hiBorders ? d.meta.states.filter((s) => spec.hiBorders!.names.includes(s.name)).flatMap((s) => s.rings) : []), [d, hiNames]);
@@ -147,7 +154,9 @@ export const MapShot: React.FC<{ spec: MapShotSpec; children?: React.ReactNode; 
         <ThreeCanvas width={width} height={height} shadows gl={{ antialias: true, preserveDrawingBuffer: true }} style={{ position: "absolute", inset: 0 }}>
           <Rig {...spec.cam} />
           <Studio bg={bg} env={0.35} exposure={spec.exposure ?? 1.05} />
-          <fog attach="fog" args={[bg, spec.fog?.[0] ?? 45, spec.fog?.[1] ?? 95]} />
+          <fog attach="fog" args={[useSky ? HORIZON : bg, spec.fog?.[0] ?? 45, spec.fog?.[1] ?? 95]} />
+          {useSky ? <Sky /> : null}
+          {spec.clouds ? <Clouds t={frame / 30} opacity={spec.clouds} /> : null}
           <Key pos={spec.sun ?? [-40, 38, -30]} intensity={spec.sunIntensity ?? 3.2} size={30} color="#FFF3E2" far={300} map={fast ? 2048 : 4096} />
           <hemisphereLight args={["#BFD3EA", "#1E1A16", 0.55]} />
           {spec.hideTerrain ? null : <MapWorld d={d} look={spec.look} step={fast ? Math.max(3, spec.step ?? 2) : spec.step ?? 2} box={spec.box} outline={spec.outline} borders={spec.borders} water={spec.water ?? true} res={[width, height]} />}

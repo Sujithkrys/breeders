@@ -68,3 +68,11 @@ export const Scrim: React.FC<{ top?: number; bottom?: number }> = ({ top = 0.5, 
     <div style={{ position: "absolute", left: 0, right: 0, top: 1080, height: 480, background: `linear-gradient(rgba(0,0,0,0), rgba(0,0,0,${bottom}) 40%, rgba(0,0,0,${bottom}) 60%, rgba(0,0,0,0))` }} />
   </>
 );
+
+/** Light film grain: fresh noise each frame, very low opacity, for a filmed rather than computer-clean finish. */
+export const Grain: React.FC<{ frame: number; opacity?: number }> = ({ frame, opacity = 0.07 }) => (
+  <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity, pointerEvents: "none" }}>
+    <filter id={`g${frame}`}><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed={frame % 97} stitchTiles="stitch" /><feColorMatrix type="saturate" values="0" /></filter>
+    <rect width="100%" height="100%" filter={`url(#g${frame})`} />
+  </svg>
+);

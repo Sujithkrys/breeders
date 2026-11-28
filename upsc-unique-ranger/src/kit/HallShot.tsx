@@ -21,12 +21,14 @@ const Inner: React.FC<{ oak: WoodSet; spec: HallSpec; fast?: boolean }> = ({ oak
   const ex = spec.extra?.(m) ?? {};
   return (
     <>
-      <Studio bg="#1A1612" env={0.3} exposure={spec.exposure ?? 1.0} />
-      <fog attach="fog" args={["#2A231C", 14, 46]} />
+      <Studio bg="#1A1612" env={0.38} exposure={(spec.exposure ?? 1.0) * 1.08} />
+      <fog attach="fog" args={["#3A2F25", 16, 50]} />
       {/* daylight through the high arches on the west side, plus the dome */}
       <Key pos={[-14, 22, 6]} target={[0, 0, -3]} intensity={2.6} size={18} color="#FFE9CC" far={80} map={fast ? 2048 : 4096} />
-      <pointLight position={[0, 12, -2]} intensity={60} distance={40} decay={1.6} color="#FFE2B8" />
-      <hemisphereLight args={["#F2E6D2", "#3A2C20", 0.55]} />
+      <pointLight position={[0, 12, -2]} intensity={95} distance={45} decay={1.6} color="#FFE2B8" />
+      {/* soft warm fill from the members' side, so faces-less figures and desks are not lost in shadow */}
+      <directionalLight position={[4, 9, 18]} intensity={0.75} color="#FFE6C8" />
+      <hemisphereLight args={["#F2E6D2", "#4A3828", 0.8]} />
       <Hall m={m} people={spec.people ?? 0.7} armsUp={spec.armsUp ?? 0} deskChild={ex.desk} daisChild={ex.dais} tableChild={ex.table} />
       {ex.scene}
     </>

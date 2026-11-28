@@ -69,7 +69,11 @@ export const useHallMats = (oak: WoodSet) => useMemo(() => {
   const black = new THREE.MeshStandardMaterial({ color: "#121212", roughness: 0.4 });
   const khadi = new THREE.MeshStandardMaterial({ color: "#EEEBE3", roughness: 0.95 });
   const skin = new THREE.MeshStandardMaterial({ color: "#7A5038", roughness: 0.7 });
-  return { wood, darkWood, panelMat, plaster, marble, jaali, carpet, glass, paper, book, metal, black, khadi, skin, panel };
+  // members' clothes: khadi in slightly different whites, a few Nehru jackets, hair
+  const khadis = ["#EEEBE3", "#E6DCC6", "#F3F1EA", "#E9E3D4"].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
+  const jackets = ["#4A453C", "#6B5B45", "#2F3133"].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }));
+  const hair = new THREE.MeshStandardMaterial({ color: "#1B1714", roughness: 0.8 });
+  return { wood, darkWood, panelMat, plaster, marble, jaali, carpet, glass, paper, book, metal, black, khadi, skin, panel, khadis, jackets, hair };
 }, [oak]);
 
 /** Desk positions on the curved rows: [x, z, rotationY] facing the dais. */
@@ -132,30 +136,52 @@ export const Desk: React.FC<{ m: HallMats; x: number; z: number; ry: number; see
   );
 };
 
-/** A member without a face: seated or standing, white khadi, cap. armUp raises the right arm (show of hands). */
-export const Figure: React.FC<{ m: HallMats; position: [number, number, number]; ry: number; seated?: boolean; armUp?: number; cap?: boolean }> = ({
-  m, position, ry, seated = true, armUp = 0, cap = true,
+// Kurta silhouette (lathe profile: radius, height), shoulders to hips; a Nehru jacket is a shorter, slightly larger shell.
+const KURTA = new THREE.LatheGeometry([[0.0, 0], [0.2, 0.0], [0.215, 0.18], [0.2, 0.36], [0.215, 0.5], [0.235, 0.6], [0.2, 0.68], [0.07, 0.72], [0, 0.72]].map(([r, y]) => new THREE.Vector2(r, y)), 20);
+const JACKET = new THREE.LatheGeometry([[0.0, 0.2], [0.225, 0.2], [0.225, 0.5], [0.245, 0.6], [0.21, 0.67], [0.09, 0.71], [0, 0.71]].map(([r, y]) => new THREE.Vector2(r, y)), 20);
+const ARM = new THREE.CapsuleGeometry(0.055, 0.26, 4, 10);
+
+/** A member without a face: khadi kurta (some with a Nehru jacket), Gandhi cap or hair, two-part arms.
+ * armUp 0 → 1 raises the right hand (shoulder lifts, elbow bends so the forearm ends upright). */
+export const Figure: React.FC<{ m: HallMats; position: [number, number, number]; ry: number; seated?: boolean; armUp?: number; cap?: boolean; seed?: string }> = ({
+  m, position, ry, seated = true, armUp = 0, cap = true, seed = "f",
 }) => {
-  const hip = seated ? 0.5 : 0.95;
+  const hip = seated ? 0.47 : 0.95;
+  const cloth = m.khadis[Math.floor(random(`${seed}k`) * m.khadis.length)];
+  const jacket = random(`${seed}j`) < 0.28 ? m.jackets[Math.floor(random(`${seed}jc`) * m.jackets.length)] : null;
+  const sh = hip + 0.62; // shoulder height
   return (
     <group position={position} rotation={[0, ry, 0]}>
-      {/* torso: broad shoulders tapering to the waist, a long kurta */}
-      <mesh material={m.khadi} position={[0, hip + 0.33, 0]} scale={[1.25, 1, 0.85]} castShadow><capsuleGeometry args={[0.2, 0.42, 6, 14]} /></mesh>
-      <mesh material={m.khadi} position={[0, hip + 0.62, 0]} scale={[1, 0.45, 0.75]} castShadow><sphereGeometry args={[0.27, 16, 10]} /></mesh>
-      <mesh material={m.skin} position={[0, hip + 0.72, 0]} castShadow><cylinderGeometry args={[0.055, 0.06, 0.1, 10]} /></mesh>
-      <mesh material={m.skin} position={[0, hip + 0.86, 0]} castShadow><sphereGeometry args={[0.115, 20, 16]} /></mesh>
-      {cap ? <mesh material={m.khadi} position={[0, hip + 0.96, 0]} castShadow><cylinderGeometry args={[0.1, 0.115, 0.08, 16]} /></mesh> : null}
-      {/* left arm down */}
-      <mesh material={m.khadi} position={[-0.29, hip + 0.32, 0]} rotation={[0, 0, 0.12]} castShadow><capsuleGeometry args={[0.06, 0.42, 4, 8]} /></mesh>
-      {/* right arm: down → up */}
-      <group position={[0.29, hip + 0.6, 0]} rotation={[0.25 * armUp, 0, Math.PI * armUp * 0.86]}>
-        <mesh material={m.khadi} position={[0, -0.24, 0]} castShadow><capsuleGeometry args={[0.06, 0.42, 4, 8]} /></mesh>
-        <mesh material={m.skin} position={[0, -0.52, 0]} castShadow><sphereGeometry args={[0.055, 10, 8]} /></mesh>
+      <mesh geometry={KURTA} material={cloth} position={[0, hip, 0]} scale={[1.15, 1, 0.82]} castShadow />
+      {jacket ? <mesh geometry={JACKET} material={jacket} position={[0, hip, 0]} scale={[1.17, 1, 0.84]} castShadow /> : null}
+      <mesh material={m.skin} position={[0, hip + 0.76, 0]} castShadow><cylinderGeometry args={[0.05, 0.055, 0.09, 10]} /></mesh>
+      <mesh material={m.skin} position={[0, hip + 0.88, 0]} scale={[0.92, 1.08, 1]} castShadow><sphereGeometry args={[0.105, 20, 16]} /></mesh>
+      {cap ? (
+        // Gandhi cap: a low boat shape, a little longer front to back
+        <mesh material={m.khadis[2]} position={[0, hip + 0.975, 0]} rotation={[0, Math.PI / 2, 0]} castShadow><boxGeometry args={[0.22, 0.075, 0.13]} /></mesh>
+      ) : (
+        <mesh material={m.hair} position={[0, hip + 0.9, 0.005]} scale={[0.96, 0.9, 1.02]} castShadow><sphereGeometry args={[0.108, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
+      )}
+      {/* left arm resting forward */}
+      <group position={[-0.25, sh, 0]} rotation={[-0.35, 0, 0.08]}>
+        <mesh geometry={ARM} material={cloth} position={[0, -0.17, 0]} castShadow />
+        <group position={[0, -0.34, 0]} rotation={[-0.9, 0, 0]}>
+          <mesh geometry={ARM} material={cloth} position={[0, -0.15, 0]} castShadow />
+          <mesh material={m.skin} position={[0, -0.32, 0]} castShadow><sphereGeometry args={[0.048, 10, 8]} /></mesh>
+        </group>
+      </group>
+      {/* right arm: rests like the left, rises with armUp */}
+      <group position={[0.25, sh, 0]} rotation={[-0.35 * (1 - armUp), 0, -0.08 + armUp * 2.9]}>
+        <mesh geometry={ARM} material={cloth} position={[0, -0.17, 0]} castShadow />
+        <group position={[0, -0.34, 0]} rotation={[-0.9 * (1 - armUp), 0, -armUp * 0.25]}>
+          <mesh geometry={ARM} material={cloth} position={[0, -0.15, 0]} castShadow />
+          <mesh material={m.skin} position={[0, -0.32, 0]} castShadow><sphereGeometry args={[0.05, 10, 8]} /></mesh>
+        </group>
       </group>
       {seated ? null : (
         <>
-          <mesh material={m.khadi} position={[-0.09, 0.47, 0]} castShadow><capsuleGeometry args={[0.08, 0.75, 4, 8]} /></mesh>
-          <mesh material={m.khadi} position={[0.09, 0.47, 0]} castShadow><capsuleGeometry args={[0.08, 0.75, 4, 8]} /></mesh>
+          <mesh material={cloth} position={[-0.09, 0.47, 0]} castShadow><capsuleGeometry args={[0.08, 0.75, 4, 8]} /></mesh>
+          <mesh material={cloth} position={[0.09, 0.47, 0]} castShadow><capsuleGeometry args={[0.08, 0.75, 4, 8]} /></mesh>
         </>
       )}
     </group>
@@ -295,7 +321,7 @@ export const Hall: React.FC<{ m: HallMats; people?: number; armsUp?: number; des
         return (
           <React.Fragment key={i}>
             <Desk m={m} x={d.x} z={d.z} ry={d.ry} seed={seed}>{deskChild?.(i)}</Desk>
-            {sat ? <Figure m={m} position={[fx, 0, fz]} ry={d.ry + Math.PI} armUp={handUp(armsUp, seed)} cap={random(`${seed}c`) < 0.7} /> : null}
+            {sat ? <Figure m={m} position={[fx, 0, fz]} ry={d.ry + Math.PI} armUp={handUp(armsUp, seed)} cap={random(`${seed}c`) < 0.7} seed={seed} /> : null}
           </React.Fragment>
         );
       })}

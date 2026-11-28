@@ -8,7 +8,7 @@ import { DocShot, DocSpec } from "../kit/DocShot";
 import { HallShot, HallSpec } from "../kit/HallShot";
 import { Cam, MapShot, MapShotSpec } from "../kit/MapShot";
 import { US_CAM, USShot } from "../kit/USShot";
-import { Caption, Label, PageMark, Scrim, SANS, Tag } from "../kit/ui";
+import { Caption, Grain, Label, PageMark, Scrim, SANS, Tag } from "../kit/ui";
 import { DOC, HALL, LOOKS, MAP, Plate, TABLE_Z } from "./looks";
 
 export const FPS = 30;
@@ -174,6 +174,7 @@ const ShotView: React.FC<{ shot: Shot }> = ({ shot }) => {
   return (
     <AbsoluteFill>
       {shot.render(p, f)}
+      <Grain frame={f} />
       <Overlay id={shot.id} dur={shot.dur} f={f} />
     </AbsoluteFill>
   );

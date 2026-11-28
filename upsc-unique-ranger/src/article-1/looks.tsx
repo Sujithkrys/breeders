@@ -29,7 +29,7 @@ const HI = "#5CC8FF";
 
 export const MAP: Record<string, MapShotSpec> = {
   // L1: the hero: India from over the Indian Ocean, Himalaya on the horizon
-  "hook-map": { cam: camAt(79.5, 20, [2, 26, 45]), look: { dimOthers: 0.8 }, outline: INDIA_OUTLINE, fog: [42, 80] },
+  "hook-map": { cam: camAt(79.5, 20, [2, 26, 45]), look: { dimOthers: 0.8 }, outline: INDIA_OUTLINE, fog: [48, 90], clouds: 0.35 },
   // L5: Andhra Pradesh lit, oblique from the Bay of Bengal
   "ap-dot": {
     cam: camAt(79.6, 16.4, [5, 13, 13], 30), look: { dimOthers: 0.85, tint: { "Andhra Pradesh": HI }, tintAmount: 0.08 },
@@ -38,7 +38,7 @@ export const MAP: Record<string, MapShotSpec> = {
   },
   // L10: every state and UT as a tile, seated on one stone base: one Union
   "map-base": {
-    cam: camAt(80.5, 21.5, [0, 52, 58], 40), look: { dimOthers: 0 }, hideTerrain: true, bg: "#0E1116", exposure: 1.3, sunIntensity: 3.8,
+    cam: camAt(80.5, 21.5, [0, 44, 47], 40), look: { dimOthers: 0 }, hideTerrain: true, bg: "#0E1116", exposure: 1.3, sunIntensity: 3.8,
     tiles: { which: "all", base: true, depth: 0.45 }, fog: [70, 150],
   },
   // L10: macro on a seam between tiles: locked flush, nothing comes apart (no state named)
@@ -48,18 +48,18 @@ export const MAP: Record<string, MapShotSpec> = {
     tiles: { which: "all", base: true, depth: 0.45, seams: HI }, blur: 0.9, fog: [18, 48],
   },
   // L11 (part 2): back to the whole country, seated
-  "india-whole": { cam: camAt(80, 22, [0, 54, 20], 30), look: { dimOthers: 0.85 }, outline: INDIA_OUTLINE, fog: [55, 110] },
+  "india-whole": { cam: camAt(80, 22, [0, 54, 20], 30), look: { dimOthers: 0.85 }, outline: INDIA_OUTLINE, fog: [60, 120], clouds: 0.3 },
   // L12: the three layers of Article 1(3)
   "layer-states": {
-    cam: camAt(80.5, 20.5, [16, 34, 70], 40), look: { dimOthers: 0 }, hideTerrain: true, bg: "#0E1116", exposure: 1.3, sunIntensity: 3.8,
+    cam: camAt(80.5, 20.5, [13, 29, 58], 40), look: { dimOthers: 0 }, hideTerrain: true, bg: "#0E1116", exposure: 1.3, sunIntensity: 3.8,
     tiles: { which: "all", base: true, depth: 0.45, liftStates: 4.5 }, fog: [70, 150],
   },
   "layer-uts": {
-    cam: camAt(80.5, 20.5, [16, 34, 70], 40), look: { dimOthers: 0 }, hideTerrain: true, bg: "#0E1116", exposure: 1.3, sunIntensity: 3.8,
+    cam: camAt(80.5, 20.5, [13, 29, 58], 40), look: { dimOthers: 0 }, hideTerrain: true, bg: "#0E1116", exposure: 1.3, sunIntensity: 3.8,
     tiles: { which: "all", base: true, depth: 0.45, liftUts: 4.5, highlight: ["Andaman & Nicobar", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu & Kashmir", "Ladakh", "Lakshadweep", "Puducherry"] }, fog: [70, 150],
   },
   "layer-acquired": {
-    cam: camAt(80.5, 20.5, [16, 34, 70], 40), look: { dimOthers: 0 }, hideTerrain: true, bg: "#0E1116", exposure: 1.3, sunIntensity: 3.8,
+    cam: camAt(80.5, 20.5, [13, 29, 58], 40), look: { dimOthers: 0 }, hideTerrain: true, bg: "#0E1116", exposure: 1.3, sunIntensity: 3.8,
     tiles: { which: "all", base: true, depth: 0.45, ghost: { pos: [W(69, 12)[0], 3.2, W(69, 12)[1]], size: [5, 4] } }, fog: [70, 150],
   },
   // L13: Goa on the west coast
@@ -77,7 +77,7 @@ export const MAP: Record<string, MapShotSpec> = {
   // L15: one country: wide pull-out, low warm sun, borders gone
   "one-nation": {
     cam: camAt(80, 21, [0, 46, 44], 32), look: { dimOthers: 0.85 }, outline: { color: "#FFFFFF", width: 1.6, glow: true },
-    sun: [-60, 18, -10], sunIntensity: 3.6, exposure: 1.1, fog: [55, 115],
+    sun: [-60, 18, -10], sunIntensity: 3.6, exposure: 1.1, fog: [60, 125], clouds: 0.35,
   },
 };
 
