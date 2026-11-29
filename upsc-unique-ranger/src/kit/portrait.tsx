@@ -1,9 +1,9 @@
 // UPSC Unique Ranger: an archival portrait print (photo + name + role) laid over a shot.
-// Photos are real, sourced portraits (public/people/CREDITS.md); with no verified photo the card shows initials
-// and says so, never a stand-in face.
+// Photos are real, sourced, public-domain portraits (public/people/CREDITS.md); without one the card shows
+// initials, never a stand-in face.
 import React from "react";
 import { Img, staticFile } from "remotion";
-import { ACCENT, MONO, SANS } from "./ui";
+import { ACCENT, SANS } from "./ui";
 import { clamp01, easeOut, lerp } from "./motion";
 
 export type PortraitProps = {
@@ -34,7 +34,6 @@ export const Portrait: React.FC<PortraitProps> = ({ photo, name, role, x, y, w, 
         ) : (
           <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: "linear-gradient(#3A3D44, #24262B)" }}>
             <div style={{ fontFamily: SANS, fontWeight: 600, fontSize: w * 0.3, color: "rgba(255,255,255,0.75)" }}>{initials(name)}</div>
-            <div style={{ fontFamily: MONO, fontSize: Math.max(12, w * 0.06), color: "rgba(255,255,255,0.5)", marginTop: 8, letterSpacing: "0.05em" }}>NO VERIFIED PHOTO</div>
           </div>
         )}
       </div>

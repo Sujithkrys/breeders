@@ -46,7 +46,7 @@ const on = (s: number, t: number, d = 0.4) => easeOut((s - t) / d);
 type Person = { name: string; photo?: string; role?: string };
 export const PHOTOS: Record<string, string | undefined> = {
   // public-domain photos only (no attribution-licensed images on this page)
-  gopala: undefined, sanjiva: "sanjiva.jpg", latchanna: "latchanna.jpg", alluri: undefined,
+  gopala: undefined, sanjiva: undefined, latchanna: undefined, alluri: undefined,
   burgula: "burgula.jpg", ranga: "ranga.jpg", chenna: undefined, narasinga: undefined,
 };
 const ANDHRA: Person[] = [
@@ -92,10 +92,6 @@ export const SHOTS: Shot[] = [
   { id: "src", t: [14.0, 24.85], label: "States Reorganisation, 1955", tag: "Fazl Ali Commission", tagAt: 15.97,
     render: M((p, s) => tsOnly(p, { labels: [{ lon: 79.0, lat: 18.0, text: "Telangana", sub: "keep separate for now", dot: false, size: 50, opacity: on(s, 20.97, 0.5) }] })) },
   { id: "delhi", t: [24.85, 33.69], label: "Andhra + Telangana leaders",
-    over: (s) => { const out = sm(s, 28.4, 28.9); return (<div style={{ opacity: 1 - out }}>
-      <Portrait photo={PHOTOS.sanjiva} name="Neelam Sanjiva Reddy" role="Andhra signatory" x={60} y={250 - 60 * out} w={270} rot={-2.5} appear={(s - 25.0) / 0.5} zoom={sm(s, 25, 29)} />
-      <Portrait photo={PHOTOS.burgula} name="Burgula Ramakrishna Rao" role="Telangana signatory · CM, Hyderabad State" x={1080 - 60 - 270 * 1.1} y={250 - 60 * out} w={270} rot={2.5} appear={(s - 25.35) / 0.5} zoom={sm(s, 25, 29)} />
-    </div>); },
     big: (s) => ({ items: [{ value: "20 Feb 1956", label: "Gentlemen's Agreement signed", color: HI, op: on(s, 28.96) }] }),
     render: M((p, s) => {
       const k = smooth(sm(s, 25.0, 27.3)), hop = Math.sin(Math.PI * k) * 14;
@@ -117,7 +113,6 @@ export const SHOTS: Shot[] = [
       { lon: 79.0, lat: 18.0, text: "Deputy CM", sub: "from Telangana", dot: false, size: 56, opacity: on(s, 57.16) },
     ] })) },
   { id: "formed", t: [59.54, 64.97], big: (s) => ({ items: [{ value: "1 Nov 1956", label: "Andhra Pradesh formed", color: HI, op: on(s, 60.89) }] }),
-    over: (s) => <Portrait photo={PHOTOS.sanjiva} name="Neelam Sanjiva Reddy" role="First Chief Minister, Andhra Pradesh" x={70} y={620} w={270} rot={-2} appear={(s - 62.3) / 0.5} zoom={sm(s, 62.3, 65)} />,
     render: M((p, s) => telugu(p, { cam: move(TELUGU, p, { orbit: -0.3, push: -0.15 }), borders: { ...BORDERS, opacity: 0.35 * (1 - sm(s, 61, 63)) } })) },
   { id: "others", t: [64.97, 71.35], label: "Other options",
     render: D((p, s) => ({ ...blocksCam, off: move({ pos: blocksCam.off, look: [0, 0, 0], fov: 38 }, p, { orbit: -0.1, push: 0.1 }).pos,
