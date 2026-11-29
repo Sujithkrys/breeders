@@ -6,6 +6,7 @@ import React from "react";
 import { AbsoluteFill, Composition, Still } from "remotion";
 import { A1Film, FILM_FRAMES, FPS } from "./article-1/Film";
 import { DelimitationFilm, FILM_FRAMES as DL_FRAMES } from "./delimitation/Film";
+import { KalingaFilm, FILM_FRAMES as KQ_FRAMES } from "./kalinga/Film";
 import { A1HookMap } from "./article-1/HookMap";
 import { LookFrame, LOOKS } from "./article-1/looks";
 import { A1Tally } from "./article-1/Tally";
@@ -16,6 +17,8 @@ export const Root: React.FC = () => (
     <Composition id="A1-Film" component={A1Film} durationInFrames={FILM_FRAMES} fps={FPS} width={1080} height={1920} />
     {/* Delimitation 2026: timed to its voice-over */}
     <Composition id="DL-Film" component={DelimitationFilm} durationInFrames={DL_FRAMES} fps={FPS} width={1080} height={1920} />
+    {/* Q.150 Kalinga war (Telangana SI Prelims 2026) */}
+    <Composition id="KQ-Film" component={KalingaFilm} durationInFrames={KQ_FRAMES} fps={FPS} width={1080} height={1920} />
     {LOOKS.map((l) => (
       <Still key={l.id} id={`A1-${l.id}`} component={() => <AbsoluteFill><LookFrame look={l} /></AbsoluteFill>} width={1080} height={1920} />
     ))}
