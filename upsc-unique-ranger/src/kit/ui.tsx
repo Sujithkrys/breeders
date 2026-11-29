@@ -65,7 +65,7 @@ export const PageMark: React.FC = () => (
 export const Scrim: React.FC<{ top?: number; bottom?: number }> = ({ top = 0.5, bottom = 0.45 }) => (
   <>
     <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 330, background: `linear-gradient(rgba(0,0,0,${top}), rgba(0,0,0,0))` }} />
-    <div style={{ position: "absolute", left: 0, right: 0, top: 1080, height: 480, background: `linear-gradient(rgba(0,0,0,0), rgba(0,0,0,${bottom}) 40%, rgba(0,0,0,${bottom}) 60%, rgba(0,0,0,0))` }} />
+    {bottom > 0 ? <div style={{ position: "absolute", left: 0, right: 0, top: 1080, height: 480, background: `linear-gradient(rgba(0,0,0,0), rgba(0,0,0,${bottom}) 40%, rgba(0,0,0,${bottom}) 60%, rgba(0,0,0,0))` }} /> : null}
   </>
 );
 

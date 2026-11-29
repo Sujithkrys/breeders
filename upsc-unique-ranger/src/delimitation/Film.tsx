@@ -10,6 +10,8 @@ import { Block } from "../kit/props";
 import { Caption, Grain, Label, O, PageMark, Scrim, SANS, Tag } from "../kit/ui";
 
 export const FPS = 30;
+/** Burned-in caption lines at the bottom. Off: the user asked for picture + voice only (captions ship as a separate .srt). */
+export const SHOW_CAPTIONS = false;
 const HI = "#5CC8FF", WARM = "#FFB35C";
 const OUTLINE = { color: "#FFFFFF", width: 1.5, glow: true };
 const BORDERS = { color: "#FFFFFF", width: 1.1, opacity: 0.55 };
@@ -196,7 +198,7 @@ const ShotView: React.FC<{ shot: Shot; dur: number }> = ({ shot, dur }) => {
     <AbsoluteFill>
       {shot.render(p, f)}
       <Grain frame={f} />
-      {shot.scrim ? <Scrim /> : null}
+      {shot.scrim ? <Scrim bottom={SHOW_CAPTIONS ? 0.45 : 0} /> : null}
       {shot.label ? <div style={{ opacity: easeOut((f - 2) / 9) * outK }}><Label text={shot.label} /></div> : null}
       {shot.tag ? <div style={{ opacity: easeOut((f - 2) / 9) * outK }}><Tag text={shot.tag} /></div> : null}
       <PageMark />
@@ -206,9 +208,11 @@ const ShotView: React.FC<{ shot: Shot; dur: number }> = ({ shot, dur }) => {
         </div>
       ) : null}
       {big ? <div style={{ opacity: sm(p, 0.05, 0.25) * outK }}><BigNums big={big} /></div> : null}
-      <div style={{ position: "absolute", inset: 0, opacity: inK * outK, transform: `translateY(${(1 - inK) * 24}px)` }}>
-        <Caption>{shot.cap}</Caption>
-      </div>
+      {SHOW_CAPTIONS ? (
+        <div style={{ position: "absolute", inset: 0, opacity: inK * outK, transform: `translateY(${(1 - inK) * 24}px)` }}>
+          <Caption>{shot.cap}</Caption>
+        </div>
+      ) : null}
     </AbsoluteFill>
   );
 };
