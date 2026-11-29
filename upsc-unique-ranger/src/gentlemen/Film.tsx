@@ -35,7 +35,7 @@ const grid = (k: number): [number, number, number] => [0, 0, -4.1 + k * 2.75];
 const blocksCam = { off: [0.6, 25, 20] as [number, number, number], lookShift: [0.55, 0, 2.8] as [number, number, number], fov: 40, blur: 0.6, aim: { on: "world" as const, u: 0, world: [0, 0.6, 0] as [number, number, number] } };
 
 type Big = { items: { value: string; label?: string; color?: string; op?: number }[] };
-type Shot = { id: string; over?: (s: number) => React.ReactNode; t: [number, number]; label?: string; labelAt?: number; tag?: string; tagAt?: number; scrim?: boolean; big?: (s: number) => Big | null; title?: string; titleAt?: [number, number];
+type Shot = { id: string; over?: (s: number) => React.ReactNode; t: [number, number]; label?: string; labelAt?: number; tag?: string; tagAt?: number; scrim?: boolean; shade?: boolean; big?: (s: number) => Big | null; title?: string; titleAt?: [number, number];
   render: (p: number, s: number) => React.ReactNode };
 const M = (f: (p: number, s: number) => MapShotSpec) => (p: number, s: number) => <MapShot spec={f(p, s)} fast />;
 const D = (f: (p: number, s: number) => DocSpec) => (p: number, s: number) => <DocShot spec={f(p, s)} fast />;
@@ -121,7 +121,7 @@ export const SHOTS: Shot[] = [
         const t = easeIn((s - FALL_T[k]) / 0.6), g = grid(k);
         return { text: w, pos: [g[0] + (k % 2 ? 1 : -1) * 6 * t, 0, g[2]] as [number, number, number], rot: (k % 2 ? -1 : 1) * (0.04 + 0.5 * t), tilt: lerp(0, -Math.PI / 2, t) };
       }) } })) },
-  { id: "answer", t: [71.35, 77.48], big: () => ({ items: [{ value: "(2)", label: "Correct answer", color: HI }] }),
+  { id: "answer", t: [71.35, 77.48], shade: true, big: () => ({ items: [{ value: "(2)", label: "Correct answer", color: HI }] }),
     render: M((p) => ({ cam: move(camAt(77.4, 30.8, [2, 22, 14], 32), p, { orbit: 0.2, push: 0.1 }), look: { dimOthers: 0.85, tint: { [DL]: HI }, tintAmount: 0.2 },
       outline: { color: "#FFFFFF", width: 1.4, glow: true }, borders: BORDERS, hiBorders: { names: [DL, TS, AP], color: HI, width: 2.2 }, fog: [30, 80], blur: 0.4, clouds: 0.3,
       labels: [delhiLabel(1, "Gentlemen's Agreement")] })) },
@@ -180,6 +180,7 @@ const ShotView: React.FC<{ shot: Shot; dur: number }> = ({ shot, dur }) => {
           {shot.title}
         </div>
       ) : null}
+      {shot.shade ? <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 900, opacity: on(s, shot.t[0], 0.4), background: "linear-gradient(rgba(6,10,16,0.72), rgba(6,10,16,0.6) 60%, rgba(6,10,16,0))" }} /> : null}
       {big ? <div style={{ opacity: on(s, shot.t[0] + 0.1, 0.4) * outK }}><BigNums big={big} /></div> : null}
     </AbsoluteFill>
   );
