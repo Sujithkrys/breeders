@@ -1,0 +1,229 @@
+{
+ "duration": 77.479,
+ "lines": [
+  {
+   "i": 0,
+   "start": 0.0,
+   "dtw": 0.0,
+   "end": 1.02,
+   "text": "Hello friends!"
+  },
+  {
+   "i": 1,
+   "start": 1.02,
+   "dtw": 1.02,
+   "end": 3.76,
+   "text": "Telangana SI Prelims twenty twenty-six lo vachina"
+  },
+  {
+   "i": 2,
+   "start": 3.76,
+   "dtw": 3.76,
+   "end": 5.81,
+   "text": "Question number two hundred chuddam."
+  },
+  {
+   "i": 3,
+   "start": 5.81,
+   "dtw": 5.93,
+   "end": 9.1,
+   "text": "Gentlemen's Agreement ye city lo sign chesaru?"
+  },
+  {
+   "i": 4,
+   "start": 9.1,
+   "dtw": 9.14,
+   "end": 14.0,
+   "text": "Options \u2014 Hyderabad, New Delhi, Rajahmundry, Nizamabad."
+  },
+  {
+   "i": 5,
+   "start": 14.0,
+   "dtw": 14.02,
+   "end": 15.97,
+   "text": "Mundu konchem background telusukundam."
+  },
+  {
+   "i": 6,
+   "start": 15.97,
+   "dtw": 16.02,
+   "end": 18.47,
+   "text": "Nineteen fifty-five lo Fazl Ali Commission,"
+  },
+  {
+   "i": 7,
+   "start": 18.47,
+   "dtw": 18.47,
+   "end": 20.97,
+   "text": "ante States Reorganisation Commission,"
+  },
+  {
+   "i": 8,
+   "start": 20.97,
+   "dtw": 20.97,
+   "end": 22.74,
+   "text": "Telangana ni konni samvatsaralu"
+  },
+  {
+   "i": 9,
+   "start": 22.74,
+   "dtw": 22.74,
+   "end": 24.85,
+   "text": "separate ga unchalani suggest chesindi."
+  },
+  {
+   "i": 10,
+   "start": 24.85,
+   "dtw": 24.85,
+   "end": 27.09,
+   "text": "Kaani Andhra, Telangana leaders"
+  },
+  {
+   "i": 11,
+   "start": 27.09,
+   "dtw": 27.09,
+   "end": 28.96,
+   "text": "Delhi lo kalisi maatladukunnaru."
+  },
+  {
+   "i": 12,
+   "start": 28.96,
+   "dtw": 28.98,
+   "end": 31.31,
+   "text": "February twenty, nineteen fifty-six na"
+  },
+  {
+   "i": 13,
+   "start": 31.31,
+   "dtw": 31.31,
+   "end": 33.69,
+   "text": "ee Gentlemen's Agreement meeda sign chesaru."
+  },
+  {
+   "i": 14,
+   "start": 33.69,
+   "dtw": 33.7,
+   "end": 36.54,
+   "text": "Rendu vaipula nunchi naluguru chopuna sign chesaru."
+  },
+  {
+   "i": 15,
+   "start": 36.54,
+   "dtw": 36.54,
+   "end": 38.81,
+   "text": "Telangana nunchi Burgula Ramakrishna Rao,"
+  },
+  {
+   "i": 16,
+   "start": 38.81,
+   "dtw": 38.81,
+   "end": 42.74,
+   "text": "K.V. Ranga Reddy, Marri Chenna Reddy, J.V. Narasinga Rao."
+  },
+  {
+   "i": 17,
+   "start": 42.74,
+   "dtw": 42.79,
+   "end": 45.89,
+   "text": "Ee agreement lo Telangana ki konni safeguards ichcharu."
+  },
+  {
+   "i": 18,
+   "start": 45.89,
+   "dtw": 45.94,
+   "end": 48.68,
+   "text": "Iravai mandi members tho oka Regional Council."
+  },
+  {
+   "i": 19,
+   "start": 48.68,
+   "dtw": 48.71,
+   "end": 52.7,
+   "text": "Mulki rule \u2014 Telangana lo pannendu samvatsaralu unte ne jobs."
+  },
+  {
+   "i": 20,
+   "start": 52.7,
+   "dtw": 52.7,
+   "end": 54.95,
+   "text": "Cabinet lo sixty-forty ratio."
+  },
+  {
+   "i": 21,
+   "start": 54.95,
+   "dtw": 54.98,
+   "end": 57.16,
+   "text": "Inka, CM Andhra nunchi aithe,"
+  },
+  {
+   "i": 22,
+   "start": 57.16,
+   "dtw": 57.16,
+   "end": 59.54,
+   "text": "Deputy CM Telangana nunchi undali."
+  },
+  {
+   "i": 23,
+   "start": 59.54,
+   "dtw": 59.59,
+   "end": 60.89,
+   "text": "Ee agreement tarvata,"
+  },
+  {
+   "i": 24,
+   "start": 60.89,
+   "dtw": 60.89,
+   "end": 64.97,
+   "text": "November one, nineteen fifty-six na Andhra Pradesh state form ayyindi."
+  },
+  {
+   "i": 25,
+   "start": 64.97,
+   "dtw": 65.01,
+   "end": 67.4,
+   "text": "So, ee meeting Hyderabad lo kaadu,"
+  },
+  {
+   "i": 26,
+   "start": 67.4,
+   "dtw": 67.4,
+   "end": 68.71,
+   "text": "Rajahmundry lo kaadu,"
+  },
+  {
+   "i": 27,
+   "start": 68.71,
+   "dtw": 68.71,
+   "end": 69.95,
+   "text": "Nizamabad lo kaadu \u2014"
+  },
+  {
+   "i": 28,
+   "start": 69.95,
+   "dtw": 69.99,
+   "end": 71.35,
+   "text": "Delhi lo jarigindi."
+  },
+  {
+   "i": 29,
+   "start": 71.35,
+   "dtw": 71.36,
+   "end": 74.25,
+   "text": "Correct answer \u2014 Option two, New Delhi!"
+  },
+  {
+   "i": 30,
+   "start": 74.25,
+   "dtw": 74.31,
+   "end": 75.99,
+   "text": "Ilaanti important questions kosam"
+  },
+  {
+   "i": 31,
+   "start": 75.99,
+   "dtw": 75.99,
+   "end": 77.48,
+   "text": "mana page ni follow avvandi!"
+  }
+ ]
+}
