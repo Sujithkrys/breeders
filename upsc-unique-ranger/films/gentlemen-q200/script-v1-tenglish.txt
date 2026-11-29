@@ -1,0 +1,12 @@
+Q.200 — Gentlemen's Agreement (Telangana SI Prelims 2026). One line per shot; times are the silent cut (retime to the voice).
+
+1  hook     0–5    Telangana SI Prelims 2026, Question 200! Gentlemen's Agreement ye city lo sign chesaru?
+2  options  5–10   Options: Hyderabad, New Delhi, Rajahmundry, Nizamabad.
+3  src      10–17  1955 lo Fazl Ali Commission — States Reorganisation Commission — Telangana ni konni years separate ga unchamani suggest chesindi.
+4  delhi    17–23  Kani Andhra, Telangana leaders Delhi lo kalisaru. 20 February 1956 na ee agreement sign chesaru.
+5  leaders  23–30  Rendu vaipula nunchi naluguru chopuna sign chesaru. Telangana nunchi Burgula Ramakrishna Rao, K.V. Ranga Reddy, Marri Chenna Reddy, J.V. Narasinga Rao.
+6  council  30–37  Telangana ki safeguards: 20 members tho Regional Council, and Mulki rule — 12 years residence unte ne jobs.
+7  cabinet  37–44  Cabinet lo 60:40 ratio. CM Andhra nunchi aithe, Deputy CM Telangana nunchi.
+8  formed   44–49  Ee agreement tho 1 November 1956 na Andhra Pradesh form ayyindi.
+9  others   49–55  Hyderabad, Rajahmundry, Nizamabad lo kaadu — meeting jarigindi Delhi lo.
+10 answer   55–60  Correct answer: Option 2 — New Delhi!
