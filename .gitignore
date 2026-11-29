@@ -21,3 +21,6 @@ upsc-unique-ranger/films/*/video/*-film.mp4
 
 # Oracle render box settings (written by oracle-setup.sh)
 .render-env
+upsc-unique-ranger/films/*/video/*-film-voice.mp4
+upsc-unique-ranger/films/*/video/*-final-1080p.mp4
+upsc-unique-ranger/films/*/video/*-trial-voice.mp4
