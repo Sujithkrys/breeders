@@ -1,0 +1,19 @@
+Article 1 — India, that is Bharat. Tenglish script v4: natural spoken flow, numbers as words.
+Every fact is ✅ in sources.md (Goa line removed: secondary source only; Puducherry is from the First Schedule text).
+
+1  hook       Mana dheshaniki rendu perlu — India, Bharat. Ee rendu perlu Constitution lo ekkada unnayi? First Article, first line lone!
+2  text       "India, that is Bharat, shall be a Union of States."
+3  draft      Kaani nineteen forty-eight draft lo "that is Bharat" ledu. Just "India shall be a Union of States" ani matrame undi.
+4  debate     Nineteen forty-nine September seventeen, eighteen tedeelalo Constituent Assembly lo ee peru meeda pedda debate jarigindi. Bharat, Hindustan, Hind, Bharatvarsh — chaala perlu vachaayi.
+5  kala       Ippati Andhra Pradesh lo puttina member Kala Venkata Rao garu — "Bharat ane peru Rig Veda lone undi" ani gattiga support chesaru.
+6  kamath     H.V. Kamath garu inka mundukellaru — "Bharat, or in the English language, India" ani, Bharat ni first pettamannaru.
+7  vote       Kaani voting lo aa amendment thirty-eight ki fifty-one tho odipoyindi.
+8  adopted    September eighteen na Ambedkar gari version ne pass ayyindi — "India, that is Bharat."
+9  union      Ika rendo key word — "Union of States". Federation ani enduku raayaledu?
+10 ambedkar   Ambedkar garu clear ga cheppaaru — ee federation states agreement chesukoni erpadindi kaadu. Anduke e state ki kuda vidipoye hakku ledu. Union ante — vidadheeyaleni bandham.
+11 usa        America lo idhe question meeda civil war jarigindi. Mana daggara aa doubt ye lekunda, modatlone raasesaaru.
+12 territory  India territory lo moodu untaayi — states, union territories, inka mundu mundu India lo kalise territories.
+13 puducherry Udaharanaki, French paalanalo unna Puducherry nineteen sixty-two lo India lo kalisindi.
+14 schedule   E state edo First Schedule lo untundi — ippudu twenty-eight states, eight union territories.
+15 close      Ambedkar gari maatallo — administration kosam states ga vidagottina, dhesham okkate, prajalu okkate.
+16 tip        Exam tip: Article 1 — "Union of States", Federation kaadu. Gurthupettukondi!
