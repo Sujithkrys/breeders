@@ -1,0 +1,17 @@
+Article 1 — India, that is Bharat. Tenglish script (v3), same facts as script-v2-telugu.txt (checked in sources.md). One line per beat.
+
+1  hook       Mana dheshaniki rendu perlu — India, Bharat. Rendu Constitution lone unnayi. Ekkada? First Article lone!
+2  text       Article 1, first line — "India, that is Bharat, shall be a Union of States."
+3  debate     Ee okka line kosam, 1949 September 17, 18 tedeelalo Constituent Assembly lo pedda debate jarigindi.
+4  names      Bharat, Hindustan, Hind, Bharatvarsh — chaala perlu vachaayi.
+5  kala       Ippati Andhra Pradesh lo puttina member Kala Venkata Rao garu — Bharat ane peru Rig Veda lone undi ani support chesaru.
+6  kamath     H.V. Kamath garu — "Bharat, or in the English language, India" ani, Bharat ni mundu pettamannaru.
+7  vote       Voting lo aa amendment 38 ki 51 tho odipoyindi.
+8  adopted    Chivariki Ambedkar gari maate nilichindi — "India, that is Bharat."
+9  union      Ippudu rendo important word — Union of States. Federation ani enduku raayaledu?
+10 ambedkar   Ambedkar garu cheppaaru — ee federation states agreement chesukoni erpadindi kaadu. Anduke e state ki vidipoye hakku ledu.
+11 usa        America lo ide question ki civil war daaka vellindi. Anduke modatlone clear ga raasaru.
+12 territory  India territory lo emi untaayo kuda Article 1 chebuthundi — states, union territories, inka mundu mundu dheshamlo kalise territories.
+13 goa        1961 lo Goa India lo bhaagam ayyindi.
+14 schedule   E state edo First Schedule lo untundi — ippudu 28 states, 8 union territories.
+15 close      Ambedkar gari maatallo — administration kosam states ga vidadheesina, dhesham okkate, prajalu okkate.
