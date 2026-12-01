@@ -408,8 +408,8 @@ export const SHOTS: Shot[] = [
         <div style={{ position: "absolute", left: 0, right: 0, top: 330, textAlign: "center", fontFamily: SANS, fontWeight: 800, fontSize: 240, lineHeight: 1, color: s >= 13.82 ? GOLD : "#fff", textShadow: `0 0 70px ${s >= 13.82 ? GOLD : SKY}66`, opacity: on(s, 10.95, 0.4) }}>
           {n}{k >= 0.99 ? <span style={{ fontSize: 170 }}>+</span> : null}
         </div>
-        <SeatArc x={140} y={640} w={800} rows={on(s, 10.95, 0.8) * 5 + 3 * k} />
-        <Card s={s} at={15.8} x={190} y={940} w={700} h={130} border={GOLD} bg="rgba(5,8,15,0.85)"><Big size={46}>Bill in <span style={{ color: GOLD }}>Parliament</span></Big></Card>
+        <SeatArc x={220} y={720} w={640} rows={on(s, 10.95, 0.8) * 5 + 3 * k} />
+        <Card s={s} at={15.8} x={240} y={590} w={600} h={110} border={GOLD} bg="rgba(5,8,15,0.85)"><Big size={46}>Bill in <span style={{ color: GOLD }}>Parliament</span></Big></Card>
       </>
     );
   } },
