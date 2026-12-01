@@ -9,7 +9,8 @@ import { loadPageFonts } from "./ui";
 
 type US = { extent: { x: number; y: number }; states: { name: string; csa: boolean; rings: [number, number][][] }[] };
 
-const Scene: React.FC<{ us: US; split: number }> = ({ us, split }) => {
+const Scene: React.FC<{ us: US; split: number; hi?: string[]; hiLift?: number }> = ({ us, split, hi, hiLift = 0 }) => {
+  const gold = useMemo(() => new THREE.MeshStandardMaterial({ color: "#E9C46A", roughness: 0.45, emissive: "#7A5A10", emissiveIntensity: 0.55 }), []);
   const union = useMemo(() => new THREE.MeshStandardMaterial({ color: "#8FA3B8", roughness: 0.6 }), []);
   const south = useMemo(() => new THREE.MeshStandardMaterial({ color: "#C9A27A", roughness: 0.6 }), []);
   const base = useMemo(() => new THREE.MeshStandardMaterial({ color: "#1B1D22", roughness: 0.5 }), []);
@@ -30,7 +31,12 @@ const Scene: React.FC<{ us: US; split: number }> = ({ us, split }) => {
       <mesh position={[0, -0.55, 0]} material={base} receiveShadow><boxGeometry args={[us.extent.x + 6, 1, us.extent.y + 6]} /></mesh>
       {tiles.map(({ s, g }) => (
         // the South slides away (down and to the south-east) and drops: the crack of 1861
-        <mesh key={s.name} geometry={g} material={s.csa ? south : union} position={s.csa ? [1.0 * split, -0.25 * split, 1.4 * split] : [0, 0, 0]} castShadow receiveShadow />
+        hi ? (
+          // plain mode: every state the same stone, the named ones gold and lifted
+          <mesh key={s.name} geometry={g} material={hi.includes(s.name) ? gold : union} position={hi.includes(s.name) ? [0, hiLift, 0] : [0, 0, 0]} castShadow receiveShadow />
+        ) : (
+          <mesh key={s.name} geometry={g} material={s.csa ? south : union} position={s.csa ? [1.0 * split, -0.25 * split, 1.4 * split] : [0, 0, 0]} castShadow receiveShadow />
+        )
       ))}
     </>
   );
@@ -39,7 +45,7 @@ const Scene: React.FC<{ us: US; split: number }> = ({ us, split }) => {
 export type USCam = { pos: [number, number, number]; look: [number, number, number]; fov: number };
 export const US_CAM: USCam = { pos: [3, 92, 70], look: [2, 0, 2], fov: 40 };
 
-export const USShot: React.FC<{ split?: number; cam?: USCam; fast?: boolean }> = ({ split = 1, cam: camIn, fast }) => {
+export const USShot: React.FC<{ split?: number; cam?: USCam; fast?: boolean; hi?: string[]; hiLift?: number }> = ({ split = 1, cam: camIn, fast, hi, hiLift }) => {
   const { width, height } = useVideoConfig();
   const [handle] = useState(() => delayRender("us"));
   const [us, setUs] = useState<US | null>(null);
@@ -52,7 +58,7 @@ export const USShot: React.FC<{ split?: number; cam?: USCam; fast?: boolean }> =
       {us ? (
         <ThreeCanvas width={width} height={height} shadows gl={{ antialias: true, preserveDrawingBuffer: true }} style={{ position: "absolute", inset: 0 }}>
           <Rig {...cam} />
-          <Scene us={us} split={split} />
+          <Scene us={us} split={split} hi={hi} hiLift={hiLift} />
           <Output focus={Math.hypot(cam.pos[0] - cam.look[0], cam.pos[1] - cam.look[1], cam.pos[2] - cam.look[2])} blur={0.3} aoRadius={0.6} ao={!fast} />
           <Ready handle={handle} />
         </ThreeCanvas>
