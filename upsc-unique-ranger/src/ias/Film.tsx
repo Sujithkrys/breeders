@@ -288,7 +288,7 @@ export const SHOTS: Shot[] = [
           return <div key={t} style={{ fontFamily: SANS, fontWeight: 800, fontSize: 40, color: "#fff", border: `3px solid ${col}`, background: `${col}26`, borderRadius: 18, padding: "16px 24px", opacity: clamp01(a), transform: `scale(${Math.max(0, a)})` }}>{i + 1}. {t}</div>;
         })}
       </div>
-      <Scene3D cam={frame([0, 1.8, 0], 21, 0.38, sway(s, 0.3), 720)} ground={0.25}>
+      <Scene3D cam={frame([0, 1.8, 0], 22.5, 0.38, sway(s, 0.3), 770)} ground={0.25}>
         <Funnel s={s} k={on(s, c(12), 1.6)} />
       </Scene3D>
       <div style={{ position: "absolute", left: 0, right: 0, top: 410, textAlign: "center", opacity: on(s, c(14), 0.4) }}><T size={52}>LAKHS APPLY</T></div>
@@ -546,7 +546,7 @@ export const SHOTS: Shot[] = [
     <>
       <Stage s={s} hue={CORAL} />
       <Head s={s} at={c(67)} kicker="Checks & balances" title="THE *LIMITS*" color={CORAL} size={110} />
-      <Scene3D cam={frame([0, 1.8, 0], 23, 0.12, sway(s, 0.25), 580)} ground={0.3}>
+      <Scene3D cam={frame([0, 1.8, 0], 25, 0.12, sway(s, 0.25), 520)} ground={0.3}>
         <Balance tilt={0.18 * Math.sin(s * 1.1)} />
       </Scene3D>
       <Box s={s} at={c(68)} x={70} y={640} w={400} h={120} color={GOLD} bg="rgba(5,8,15,0.8)"><T size={42}>MINISTER</T><M color={GOLD}>Decides</M></Box>
@@ -560,7 +560,7 @@ export const SHOTS: Shot[] = [
   { id: "article-311", from: 72, render: (s) => {
     const a = easeOut((s - c(72)) / 0.9);
     const row = (at: number, t: string, ok: string, color: string, i: number) => (
-      <div key={t} style={{ position: "absolute", left: CARD_X, top: 880 + i * 82, width: CARD_W, height: 70, display: "flex", justifyContent: "space-between", alignItems: "center", ...glass, background: "rgba(5,8,15,0.75)", padding: "0 34px", border: `3px solid ${color}`, opacity: on(s, at, 0.4), transform: `translateX(${lerp(50, 0, on(s, at, 0.4))}px)` }}>
+      <div key={t} style={{ position: "absolute", left: CARD_X, top: 906 + i * 82, width: CARD_W, height: 70, display: "flex", justifyContent: "space-between", alignItems: "center", ...glass, background: "rgba(5,8,15,0.75)", padding: "0 34px", border: `3px solid ${color}`, opacity: on(s, at, 0.4), transform: `translateX(${lerp(50, 0, on(s, at, 0.4))}px)` }}>
         <T size={36}>{t}</T><T size={34} color={color}>{ok}</T>
       </div>
     );
@@ -568,11 +568,11 @@ export const SHOTS: Shot[] = [
       <>
         <Stage s={s} hue={SKY} />
         <Chip text="Protection" s={s} at={c(72)} y={200} color={SKY} solid size={32} />
-        <Scene3D cam={frame([0, 1.6, 0], 17, 0.1, sway(s, 0.25, 0.4), 470)} ground={0.3}>
-          <Shield color="#5CC8FF" label="311" labelSize={0.62} position={[0, 1.6, 0]} rotation={[0, lerp(-1.4, 0, a) + sway(s, 0.12, 0.7), 0]} scale={Math.max(0.01, a)} />
+        <Scene3D cam={frame([0, 1.6, 0], 22, 0.1, sway(s, 0.25, 0.4), 472)} ground={0.3}>
+          <Shield color="#2E8BD0" label="311" labelSize={0.62} position={[0, 1.6, 0]} rotation={[0, lerp(-1.4, 0, a) + sway(s, 0.12, 0.7), 0]} scale={Math.max(0.01, a)} />
         </Scene3D>
-        <div style={{ position: "absolute", left: 0, right: 0, top: 640, textAlign: "center", opacity: on(s, c(72) + 0.4, 0.4) }}><T size={56}>ARTICLE <span style={{ color: SKY }}>311</span></T></div>
-        <Box s={s} at={c(73)} x={CARD_X} y={720} w={CARD_W} h={140} color={GOLD} bg="rgba(5,8,15,0.75)"><T size={36}>No dismissal by an authority</T><T size={36} color={GOLD}>lower than the appointing one</T></Box>
+        <div style={{ position: "absolute", left: 0, right: 0, top: 668, textAlign: "center", opacity: on(s, c(72) + 0.4, 0.4) }}><T size={56}>ARTICLE <span style={{ color: SKY }}>311</span></T></div>
+        <Box s={s} at={c(73)} x={CARD_X} y={748} w={CARD_W} h={140} color={GOLD} bg="rgba(5,8,15,0.75)"><T size={36}>No dismissal by an authority</T><T size={36} color={GOLD}>lower than the appointing one</T></Box>
         {row(c(74) + 0.5, "State: Suspend", "✓", GREEN, 0)}
         {row(c(74) + 1.3, "State: Transfer", "✓", GREEN, 1)}
         {row(c(74) + 2.8, "Dismiss", "→ CENTRE", CORAL, 2)}
