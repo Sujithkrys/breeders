@@ -69,7 +69,7 @@ const LINES: string[] = [
   "Saadharanam ga Lok Sabha constituency ki *Returning Officer* kuda Collector.", // 50
   "Voter list, polling stations, counting, *Model Code of Conduct* — anni.",
   "Aidu — *Development*.",
-  "Central, state schemes — MGNREGA, ration distribution, hospitals, schools —",
+  "Central, state schemes — *Upadhi Hami*, ration distribution, hospitals, schools —",
   "anni district lo Collector *review* chestaru.",
   "*Census 2027* lo district Principal Census Officer kuda Collector.", // 55
   "Prati *Monday* — AP lo *PGRS*, Telangana lo *Prajavani* —",
@@ -99,10 +99,10 @@ const LINES: string[] = [
   "Mee dream IAS aithe — ee video *save* cheskondi, friends ki *share* cheyyandi.", // 80
   "Follow *UPSC Unique Ranger* for more content.",
 ];
-// PROVISIONAL starts: ~0.45 s a word + a short pause. Replace with the aligned starts once the voice-over exists.
-const words = (t: string) => t.replace(/[*—,.?:“”]/g, " ").split(/\s+/).filter(Boolean).length;
-export const TIMES: number[] = (() => { const out: number[] = []; let t = 0.2; for (const l of LINES) { out.push(Math.round(t * 100) / 100); t += words(l) * 0.45 + 0.35; } return out; })();
-export const VO_SECONDS = TIMES[TIMES.length - 1] + words(LINES[LINES.length - 1]) * 0.45 + 1.5;
+// Line starts (s) in films/ias-explained/audio/ias-vo.mp3 (ElevenLabs batches 1-3 joined with 0.35 s gaps), from a DTW
+// alignment of each batch against its script lines, every start snapped to a real pause.
+export const TIMES: number[] = [0.0, 3.66, 6.7, 9.19, 12.13, 14.74, 20.55, 23.83, 27.77, 30.76, 33.17, 35.46, 42.28, 45.88, 48.34, 53.69, 57.08, 60.66, 63.94, 68.42, 72.67, 75.88, 79.33, 84.35, 86.78, 88.83, 92.77, 95.49, 99.58, 102.38, 106.41, 108.29, 110.96, 114.48, 118.26, 124.22, 131.7, 134.75, 137.59, 141.33, 147.08, 150.55, 155.19, 158.62, 161.02, 165.15, 166.99, 171.22, 175.53, 177.36, 179.78, 184.45, 190.07, 191.81, 198.02, 200.75, 205.7, 209.85, 212.4, 214.58, 218.58, 220.85, 225.97, 229.63, 235.31, 238.51, 240.57, 245.34, 247.87, 251.6, 256.78, 259.29, 264.14, 267.08, 271.18, 277.31, 281.47, 287.68, 293.69, 298.67, 304.58, 309.07];
+export const VO_SECONDS = 312.05;
 const c = (i: number) => TIMES[i];
 
 // ---------- building blocks (9:16) ----------
@@ -284,7 +284,7 @@ export const SHOTS: Shot[] = [
       <Chip text="UPSC Civil Services" s={s} at={c(12)} y={200} color={VIOLET} solid size={36} />
       <div style={{ position: "absolute", left: 0, right: 0, top: 290, display: "flex", justifyContent: "center", gap: 18 }}>
         {[["PRELIMS", SKY], ["MAINS", GOLD], ["INTERVIEW", GREEN]].map(([t, col], i) => {
-          const a = pop(s, c(13) + i * 0.35, 0.45);
+          const a = pop(s, c(13) + i * 0.77, 0.45);
           return <div key={t} style={{ fontFamily: SANS, fontWeight: 800, fontSize: 40, color: "#fff", border: `3px solid ${col}`, background: `${col}26`, borderRadius: 18, padding: "16px 24px", opacity: clamp01(a), transform: `scale(${Math.max(0, a)})` }}>{i + 1}. {t}</div>;
         })}
       </div>
@@ -337,8 +337,8 @@ export const SHOTS: Shot[] = [
   { id: "ranks", from: 20, render: (s) => {
     const STATE = ["Sub-Collector", "District Collector", "Secretary", "Principal Secretary", "Chief Secretary"];
     const CENTRE = ["Joint Secretary", "Secretary", "Cabinet Secretary"];
-    const ks = [c(20), c(20) + 0.6, c(21), c(21) + 0.6, c(21) + 1.2].map((t) => easeOut((s - t) / 0.6));
-    const kc = [c(22) + 0.3, c(22) + 0.9, c(22) + 1.6].map((t) => easeOut((s - t) / 0.6));
+    const ks = [c(20) + 0.9, c(20) + 1.95, c(21), c(21) + 0.95, c(21) + 2.2].map((t) => easeOut((s - t) / 0.6));
+    const kc = [c(22) + 0.9, c(22) + 2.1, c(22) + 3.6].map((t) => easeOut((s - t) / 0.6));
     const pan = easeOut((s - c(22)) / 1.2);
     return (
       <>
@@ -353,7 +353,8 @@ export const SHOTS: Shot[] = [
     );
   } },
   { id: "hats", from: 23, render: (s) => {
-    const k = (i: number) => easeOut((s - c(25) - i * 0.5) / 0.7);
+    const ROLE = [0, 0.8, 2.13];
+    const k = (i: number) => easeOut((s - c(25) - ROLE[i]) / 0.7);
     return (
       <>
         <Stage s={s} hue={GOLD} />
@@ -368,7 +369,7 @@ export const SHOTS: Shot[] = [
           </group>)}
         </Scene3D>
         {[["COLLECTOR", "Revenue", SKY], ["DISTRICT MAGISTRATE", "Law & order", CORAL], ["ELECTION OFFICER", "Elections", GREEN]].map(([t, sub, col], i) => (
-          <Box key={t} s={s} at={c(25) + i * 0.5} x={40 + i * 340} y={860} w={320} h={210} color={col}><T size={i ? 34 : 38}>{t}</T><M color={col}>{sub}</M></Box>
+          <Box key={t} s={s} at={c(25) + ROLE[i]} x={40 + i * 340} y={860} w={320} h={210} color={col}><T size={i ? 34 : 38}>{t}</T><M color={col}>{sub}</M></Box>
         ))}
       </>
     );
@@ -404,22 +405,22 @@ export const SHOTS: Shot[] = [
     );
   } },
   { id: "s163", from: 35, render: (s) => {
-    const fall = easeOut((s - c(35) - 1.1) / 1.0), rise = easeOut((s - c(35) - 1.4) / 0.9);
+    const fall = easeOut((s - c(35) - 3.45) / 1.0), rise = easeOut((s - c(35) - 4.6) / 0.9);
     return (
       <>
         <Stage s={s} hue={GOLD} />
         <Chip text="Prohibitory orders" s={s} at={c(35)} y={200} color={GOLD} solid size={32} />
         <Scene3D cam={frame([0, 1.6, 0], 18, 0.15, sway(s, 0.2), 450)} ground={0.3}>
-          <group position={[lerp(0, -0.6, fall), 1.6 - 2.2 * fall * fall, 0]} rotation={[fall * 1.2, 0, fall * 0.8]} scale={Math.max(0.01, (1 - fall * 0.6) * easeOut((s - c(35)) / 0.6))}>
+          <group position={[lerp(0, -0.6, fall), 1.6 - 2.2 * fall * fall, 0]} rotation={[fall * 1.2, 0, fall * 0.8]} scale={Math.max(0.01, (1 - fall * 0.6) * easeOut((s - c(35) - 1.6) / 0.6))}>
             <Text3D text="§144" size={1.1} depth={0.35} color="#9AA7B8" />
           </group>
           {rise > 0 ? <group position={[0, lerp(-1, 1.6, rise), 0.4]} scale={rise}><Text3D text="§163" size={1.25} depth={0.4} bevel={0.04} color="#E9C46A" /></group> : null}
         </Scene3D>
         <div style={{ position: "absolute", left: 0, right: 0, top: 620, textAlign: "center", opacity: on(s, c(35), 0.4) }}><M size={30}>CrPC → BNSS, 2023</M></div>
-        <Paper s={s} at={c(35) + 1.8} x={110} y={720} w={860} rot={-1.2} pad={40} lines={[
+        <Paper s={s} at={c(35) + 5.0} x={110} y={720} w={860} rot={-1.2} pad={40} lines={[
           { text: "BHARATIYA NAGARIK SURAKSHA SANHITA, 2023", mono: true, size: 22, color: "#6B5A3A", gap: 0 },
           { text: "Section 163", size: 72, weight: 700, gap: 14 },
-          { text: "Power to issue order in urgent cases of nuisance or apprehended danger.", size: 32, gap: 10, hiAt: c(35) + 2.4 },
+          { text: "Power to issue order in urgent cases of nuisance or apprehended danger.", size: 32, gap: 10, hiAt: c(35) + 5.6 },
         ]} />
       </>
     );
@@ -468,7 +469,7 @@ export const SHOTS: Shot[] = [
       <IconCard s={s} at={c(50)} x={CARD_X} y={830} w={CARD_W} h={115} icon="ballot" title="Returning Officer" sub="Usually, Lok Sabha seat" size={40} color={GOLD} />
       <div style={{ position: "absolute", left: CARD_X, top: 965, width: CARD_W, display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
         {["Voter list", "Polling stations", "Counting", "Model Code"].map((t, i) => {
-          const a = pop(s, c(51) + i * 0.3, 0.4);
+          const a = pop(s, c(51) + i * 1.1, 0.4);
           return <div key={t} style={{ fontFamily: SANS, fontWeight: 800, fontSize: 30, color: "#fff", border: `3px solid ${GREEN}`, background: `${GREEN}22`, borderRadius: 999, padding: "10px 22px", opacity: clamp01(a), transform: `scale(${Math.max(0, a)})` }}>{t} ✓</div>;
         })}
       </div>
@@ -483,9 +484,9 @@ export const SHOTS: Shot[] = [
       </Scene3D>
       <Stamp text="REVIEW" s={s} at={c(54)} x={540} y={610} color={GOLD} rot={-6} size={60} />
       <div style={{ position: "absolute", left: 0, right: 0, top: 690, display: "flex", justifyContent: "center", gap: 12 }}>
-        {["MGNREGA", "Ration", "Hospitals", "Schools"].map((t, i) => {
-          const a = pop(s, c(53) + i * 0.3, 0.4);
-          return <div key={t} style={{ fontFamily: SANS, fontWeight: 800, fontSize: 32, color: "#fff", border: `3px solid ${SKY}`, background: `${SKY}22`, borderRadius: 999, padding: "10px 20px", opacity: clamp01(a), transform: `scale(${Math.max(0, a)})` }}>{t}</div>;
+        {["Upadhi Hami (MGNREGA)", "Ration", "Hospitals", "Schools"].map((t, i) => {
+          const a = pop(s, c(53) + [2.04, 2.9, 4.2, 5.15][i], 0.4);
+          return <div key={t} style={{ fontFamily: SANS, fontWeight: 800, fontSize: 30, color: "#fff", border: `3px solid ${SKY}`, background: "rgba(8,22,36,0.95)", borderRadius: 999, padding: "10px 18px", opacity: clamp01(a), transform: `scale(${Math.max(0, a)})` }}>{t}</div>;
         })}
       </div>
       <IconCard s={s} at={c(55)} x={CARD_X} y={790} w={CARD_W} h={130} icon="census" title="Census 2027" sub="Principal Census Officer" size={42} color={VIOLET} />
@@ -519,7 +520,7 @@ export const SHOTS: Shot[] = [
         <Chip text="Top post in the state" s={s} at={c(62) + 0.5} y={590} color={GOLD} size={32} />
         <IconCard s={s} at={c(62) + 0.8} x={CARD_X} y={680} w={CARD_W} h={125} icon="crown" title="Head of state administration" size={38} color={GOLD} />
         <IconCard s={s} at={c(63)} x={CARD_X} y={820} w={CARD_W} h={125} icon="doc" title="Secretary to State Cabinet" size={38} color={SKY} />
-        <IconCard s={s} at={c(63) + 1.0} x={CARD_X} y={960} w={CARD_W} h={125} icon="shield" title="Chairs State Executive Committee" sub="Disaster Management Act" size={34} color={CORAL} />
+        <IconCard s={s} at={c(63) + 1.96} x={CARD_X} y={960} w={CARD_W} h={125} icon="shield" title="Chairs State Executive Committee" sub="Disaster Management Act" size={34} color={CORAL} />
       </>
     );
   } },
@@ -572,16 +573,16 @@ export const SHOTS: Shot[] = [
         </Scene3D>
         <div style={{ position: "absolute", left: 0, right: 0, top: 640, textAlign: "center", opacity: on(s, c(72) + 0.4, 0.4) }}><T size={56}>ARTICLE <span style={{ color: SKY }}>311</span></T></div>
         <Box s={s} at={c(73)} x={CARD_X} y={720} w={CARD_W} h={140} color={GOLD} bg="rgba(5,8,15,0.75)"><T size={36}>No dismissal by an authority</T><T size={36} color={GOLD}>lower than the appointing one</T></Box>
-        {row(c(74), "State: Suspend", "✓", GREEN, 0)}
-        {row(c(74) + 0.5, "State: Transfer", "✓", GREEN, 1)}
-        {row(c(74) + 1.4, "Dismiss", "→ CENTRE", CORAL, 2)}
+        {row(c(74) + 0.5, "State: Suspend", "✓", GREEN, 0)}
+        {row(c(74) + 1.3, "State: Transfer", "✓", GREEN, 1)}
+        {row(c(74) + 2.8, "Dismiss", "→ CENTRE", CORAL, 2)}
       </>
     );
   } },
   { id: "salary", from: 75, render: (s) => {
-    const k1 = easeOut((s - c(75) - 0.3) / 0.9), k2 = easeOut((s - c(76)) / 1.1), k3 = easeOut((s - c(76) - 1.4) / 1.1);
+    const k1 = easeOut((s - c(75) - 0.3) / 0.9), k2 = easeOut((s - c(76)) / 1.1), k3 = easeOut((s - c(76) - 3.1) / 1.1);
     const col = (i: number, k: number, label: string, amt: string, color: string) => (
-      <div key={label} style={{ position: "absolute", left: 40 + i * 340, top: 860, width: 320, textAlign: "center", opacity: on(s, i === 0 ? c(75) + 0.3 : i === 1 ? c(76) : c(76) + 1.4, 0.4) }}>
+      <div key={label} style={{ position: "absolute", left: 40 + i * 340, top: 860, width: 320, textAlign: "center", opacity: on(s, i === 0 ? c(75) + 0.3 : i === 1 ? c(76) : c(76) + 3.1, 0.4) }}>
         <T size={30} weight={700}>{label}</T><T size={50} color={color}>₹{amt}</T>
       </div>
     );
