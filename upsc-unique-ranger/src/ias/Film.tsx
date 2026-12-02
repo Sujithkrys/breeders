@@ -3,7 +3,7 @@
 // Until the voice-over is recorded, caption times are PROVISIONAL (from word counts); every shot and cue is keyed to
 // caption indexes, so replacing TIMES with the aligned starts re-times the whole film.
 import React from "react";
-import { AbsoluteFill, Sequence, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Img, Sequence, staticFile, useCurrentFrame } from "remotion";
 import { MapShot } from "../kit/MapShot";
 import { camAt, clamp01, easeOut, lerp, lerp3, sm } from "../kit/motion";
 import { Caption, Grain, MONO, O, SANS } from "../kit/ui";
@@ -125,6 +125,18 @@ const Box: React.FC<{ s: number; at: number; x: number; y: number; w: number; h:
 const T: React.FC<{ children: React.ReactNode; size?: number; color?: string; weight?: number }> = ({ children, size = 48, color = "#fff", weight = 800 }) => <div style={{ fontFamily: SANS, fontWeight: weight, fontSize: size, lineHeight: 1.1, letterSpacing: "-0.01em", color }}>{children}</div>;
 const M: React.FC<{ children: React.ReactNode; size?: number; color?: string }> = ({ children, size = 24, color = "rgba(255,255,255,0.72)" }) => <div style={{ fontFamily: MONO, fontSize: size, letterSpacing: "0.12em", textTransform: "uppercase", color, marginTop: 8 }}>{children}</div>;
 function until(s: number, t: number) { return 1 - on(s, t, 0.25); }
+/** Real photograph in a rounded frame, slow push-in, label bottom-left, licence credit bottom-right. */
+const PhotoCard: React.FC<{ s: number; at: number; src: string; x: number; y: number; w: number; h: number; pos?: string; zoom?: [number, number]; label?: React.ReactNode; credit?: string; color?: string }> = ({ s, at, src, x, y, w, h, pos = "50% 50%", zoom = [1.02, 1.14], label, credit, color = "rgba(255,255,255,0.22)" }) => {
+  const a = on(s, at, 0.5), p = clamp01((s - at) / 7);
+  return (
+    <div style={{ position: "absolute", left: x, top: y, width: w, height: h, borderRadius: 24, overflow: "hidden", opacity: a, transform: `translateY(${lerp(40, 0, a)}px) scale(${lerp(0.96, 1, a)})`, boxShadow: "0 40px 90px rgba(0,0,0,0.7)", border: `3px solid ${color}` }}>
+      <Img src={staticFile(src)} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: pos, transform: `scale(${lerp(zoom[0], zoom[1], p)})` }} />
+      <div style={{ position: "absolute", inset: 0, background: "linear-gradient(transparent 55%, rgba(0,0,0,0.75))" }} />
+      {label ? <div style={{ position: "absolute", left: 26, right: 26, bottom: 34, fontFamily: SANS, fontWeight: 800, fontSize: 36, lineHeight: 1.15, color: "#fff", textShadow: "0 2px 12px rgba(0,0,0,0.8)" }}>{label}</div> : null}
+      {credit ? <div style={{ position: "absolute", right: 16, bottom: 10, fontFamily: MONO, fontSize: 15, letterSpacing: "0.06em", color: "rgba(255,255,255,0.75)" }}>{credit}</div> : null}
+    </div>
+  );
+};
 
 // line icons (48x48)
 const ICONS: Record<string, React.ReactNode> = {
@@ -248,9 +260,10 @@ export const SHOTS: Shot[] = [
           </group>
         </Scene3D>
         <div style={{ position: "absolute", left: 60, right: 60, top: 510, textAlign: "center", opacity: on(s, c(6) + 0.4, 0.4) }}><T size={58}>Indian <span style={{ color: SKY }}>Administrative</span> Service</T></div>
-        <IconCard s={s} at={c(7)} x={CARD_X} y={620} w={CARD_W} h={140} icon="shield" title="All India Service" sub="Article 312" color={SKY} />
-        <IconCard s={s} at={c(8)} x={CARD_X} y={780} w={CARD_W} h={140} icon="crown" title="Appointed by the President" color={GOLD} />
-        <IconCard s={s} at={c(9)} x={CARD_X} y={940} w={CARD_W} h={140} icon="pin" title="Works in a state cadre" color={GREEN} />
+        <IconCard s={s} at={c(7)} x={CARD_X} y={590} w={CARD_W} h={105} icon="shield" title="All India Service · Art. 312" size={38} small color={SKY} />
+        <PhotoCard s={s} at={c(8)} src="archive/ias/president-ias-2020.jpg" x={CARD_X} y={712} w={CARD_W} h={285} pos="50% 62%" zoom={[1.25, 1.4]} color={GOLD}
+          label={<>Appointed by the <span style={{ color: GOLD }}>President</span></>} credit="President Murmu with IAS officers · PIB / GODL-India" />
+        <IconCard s={s} at={c(9)} x={CARD_X} y={1012} w={CARD_W} h={86} icon="pin" title="Works in a state cadre" size={36} small color={GREEN} />
       </>
     );
   } },
@@ -258,7 +271,7 @@ export const SHOTS: Shot[] = [
     <>
       <Stage s={s} hue={GREEN} />
       <Head s={s} at={c(10)} kicker="Eligibility" title="WHO CAN *APPLY?*" color={GREEN} />
-      <Scene3D cam={frame([0, 0.8, 0], 11, 0.35, 0.3, 560)} ground={0.3}>
+      <Scene3D cam={frame([0, 0.8, 0], 17, 0.35, 0.3, 610)} ground={0.3}>
         <group position={[0, 0.9 + 0.08 * Math.sin(s * 1.5), 0]} scale={easeOut((s - c(10)) / 0.8)}><Cap s={s} /></group>
       </Scene3D>
       <Box s={s} at={c(10) + 0.3} x={CARD_X} y={760} w={420} h={300} color={SKY}><T size={50}>ANY</T><T size={50}>DEGREE</T><M>Final-year can apply</M></Box>
@@ -346,7 +359,7 @@ export const SHOTS: Shot[] = [
         <Stage s={s} hue={GOLD} />
         <Kinetic text="THE *POWERS*" s={s} at={c(23)} y={190} size={120} hi={GOLD} />
         <Chip text="One officer · three roles" s={s} at={c(24)} y={350} color={GOLD} size={32} />
-        <Scene3D cam={frame([0, 0.9, 0], 19, 0.3, sway(s, 0.15), 620)} shadowSize={6}>
+        <Scene3D cam={frame([0, 0.9, 0], 23, 0.3, sway(s, 0.15), 620)} shadowSize={6}>
           {[0, 1, 2].map((i) => <group key={i} position={[(i - 1) * 2.5, 0, 0]} scale={Math.max(0.01, k(i))}>
             <mesh position={[0, 0.2, 0]} material={metal(["#2C7FB4", "#B8473F", "#2E9E6B"][i], 0.35, 0.15)} castShadow receiveShadow><cylinderGeometry args={[0.95, 1.05, 0.4, 48]} /></mesh>
             <group position={[0, 0.4, 0]} rotation={[0, s * 0.6 + i, 0]}>
@@ -366,7 +379,7 @@ export const SHOTS: Shot[] = [
       <>
         <Stage s={s} hue={SKY} />
         <Head s={s} at={c(26)} kicker="Power 1 · As Collector" title="*REVENUE*" />
-        <Scene3D cam={frame([0, 0, 0], 16, 0.7, 0.6 + s * 0.04, 460)} shadowSize={5}>
+        <Scene3D cam={frame([0, 0, 0], 27, 0.72, 0.6 + s * 0.04, 500)} shadowSize={5}>
           <Fields s={s} k={on(s, c(27) + 0.3, 0.8)} />
         </Scene3D>
         {items.map(([i, icon, t, sub], k) => <IconCard key={t} s={s} at={c(i)} x={CARD_X} y={640 + k * 92} w={CARD_W} h={84} icon={icon} title={t} sub={sub} size={32} small color={k === 4 ? GOLD : SKY} />)}
@@ -379,10 +392,10 @@ export const SHOTS: Shot[] = [
       <>
         <Stage s={s} hue={CORAL} />
         <Head s={s} at={c(33)} kicker="Power 2" title="DISTRICT / *MAGISTRATE*" color={CORAL} size={100} />
-        <Scene3D cam={frame([0, 1.5, 0], 13.5, 0.12, sway(s, 0.25, 0.4), 600)} ground={0.3}>
+        <Scene3D cam={frame([0, 1.5, 0], 22, 0.12, sway(s, 0.25, 0.4), 680)} ground={0.3}>
           <Shield color="#FF6B6B" label="DM" labelSize={0.75} position={[0, 1.5, 0]} rotation={[0, lerp(-1.4, 0, a) + sway(s, 0.15, 0.7), 0]} scale={Math.max(0.01, a)} />
         </Scene3D>
-        <Box s={s} at={c(34)} x={CARD_X} y={840} w={CARD_W} h={240} color={GOLD} bg="rgba(5,8,15,0.75)">
+        <Box s={s} at={c(34)} x={CARD_X} y={890} w={CARD_W} h={200} color={GOLD} bg="rgba(5,8,15,0.75)">
           <T size={44}>District police administration</T>
           <T size={44} color={GOLD}>under the DM's general control</T>
           <M>Police Act, 1861 · Section 4</M>
@@ -426,7 +439,7 @@ export const SHOTS: Shot[] = [
   ) },
   { id: "commissionerate", from: 41, render: (s, p) => (
     <>
-      <MapShot fast spec={{ cam: { ...camAt(80.9, 16.2, [0, 18, 13], 34), pos: lerp3(camAt(80.9, 16.2, [1.5, 19, 14], 34).pos, camAt(80.9, 16.2, [-1.5, 17, 12], 34).pos, p) },
+      <MapShot fast spec={{ cam: { ...camAt(80.9, 15.5, [0, 18, 13], 34), pos: lerp3(camAt(80.9, 15.5, [1.5, 19, 14], 34).pos, camAt(80.9, 15.5, [-1.5, 17, 12], 34).pos, p) },
         look: { dimOthers: 0.75, tint: { "Andhra Pradesh": SKY, Telangana: SKY }, tintAmount: 0.25 }, outline: { color: "#FFFFFF", width: 1.2 }, borders: { color: "#FFFFFF", width: 1.0, opacity: 0.5 }, fog: [20, 50],
         labels: [{ lon: 78.49, lat: 17.39, text: "Hyderabad", size: 50, dot: true, opacity: on(s, c(41) + 0.5, 0.4) }, { lon: 83.22, lat: 17.69, text: "Visakhapatnam", size: 50, dot: true, opacity: on(s, c(41) + 1.0, 0.4) }] }} />
       <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 380, background: "linear-gradient(rgba(5,8,15,0.85) 40%, transparent)" }} />
@@ -439,9 +452,7 @@ export const SHOTS: Shot[] = [
     <>
       <Stage s={s} hue={SKY} />
       <Head s={s} at={c(43)} kicker="Power 3" title="DISASTER / *MANAGEMENT*" size={96} />
-      <Scene3D cam={frame([0, 0.3, 0], 17, 0.55, 0.5 + s * 0.04, 540)} shadowSize={5}>
-        <Flood s={s} level={lerp(0.05, 0.32, easeOut((s - c(43)) / 2))} />
-      </Scene3D>
+      <PhotoCard s={s} at={c(43) + 0.2} src="archive/ias/flood-rescue-orissa-2009.jpg" x={CARD_X} y={478} w={CARD_W} h={258} pos="40% 45%" label="NDRF rescue · Odisha floods, 2009" credit="Public domain" color={SKY} />
       <IconCard s={s} at={c(44)} x={CARD_X} y={750} w={CARD_W} h={80} icon="shield" title="Chairperson — District DMA" size={34} small color={GOLD} />
       <IconCard s={s} at={c(45)} x={CARD_X} y={840} w={CARD_W} h={80} icon="arrow" title="Evacuation orders" size={34} small />
       <IconCard s={s} at={c(46)} x={CARD_X} y={930} w={CARD_W} h={80} icon="bus" title="Requisition buildings, vehicles" size={34} small />
@@ -452,9 +463,7 @@ export const SHOTS: Shot[] = [
     <>
       <Stage s={s} hue={GREEN} />
       <Head s={s} at={c(48)} kicker="Power 4" title="*ELECTIONS*" color={GREEN} size={110} />
-      <Scene3D cam={frame([0, 1.0, 0], 13, 0.32, 0.45 + sway(s, 0.15), 500)} ground={0.3}>
-        <BallotBox k={on(s, c(49), 1.2)} />
-      </Scene3D>
+      <PhotoCard s={s} at={c(48) + 0.2} src="archive/ias/voters-queue-kerala.jpg" x={CARD_X} y={400} w={CARD_W} h={280} pos="60% 50%" label="Voters at a polling station · Kerala" credit="PIB / GODL-India" color={GREEN} />
       <IconCard s={s} at={c(49)} x={CARD_X} y={700} w={CARD_W} h={115} icon="badge" title="District Election Officer" size={40} color={GREEN} />
       <IconCard s={s} at={c(50)} x={CARD_X} y={830} w={CARD_W} h={115} icon="ballot" title="Returning Officer" sub="Usually, Lok Sabha seat" size={40} color={GOLD} />
       <div style={{ position: "absolute", left: CARD_X, top: 965, width: CARD_W, display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
@@ -469,7 +478,7 @@ export const SHOTS: Shot[] = [
     <>
       <Stage s={s} hue={GOLD} />
       <Head s={s} at={c(52)} kicker="Power 5" title="*DEVELOPMENT*" color={GOLD} size={110} />
-      <Scene3D cam={frame([0, 0.5, 0], 26, 0.6, -0.5 + s * 0.04, 500)} shadowSize={6}>
+      <Scene3D cam={frame([0, 0.5, 0], 30, 0.6, -0.5 + s * 0.04, 520)} shadowSize={6}>
         <Diorama s={s} grow={easeOut((s - c(52)) / 1.4)} />
       </Scene3D>
       <Stamp text="REVIEW" s={s} at={c(54)} x={540} y={610} color={GOLD} rot={-6} size={60} />
@@ -487,7 +496,7 @@ export const SHOTS: Shot[] = [
     <>
       <Stage s={s} hue={VIOLET} />
       <Head s={s} at={c(58)} kicker="In the Secretariat" title="*SECRETARY*" color={VIOLET} size={110} />
-      <Scene3D cam={frame([0, 1.4, 0], 18, 0.25, 0.4 + sway(s, 0.15), 500)} shadowSize={6}>
+      <Scene3D cam={frame([0, 1.2, 0], 31, 0.25, 0.4 + sway(s, 0.15), 545)} shadowSize={6}>
         <Classical dome accent="#B49CFF" k={easeOut((s - c(58)) / 1.0)} />
       </Scene3D>
       <IconCard s={s} at={c(59)} x={CARD_X} y={700} w={CARD_W} h={120} icon="crown" title="Administrative head of a department" size={34} color={VIOLET} />
@@ -536,7 +545,7 @@ export const SHOTS: Shot[] = [
     <>
       <Stage s={s} hue={CORAL} />
       <Head s={s} at={c(67)} kicker="Checks & balances" title="THE *LIMITS*" color={CORAL} size={110} />
-      <Scene3D cam={frame([0, 1.8, 0], 16, 0.12, sway(s, 0.25), 480)} ground={0.3}>
+      <Scene3D cam={frame([0, 1.8, 0], 23, 0.12, sway(s, 0.25), 580)} ground={0.3}>
         <Balance tilt={0.18 * Math.sin(s * 1.1)} />
       </Scene3D>
       <Box s={s} at={c(68)} x={70} y={640} w={400} h={120} color={GOLD} bg="rgba(5,8,15,0.8)"><T size={42}>MINISTER</T><M color={GOLD}>Decides</M></Box>
@@ -558,7 +567,7 @@ export const SHOTS: Shot[] = [
       <>
         <Stage s={s} hue={SKY} />
         <Chip text="Protection" s={s} at={c(72)} y={200} color={SKY} solid size={32} />
-        <Scene3D cam={frame([0, 1.6, 0], 13.5, 0.1, sway(s, 0.25, 0.4), 450)} ground={0.3}>
+        <Scene3D cam={frame([0, 1.6, 0], 17, 0.1, sway(s, 0.25, 0.4), 470)} ground={0.3}>
           <Shield color="#5CC8FF" label="311" labelSize={0.62} position={[0, 1.6, 0]} rotation={[0, lerp(-1.4, 0, a) + sway(s, 0.12, 0.7), 0]} scale={Math.max(0.01, a)} />
         </Scene3D>
         <div style={{ position: "absolute", left: 0, right: 0, top: 640, textAlign: "center", opacity: on(s, c(72) + 0.4, 0.4) }}><T size={56}>ARTICLE <span style={{ color: SKY }}>311</span></T></div>
@@ -580,7 +589,7 @@ export const SHOTS: Shot[] = [
       <>
         <Stage s={s} hue={GOLD} />
         <Chip text="Basic pay · 7th CPC" s={s} at={c(75)} y={200} color={GOLD} solid size={34} />
-        <Scene3D cam={frame([0, 1.3, 0], 13.5, 0.28, sway(s, 0.15), 540)} shadowSize={5}>
+        <Scene3D cam={frame([0, 1.3, 0], 18, 0.28, sway(s, 0.15), 560)} shadowSize={5}>
           <Coins n={5 * k1} position={[-1.7, 0, 0]} />
           <Coins n={20 * k2} position={[0, 0, 0]} />
           <Coins n={22 * k3} position={[1.7, 0, 0]} />
@@ -596,7 +605,7 @@ export const SHOTS: Shot[] = [
       {[["transfer", "Frequent transfers"], ["pressure", "Political pressure"], ["clock", "Heavy workload"]].map(([icon, t], i) => (
         <IconCard key={t} s={s} at={c(77) + i * 0.6} x={CARD_X} y={290 + i * 130} w={CARD_W} h={115} icon={icon} title={t} size={42} color={CORAL} />
       ))}
-      <Scene3D cam={frame([0, 0.3, 0], 12.5, 0.55, 0.3 + sway(s, 0.1), 860)} shadowSize={5}>
+      <Scene3D cam={frame([0, 0.3, 0], 22, 0.55, 0.3 + sway(s, 0.1), 880)} shadowSize={5}>
         <Crowd n={48} cols={12} gap={0.55} lit={easeOut((s - c(78)) / 2.0)} />
       </Scene3D>
       <div style={{ position: "absolute", left: 60, right: 60, top: 1035, textAlign: "center", opacity: on(s, c(78) + 0.6, 0.4) }}><T size={40} color={GREEN}>…the chance to change lakhs of lives</T></div>
@@ -605,9 +614,10 @@ export const SHOTS: Shot[] = [
   { id: "steel-frame", from: 79, render: (s) => (
     <>
       <Stage s={s} hue={SKY} />
-      <Scene3D cam={frame([0, 1.4, 0], 14, 0.3, 0.6 + (s - c(79)) * 0.25, 460)} shadowSize={5} light={[5, 12, 6]}>
-        <SteelFrame k={easeOut((s - c(79)) / 1.6)} />
+      <Scene3D cam={frame([-1.8, 1.4, 0], 21, 0.3, 0.6 + (s - c(79)) * 0.08, 470)} shadowSize={5} light={[5, 12, 6]}>
+        <group rotation={[0, (s - c(79)) * 0.3, 0]}><SteelFrame k={easeOut((s - c(79)) / 1.6)} /></group>
       </Scene3D>
+      <PhotoCard s={s} at={c(79) + 0.2} src="archive/ias/sardar-patel.jpg" x={70} y={230} w={400} h={520} pos="50% 30%" zoom={[1.0, 1.08]} label="Sardar Patel" credit="Public domain" color={GOLD} />
       <div style={{ position: "absolute", left: 0, right: 0, top: 790, textAlign: "center", opacity: on(s, c(79) + 0.8, 0.5) }}>
         <T size={110}>“Steel Frame</T><T size={110} color={SKY}>of India”</T>
         <div style={{ fontFamily: MONO, fontSize: 28, letterSpacing: "0.14em", color: "rgba(255,255,255,0.75)", marginTop: 16 }}>— SARDAR VALLABHBHAI PATEL</div>
