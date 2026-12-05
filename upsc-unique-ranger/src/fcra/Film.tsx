@@ -150,18 +150,26 @@ const LINES: string[] = [
   "Follow *UPSC Unique Ranger* for more content.",
 ];
 const plain = (l: string) => l.replace(/\*/g, "");
-const CPS = 14.3; // this voice: ~14.3 characters per second, pauses included
-// PROVISIONAL starts until the v4 voice-over is recorded and aligned: cumulative characters / 14.3 + 0.35 s per line.
-// Replace with the aligned starts (scripts/align.py); every shot and cue is keyed to line indexes and word positions.
-export const TIMES: number[] = (() => { let t = 0; return LINES.map((l) => { const at = t; t += plain(l).length / CPS + 0.35; return Math.round(at * 100) / 100; }); })();
-export const VO_SECONDS = Math.round((TIMES[TIMES.length - 1] + plain(LINES[LINES.length - 1]).length / CPS + 1.2) * 100) / 100;
+// Line starts (s) in films/fcra-2026/audio/fcra-v4-vo.mp3 (ElevenLabs parts 1-2 joined with a 0.35 s gap), from a DTW
+// alignment of each part against its script lines (scripts/align.py), every start snapped to a real pause.
+export const TIMES: number[] = [0.0,  5.46,  9.34,  16.46,  21.01,  25.42,  30.49,  37.13,  42.16,  47.32,  50.33,  54.99,  61.58,  64.5,  69.21,  75.27,  79.57,  82.76,  90.7,  95.13,  100.57,  103.26,  108.36];
+export const VO_SECONDS = 111.40;
+// Per line: [character index in the plain line, time] anchors at the end of the line's speech and at its real internal
+// pauses (silences >= 0.25 s matched to punctuation). Words between anchors are timed by character position.
+const ANCHORS: number[][][] = [[[0,  0.0],  [29,  2.24],  [30,  2.5],  [73,  4.92]],  [[0,  5.46],  [52,  8.83]],  [[0,  9.34],  [55,  12.74],  [56,  13.29],  [102,  15.96]],  [[0,  16.46],  [71,  20.53]],  [[0,  21.01],  [53,  24.87]],  [[0,  25.42],  [16,  26.25],  [17,  26.71],  [43,  29.91]],  [[0,  30.49],  [47,  33.88],  [48,  34.29],  [88,  36.62]],  [[0,  37.13],  [65,  41.65]],  [[0,  42.16],  [79,  46.83]],  [[0,  47.32],  [16,  48.29],  [17,  48.75],  [36,  49.84]],  [[0,  50.33],  [10,  50.95],  [11,  51.46],  [66,  54.49]],  [[0,  54.99],  [10,  55.6],  [11,  56.08],  [89,  61.11]],  [[0,  61.58],  [50,  64.01]],  [[0,  64.5],  [12,  65.12],  [13,  65.57],  [60,  68.79]],  [[0,  69.21],  [11,  69.86],  [12,  70.32],  [50,  72.67],  [51,  73.08],  [81,  74.7]],  [[0,  75.27],  [22,  76.57],  [23,  77.04],  [62,  79.03]],  [[0,  79.57],  [48,  82.23]],  [[0,  82.76],  [43,  85.79],  [44,  86.23],  [69,  87.65],  [70,  88.15],  [106,  90.16]],  [[0,  90.7],  [20,  91.67],  [21,  92.15],  [60,  94.62]],  [[0,  95.13],  [19,  96.0],  [20,  96.41],  [56,  98.66],  [57,  99.02],  [77,  100.13]],  [[0,  100.57],  [44,  102.8]],  [[0,  103.26],  [17,  104.18],  [18,  104.66],  [51,  106.78],  [52,  107.23],  [73,  107.99]],  [[0,  108.36],  [43,  111.21]]];
 const c = (i: number) => TIMES[i];
-/** Spoken span of line i (start → just before the next line). */
-const span = (i: number) => (i + 1 < TIMES.length ? Math.max(0.5, TIMES[i + 1] - TIMES[i] - 0.3) : plain(LINES[i]).length / CPS);
-/** Estimated time a word/phrase is spoken in line i (by character position). */
+/** Spoken span of line i (start → end of its speech). */
+const span = (i: number) => { const A = ANCHORS[i]; return Math.max(0.5, A[A.length - 1][1] - TIMES[i]); };
+/** Time character k of line i is spoken, interpolated between the line's real pause anchors. */
+const tAt = (i: number, k: number) => {
+  const A = ANCHORS[i];
+  for (let j = 1; j < A.length; j++) if (k <= A[j][0]) return lerp(A[j - 1][1], A[j][1], (k - A[j - 1][0]) / Math.max(1, A[j][0] - A[j - 1][0]));
+  return A[A.length - 1][1];
+};
+/** Time a word/phrase in line i is spoken. */
 const w = (i: number, word: string) => {
-  const t = plain(LINES[i]), k = t.indexOf(word);
-  return c(i) + (k < 0 ? 0 : (k / t.length) * span(i));
+  const k = plain(LINES[i]).indexOf(word);
+  return k < 0 ? c(i) : tAt(i, k);
 };
 
 // ---------- motion system ----------
@@ -436,7 +444,7 @@ const SHOTS: Shot[] = [
       <Stage s={s} hue={GOLD} />
       <Particles s={s} hue={GOLD} seed={8} />
       <Steps s={s} at={c(10)} n={1} color={GOLD} />
-      <div style={{ opacity: until(s, c(10) - 0.1), transform: `scale(${lerp(0.9, 1.08, clamp01((s - c(9)) / Math.max(0.5, c(10) - c(9))))})` }}><Kinetic text="*4* STEPS" s={s} at={w(9, "4") - 0.1} y={520} size={200} hi={GOLD} /></div>
+      <div style={{ opacity: until(s, c(10) - 0.1), transform: `scale(${lerp(0.9, 1.08, clamp01((s - c(9)) / Math.max(0.5, c(10) - c(9))))})` }}><Kinetic text="*4* STEPS" s={s} at={c(9) + 0.15} y={520} size={200} hi={GOLD} /></div>
       <Head s={s} at={c(10)} kicker="Step 1 · New office" title="DESIGNATED / *AUTHORITY*" color={GOLD} size={92} />
       <Scene3D cam={fly(s, Math.max(t0, c(10) - 0.2), [0, 1.5, 0], 28, 0.2, 0.3, 660)} shadowSize={6} ground={0.3}>
         {s > c(10) - 0.1 ? <Classical dome k={on(s, c(10), 1.4)} scale={0.95} /> : <group />}
@@ -532,7 +540,7 @@ const SHOTS: Shot[] = [
         <Stage s={s} hue={SKY} />
         <Particles s={s} hue={SKY} seed={13} />
         <Head s={s} at={c(17)} kicker="Status" title="BILL *EKKADA?*" color={SKY} size={104} />
-        <Scene3D cam={fly(s, t0, [0, 1.0, 0], 22, 0.3, 0, 600, 0.03)} shadowSize={6} ground={0.3}>
+        <Scene3D cam={fly(s, t0, [0, 1.0, 0], 22, 0.3, 0, 630, 0.03)} shadowSize={6} ground={0.3}>
           <Stairs labels={["LS", "JPC", "REPORT", "VOTE"]} ks={ks} color="#2F6FA8" position={[0, 0, 0]} stepW={1.25} labelSize={0.24} />
           {n > 0.3 ? <mesh position={[(st - 1.5) * 1.25, (st + 1) * 0.45 + 0.75 + 0.45 * Math.sin(Math.PI * fr0), 0.7]} material={glow(SKY, 2.4)}><sphereGeometry args={[0.16, 24, 16]} /></mesh> : null}
         </Scene3D>
@@ -611,7 +619,7 @@ const CaptionBand: React.FC<{ s: number }> = ({ s }) => {
   let i = -1;
   for (let k = 0; k < TIMES.length; k++) if (TIMES[k] <= s + 1e-6) i = k;
   if (i < 0) return null;
-  const line = LINES[i], total = plain(line).length, sp = span(i) * 0.94;
+  const line = LINES[i];
   let pos = 0;
   const words: React.ReactNode[] = [];
   line.split("*").forEach((part, j) => {
@@ -619,7 +627,7 @@ const CaptionBand: React.FC<{ s: number }> = ({ s }) => {
     part.split(/(\s+)/).forEach((tok, m) => {
       if (!tok) return;
       if (/^\s+$/.test(tok)) { words.push(<React.Fragment key={`${j}-${m}`}>{" "}</React.Fragment>); pos += tok.length; return; }
-      const tw = c(i) + (pos / total) * sp - 0.05, a = clamp01((s - tw) / 0.18), g = hi ? 1 - clamp01((s - tw) / 0.7) : 0;
+      const tw = tAt(i, pos) - 0.05, a = clamp01((s - tw) / 0.18), g = hi ? 1 - clamp01((s - tw) / 0.7) : 0;
       pos += tok.length;
       words.push(
         <span key={`${j}-${m}`} style={{ display: "inline-block", opacity: 0.12 + 0.88 * a, transform: `translateY(${lerp(16, 0, easeOut(a))}px) scale(${1 + 0.14 * g * a})`, color: hi ? "#5CC8FF" : "#fff", textShadow: hi ? `0 0 ${8 + 26 * g}px rgba(92,200,255,${0.35 + 0.6 * g}), 0 2px 18px rgba(0,0,0,0.45)` : undefined }}>{tok}</span>,
