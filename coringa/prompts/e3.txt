@@ -1,0 +1,1 @@
+Good. One more change to the bottom-left text only, keep everything else exactly the same: make it three parts - small bright turquoise "1787 - 1839", then "UNTOLD STORY OF" in smaller bright yellow, and then "CORINGA" much BIGGER in bold bright RED (#E8262E) with a thick black outline, as the biggest word in that corner. Heavy bold sans-serif, spelled exactly. 16:9, 1280x720.
