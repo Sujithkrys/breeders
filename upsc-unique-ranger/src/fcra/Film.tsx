@@ -630,7 +630,7 @@ const CaptionBand: React.FC<{ s: number }> = ({ s }) => {
       const tw = tAt(i, pos) - 0.05, a = clamp01((s - tw) / 0.18), g = hi ? 1 - clamp01((s - tw) / 0.7) : 0;
       pos += tok.length;
       words.push(
-        <span key={`${j}-${m}`} style={{ display: "inline-block", opacity: 0.12 + 0.88 * a, transform: `translateY(${lerp(16, 0, easeOut(a))}px) scale(${1 + 0.14 * g * a})`, color: hi ? "#5CC8FF" : "#fff", textShadow: hi ? `0 0 ${8 + 26 * g}px rgba(92,200,255,${0.35 + 0.6 * g}), 0 2px 18px rgba(0,0,0,0.45)` : undefined }}>{tok}</span>,
+        <span key={`${j}-${m}`} style={{ display: "inline-block", opacity: 0.12 + 0.88 * a, transform: `translateY(${lerp(16, 0, easeOut(a)) - 4 * g * a}px)`, color: hi ? "#5CC8FF" : "#fff", textShadow: hi ? `0 0 ${8 + 26 * g}px rgba(92,200,255,${0.35 + 0.6 * g}), 0 2px 18px rgba(0,0,0,0.45)` : undefined }}>{tok}</span>,
       );
     });
   });
