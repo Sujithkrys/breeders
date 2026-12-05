@@ -11,6 +11,7 @@ import { Article1V2Film, FILM_FRAMES as A1V2_FRAMES } from "./article-1-v2/Film"
 import { Article2Film, FILM_FRAMES as A2_FRAMES } from "./article-2/Film";
 import { GerrymanderingFilm, FILM_FRAMES as GM_FRAMES } from "./gerrymandering/Film";
 import { IasFilm, IasShotStill, FILM_FRAMES as IAS_FRAMES } from "./ias/Film";
+import { FcraFilm, FcraShotStill, FILM_FRAMES as FCRA_FRAMES } from "./fcra/Film";
 import { GentlemenFilm, FILM_FRAMES as GA_FRAMES } from "./gentlemen/Film";
 import { A1HookMap } from "./article-1/HookMap";
 import { LookFrame, LOOKS } from "./article-1/looks";
@@ -30,6 +31,8 @@ export const Root: React.FC = () => (
       <Composition id="GM-Film" component={GerrymanderingFilm} durationInFrames={GM_FRAMES} fps={FPS} width={1080} height={1920} />
       <Composition id="IAS-Film" component={IasFilm} durationInFrames={IAS_FRAMES} fps={FPS} width={1080} height={1920} />
       <Still id="IAS-Shot" component={IasShotStill} width={1080} height={1920} defaultProps={{ shot: 0 }} />
+      <Composition id="FCRA-Film" component={FcraFilm} durationInFrames={FCRA_FRAMES} fps={FPS} width={1080} height={1920} />
+      <Still id="FCRA-Shot" component={FcraShotStill} width={1080} height={1920} defaultProps={{ shot: 0 }} />
     <Composition id="GA-Film" component={GentlemenFilm} durationInFrames={GA_FRAMES} fps={FPS} width={1080} height={1920} />
     {LOOKS.map((l) => (
       <Still key={l.id} id={`A1-${l.id}`} component={() => <AbsoluteFill><LookFrame look={l} /></AbsoluteFill>} width={1080} height={1920} />
