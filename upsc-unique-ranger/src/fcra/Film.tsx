@@ -1,11 +1,11 @@
-// FCRA Amendment Bill, 2026 — simple Tinglish explainer: 9:16 film (1080x1920).
+// FCRA Amendment Bill, 2026 — 2-minute Tinglish explainer: 9:16 motion film (1080x1920).
 // Script: films/fcra-2026/script-v2-simple.txt (as recorded). Captions are the script split into short lines.
 // Until the voice-over is recorded, caption times are PROVISIONAL (from word counts); every shot and cue is keyed to
 // caption indexes, so replacing TIMES with the aligned starts re-times the whole film.
 import React from "react";
 import { AbsoluteFill, Img, Sequence, staticFile, useCurrentFrame } from "remotion";
 import { clamp01, easeOut, lerp } from "../kit/motion";
-import { Caption, Grain, MONO, O, SANS } from "../kit/ui";
+import { Caption, Grain, MONO, SANS } from "../kit/ui";
 import { Chip, CORAL, GOLD, IndiaMap, INK, Kinetic, on, Paper, pop, SKY, Stage, Stamp } from "../article-1-v2/gfx";
 import { Balance, Building, Cam, Classical, Coins, glow, matte, metal, Scene3D, Slab, Stairs, Text3D, Tree, V3 } from "../ias/three3d";
 
@@ -28,7 +28,7 @@ const glass: React.CSSProperties = { background: "rgba(255,255,255,0.05)", borde
 const Box: React.FC<{ s: number; at: number; x: number; y: number; w: number; h: number; children: React.ReactNode; color?: string; from?: [number, number]; bg?: string; row?: boolean }> = ({ s, at, x, y, w, h, children, color, from = [0, 40], bg, row }) => {
   const a = on(s, at, 0.5);
   return (
-    <div style={{ ...glass, ...(color ? { border: `3px solid ${color}`, boxShadow: `0 0 40px ${color}33, 0 30px 70px rgba(0,0,0,0.5)` } : {}), ...(bg ? { background: bg } : {}), position: "absolute", left: x, top: y, width: w, height: h, display: "flex", flexDirection: row ? "row" : "column", alignItems: "center", justifyContent: row ? "flex-start" : "center", gap: row ? 26 : 0, textAlign: row ? "left" : "center", padding: row ? "0 30px" : 0, opacity: a, transform: `translate(${lerp(from[0], 0, a)}px, ${lerp(from[1], 0, a)}px)` }}>{children}</div>
+    <div style={{ ...glass, ...(color ? { border: `3px solid ${color}`, boxShadow: `0 0 40px ${color}33, 0 30px 70px rgba(0,0,0,0.5)` } : {}), ...(bg ? { background: bg } : {}), position: "absolute", left: x, top: y, width: w, height: h, display: "flex", flexDirection: row ? "row" : "column", alignItems: "center", justifyContent: row ? "flex-start" : "center", gap: row ? 26 : 0, textAlign: row ? "left" : "center", padding: row ? "0 30px" : 0, opacity: a, transform: `perspective(1400px) translate(${lerp(from[0], 0, a)}px, ${lerp(from[1], 0, a)}px) rotateX(${lerp(22, 0, a)}deg) rotateY(${lerp(from[0] < 0 ? -26 : 14, 0, a)}deg)` }}>{children}</div>
   );
 };
 const T: React.FC<{ children: React.ReactNode; size?: number; color?: string; weight?: number }> = ({ children, size = 48, color = "#fff", weight = 800 }) => <div style={{ fontFamily: SANS, fontWeight: weight, fontSize: size, lineHeight: 1.1, letterSpacing: "-0.01em", color }}>{children}</div>;
@@ -100,6 +100,7 @@ const Head: React.FC<{ s: number; at: number; kicker: string; title: string; col
   <>
     <Chip text={kicker} s={s} at={at} y={190} color={color} solid size={30} />
     <Kinetic text={title} s={s} at={at + 0.1} y={260} size={size} hi={color} />
+    <Sweep s={s} at={at + 0.55} y={250} h={size * (title.includes("/") ? 2.3 : 1.25)} />
   </>
 );
 
@@ -122,58 +123,118 @@ Object.assign(ICONS, {
   chat: <><path d="M6 8h36v24H20l-10 8v-8H6z" /></>,
 });
 
-// ---------- captions (script split into lines; *…* = sky blue) ----------
+// ---------- captions (script v4 split into lines; *…* = sky blue) ----------
 const LINES: string[] = [
-  "Oka chinna story tho start cheddam.", // 0
+  "Oka NGO license cancel aite — daani dabbu, buildings *evariki* vellipotayi?", // 0
   "Mana ooru lo *“Seva Trust”* ane oka NGO undi anukondi.",
-  "America lo unna oka donor *5 crore rupees* donate chesadu.",
-  "Aa dabbu tho Seva Trust oka *school* kattindi, oka *hospital* kattindi.",
-  "Kaani konni samvatsaralu taruvatha — rules follow cheyyaledu ani —",
-  "government Seva Trust *license cancel* chesindi.", // 5
-  "Ippudu question: aa *school* evaridi? Aa *hospital* evaridi?",
-  "Bank lo migilina *dabbu* evaridi?",
-  "Ee question ki answer ivvadanike vachindi — *FCRA Amendment Bill, 2026*.",
-  "Mundu simple ga *FCRA* ante enti?",
-  "F — *Foreign*. C — *Contribution*, ante donation. R — *Regulation*, ante control.", // 10
-  "Simple ga cheppalante — videsi nunchi India loki vache donations meeda government petti unna *rules*.",
-  "India lo oka NGO foreign donation teesukovalante, government daggara nunchi oka *license* laantidi teeskovali.",
-  "Deenne *FCRA registration* antaru. License lekunda oka rupee kuda teesukokudadu.",
-  "Ippudu *problem* enti?",
-  "License cancel aina taruvatha, aa NGO daggara unna videsi dabbu, aa dabbu tho kattina buildings —", // 15
-  "vaati meeda *clear rules levu*. Dabbu pakkadaariki pothundi ani government worry.",
-  "Anduke ee kotha bill. Simple ga *4 steps* lo chuddam.",
-  "Step one — Oka kotha officer post. Deeni peru *“Designated Authority”*.",
-  "*Centre government* ee Authority ni appoint chestundi.",
-  "Step two — License cancel aina ventane, aa NGO videsi dabbu, aa dabbu tho kattina school, hospital —", // 20
-  "anni *temporary* ga ee Authority chetiloki veltayi.",
+  "America nunchi oka donor *5 crore rupees* donate chesadu. Aa dabbu tho oka *school*, oka *hospital* kattaru.",
+  "Kaani rules follow cheyyaledu ani — government *license cancel* chesindi.",
+  "Ippudu aa school, hospital, migilina dabbu — *evaridi?*",
+  "Deeniki answer — *FCRA Amendment Bill, 2026*.", // 5
+  "FCRA ante *Foreign Contribution Regulation Act* — videsi donations meeda government rules.",
+  "NGO foreign donation teesukovalante *FCRA registration* compulsory.",
+  "Registration poyina taruvatha migilina dabbu, buildings meeda *clear rules levu*.",
+  "Anduke ee bill — *4 steps* lo chuddam.",
+  "Step one — Centre oka *“Designated Authority”* ni appoint chestundi.", // 10
+  "Step two — registration cancel aite, dabbu, assets anni *temporary* ga Authority daggaraki.",
   "Oka *bank locker key* government daggara pettinattu.",
-  "Step three — NGO malli license teeskunte, *locker open* —",
-  "vadakapoyina dabbu, assets anni *tirigi NGO ki* istaru.",
-  "Step four — License malli raakapothe, aa assets *permanent* ga Authority ki vellipotayi.", // 25
-  "Vaatini *public kosame* vaadali — ante school school laage, hospital hospital laage prajalaki use avvali.",
-  "Inka rendu important points.",
-  "Okati — assets lo gudi, church, masjid laanti *place of worship* unte, daani religious character ni marchakudadu.",
-  "Rendu — FCRA case meeda investigation start cheyyalante, *Centre permission* mundu kavali.",
-  "Ippudu ee bill ekkada undi?", // 30
-  "*March 25* na Lok Sabha lo introduce chesaru. Kaani debate ekkuva ayyindi.",
-  "Anduke 31 MPs unna *Joint Parliamentary Committee* — JPC — ki pamparu.",
-  "Ee committee *Winter Session* first week lo report ivvali. Taruvatha Parliament lo vote.",
-  "Ippudu rendu vaipula vaadana vindam.",
-  "Government side: “Videsi dabbu India lo *prajala kosam* vachindi.", // 35
-  "License poyina taruvatha aa dabbu *misuse avvakudadu*. Andukosame safe ga government daggara untundi.”",
-  "Critics side: “License cancel cheseddi government. Assets teesukunedi kuda government.",
-  "Ante oka NGO meeda government ki *full power*.",
-  "Government ki nachani NGOs ni bhayapettadaniki idi *tool* avvochu.”",
-  "Opposition deeni ni *“draconian”* annaru.", // 40
-  "Foreign funds tho schools, hospitals nadipe *Christian organisations* kuda oppose chesayi.",
-  "Mee opinion enti? Idi *transparency* aa, leka *control* aa? Comment lo cheppandi.",
+  "Step three — registration malli vaste, assets *tirigi NGO ki*.",
+  "Step four — raakapothe, *permanent* ga Authority ki. Vaatini *public kosame* vaadali.",
+  "*Place of worship* unte, daani religious character marchakudadu.", // 15
+  "Investigation ki *Centre permission* mundu kavali.",
+  "*March 25* na Lok Sabha lo introduce chesaru. Ippudu *JPC* daggara undi — *Winter Session* first week lo report.",
+  "Government antondi — videsi dabbu *misuse aapadaniki* ee bill.",
+  "Critics antunnaru — NGOs meeda government ki *full power*, idi *“draconian”* ani.",
+  "*Christian organisations* kuda oppose chesayi.", // 20
+  "Mee opinion enti? *Transparency* aa, leka *control* aa? Comment lo cheppandi.",
   "Follow *UPSC Unique Ranger* for more content.",
 ];
-// Line starts (s) in films/fcra-2026/audio/fcra-vo.mp3 (ElevenLabs parts 1-3 joined with 0.35 s gaps), from a DTW
-// alignment of each part against its script lines, every start snapped to a real pause.
-export const TIMES: number[] = [0.0,  2.22,  6.08,  9.96,  14.39,  18.56,  21.8,  25.98,  28.22,  34.35,  37.53,  44.95,  51.3,  57.97,  64.43,  66.06,  72.0,  77.13,  81.12,  87.02,  90.19,  97.62,  100.73,  103.75,  108.17,  112.34,  118.15,  125.02,  127.01,  134.71,  140.9,  142.94,  148.03,  153.46,  159.03,  161.49,  165.74,  172.25,  178.06,  181.8,  185.97,  188.84,  194.48,  200.04];
-export const VO_SECONDS = 203.07;
+const plain = (l: string) => l.replace(/\*/g, "");
+const CPS = 14.3; // this voice: ~14.3 characters per second, pauses included
+// PROVISIONAL starts until the v4 voice-over is recorded and aligned: cumulative characters / 14.3 + 0.35 s per line.
+// Replace with the aligned starts (scripts/align.py); every shot and cue is keyed to line indexes and word positions.
+export const TIMES: number[] = (() => { let t = 0; return LINES.map((l) => { const at = t; t += plain(l).length / CPS + 0.35; return Math.round(at * 100) / 100; }); })();
+export const VO_SECONDS = Math.round((TIMES[TIMES.length - 1] + plain(LINES[LINES.length - 1]).length / CPS + 1.2) * 100) / 100;
 const c = (i: number) => TIMES[i];
+/** Spoken span of line i (start → just before the next line). */
+const span = (i: number) => (i + 1 < TIMES.length ? Math.max(0.5, TIMES[i + 1] - TIMES[i] - 0.3) : plain(LINES[i]).length / CPS);
+/** Estimated time a word/phrase is spoken in line i (by character position). */
+const w = (i: number, word: string) => {
+  const t = plain(LINES[i]), k = t.indexOf(word);
+  return c(i) + (k < 0 ? 0 : (k / t.length) * span(i));
+};
+
+// ---------- motion system ----------
+/** Deterministic hash → [0,1). */
+const rnd = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+/** Damped spring 0 → 1 (overshoots). */
+const spring = (t: number, k = 9, d = 4) => (t <= 0 ? 0 : 1 - Math.exp(-d * t) * Math.cos(k * t));
+/** Camera that flies in (push from 1.22x distance, swing in azimuth, settle elevation) and keeps orbiting slowly. */
+const fly = (s: number, t0: number, center: V3, d: number, el: number, az: number, screenY = 480, orbit = 0.022): Cam => {
+  const k = easeOut(clamp01((s - t0) / 1.8));
+  return frame(center, d * lerp(1.22, 1, k), el + lerp(0.14, 0, k), az + lerp(-0.42, 0, k) + (s - t0) * orbit, screenY);
+};
+/** Glowing bokeh particles drifting upward with parallax. */
+const Particles: React.FC<{ s: number; hue: string; seed?: number; n?: number }> = ({ s, hue, seed = 1, n = 42 }) => (
+  <AbsoluteFill style={{ pointerEvents: "none" }}>
+    {Array.from({ length: n }, (_, i) => {
+      const z = 0.35 + rnd(seed * 97 + i) * 0.65, sz = 3 + z * 9;
+      const x = rnd(seed * 31 + i * 7) * 1180 - 50 + Math.sin(s * 0.3 + i) * 26 * z;
+      const H = 2150, y = (((rnd(seed * 13 + i * 3) * H - s * 38 * z) % H) + H) % H - 120;
+      const tw = 0.55 + 0.45 * Math.sin(s * (1.2 + z) + i * 1.7);
+      return <div key={i} style={{ position: "absolute", left: x, top: y, width: sz, height: sz, borderRadius: "50%", background: i % 5 ? hue : "#ffffff", opacity: (0.12 + 0.38 * z) * tw, boxShadow: `0 0 ${10 + 18 * z}px ${hue}`, filter: z < 0.55 ? "blur(1.5px)" : undefined }} />;
+    })}
+  </AbsoluteFill>
+);
+/** A light band sweeping across a title once it lands. */
+const Sweep: React.FC<{ s: number; at: number; y: number; h: number }> = ({ s, at, y, h }) => {
+  const k = (s - at) / 0.9;
+  if (k <= 0 || k >= 1) return null;
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top: y, height: h, overflow: "hidden", mixBlendMode: "overlay", pointerEvents: "none" }}>
+      <div style={{ position: "absolute", top: -40, bottom: -40, left: lerp(-260, 1240, easeOut(k)), width: 200, transform: "skewX(-22deg)", background: "linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.95), rgba(255,255,255,0))", opacity: Math.sin(Math.PI * k) }} />
+    </div>
+  );
+};
+/** Screen shake after an impact at `at`. */
+const Shake: React.FC<{ s: number; at: number[]; children: React.ReactNode }> = ({ s, at, children }) => {
+  let x = 0, y = 0, r = 0;
+  for (const t of at) {
+    const u = s - t;
+    if (u > 0 && u < 0.45) { const a = 22 * (1 - u / 0.45) ** 2; x += a * Math.sin(u * 95); y += a * Math.cos(u * 71); r += 0.6 * (1 - u / 0.45) * Math.sin(u * 60); }
+  }
+  return <AbsoluteFill style={{ transform: `translate(${x}px, ${y}px) rotate(${r}deg)` }}>{children}</AbsoluteFill>;
+};
+/** Impact flash ring (2D) at a point. */
+const Burst: React.FC<{ s: number; at: number; x: number; y: number; color: string }> = ({ s, at, x, y, color }) => {
+  const u = (s - at) / 0.6;
+  if (u <= 0 || u >= 1) return null;
+  const r = lerp(40, 520, easeOut(u));
+  return <div style={{ position: "absolute", left: x - r, top: y - r, width: 2 * r, height: 2 * r, borderRadius: "50%", border: `${lerp(18, 2, u)}px solid ${color}`, opacity: 1 - u, boxShadow: `0 0 60px ${color}`, pointerEvents: "none" }} />;
+};
+/** Point on a quadratic arc from a to b with apex height h, t in [0,1]. */
+const arcPt = (a: V3, b: V3, h: number, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t) + h * 4 * t * (1 - t), lerp(a[2], b[2], t)];
+/** Gold coin flying along an arc (spinning), landing in a stack slot. */
+const FlyCoin: React.FC<{ s: number; at: number; dur?: number; from: V3; to: V3; h?: number; i?: number }> = ({ s, at, dur = 1.0, from, to, h = 2.2, i = 0 }) => {
+  const t = clamp01((s - at) / dur);
+  if (s < at) return null;
+  const e = 1 - (1 - t) * (1 - t);
+  const p = arcPt(from, [to[0], to[1] + i * 0.11, to[2]], h, e);
+  const spin = t < 1 ? (s - at) * 14 : 0;
+  return <mesh position={p} rotation={[t < 1 ? spin : 0, 0, t < 1 ? spin * 0.6 : 0]} material={metal(GOLD, 0.22, 0.12)} castShadow><cylinderGeometry args={[0.36, 0.36, 0.09, 36]} /></mesh>;
+};
+/** Ground ring of light pulsing outward. */
+const Pulse: React.FC<{ s: number; at: number; color: string; r?: number; every?: number }> = ({ s, at, color, r = 4, every = 1.4 }) => {
+  if (s < at) return null;
+  return (
+    <group>
+      {[0, 1].map((j) => {
+        const u = (((s - at) / every + j * 0.5) % 1);
+        return <mesh key={j} position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={lerp(0.4, 1, u) * r}><ringGeometry args={[0.92, 1, 64]} /><meshBasicMaterial color={color} transparent opacity={0.85 * (1 - u)} /></mesh>;
+      })}
+    </group>
+  );
+};
 
 // ---------- local 3D props ----------
 /** The NGO campus: green plot, school (left), hospital with a red cross (right), trees. dim → greyed out. */
@@ -240,236 +301,302 @@ const Tile: React.FC<{ s: number; at: number; x: number; y: number; w: number; h
 };
 
 // ---------- shots (keyed to caption indexes) ----------
-type Shot = { id: string; from: number; render: (s: number, p: number) => React.ReactNode };
+type Shot = { id: string; from: number; render: (s: number, p: number, t0: number) => React.ReactNode };
 const SHOTS: Shot[] = [
-  { id: "story", from: 0, render: (s) => {
-    const g = on(s, c(1), 1.2);
+  { id: "story", from: 0, render: (s, _p, t0) => {
+    const g = on(s, c(1), 1.0), q = pop(s, 0.3, 0.7) * until(s, c(1) - 0.2);
+    const t = w(2, "donate") - 0.3;
     return (
       <>
         <Stage s={s} hue={GREEN} />
-        <Chip text="Oka story" s={s} at={c(0)} y={190} color={GREEN} solid size={30} />
-        <Scene3D cam={frame([0, 1.0, 0], 33, 0.45, sway(s, 0.3), 600)} ground={0.3} shadowSize={7}>
-          <Campus s={s} grow={Math.max(0.02, easeOut((s - c(3)) / 1.2))} />
-          <group position={[0, 3.3, -0.4]} scale={Math.max(0.01, g)}><Text3D text="SEVA TRUST" size={0.62} depth={0.18} color={GOLD} position={[0, 0, 0]} /></group>
+        <Particles s={s} hue={GREEN} seed={1} />
+        <div style={{ opacity: until(s, c(1) - 0.15) }}><Kinetic text="Dabbu *evariki?*" s={s} at={0.15} y={200} size={110} hi={GOLD} /></div>
+        <Chip text="Oka story" s={s} at={c(1)} y={190} color={GREEN} solid size={30} />
+        <Scene3D cam={fly(s, t0, [0, 1.0, 0], 33, 0.45, 0, 600)} ground={0.3} shadowSize={7}>
+          <Campus s={s} grow={Math.max(0.02, easeOut((s - 0.2) / 1.4))} />
+          {q > 0.01 ? <group position={[0, 3.2 + 0.15 * Math.sin(s * 2.2), -0.4]} rotation={[0, 0.5 * Math.sin(s * 1.3), 0]} scale={Math.max(0.01, q)}><Text3D text="?" size={1.5} depth={0.35} color={GOLD} /></group> : null}
+          <group position={[0, lerp(2.2, 3.3, g), -0.4]} scale={Math.max(0.01, g)}><Text3D text="SEVA TRUST" size={0.62} depth={0.18} color={GOLD} /></group>
+          {Array.from({ length: 8 }, (_, i) => <FlyCoin key={i} s={s} at={t + i * 0.13} dur={1.05} from={[7.5, 6.5, 3]} to={[0.15, 0.06, 1.25]} h={2.4} i={i} />)}
         </Scene3D>
-        <IconCard s={s} at={c(2)} x={CARD_X} y={900} w={CARD_W} h={150} icon="globe" title={<>Donor in USA → <span style={{ color: GOLD }}>₹5 crore</span></>} sub="Foreign contribution to an Indian NGO" color={GOLD} />
+        <IconCard s={s} at={w(2, "donor")} x={CARD_X} y={900} w={CARD_W} h={150} icon="globe" title={<>Donor in USA → <span style={{ color: GOLD }}>₹5 crore</span></>} sub="Foreign contribution to an Indian NGO" color={GOLD} />
       </>
     );
   } },
-  { id: "cancelled", from: 4, render: (s) => (
-    <>
-      <Stage s={s} hue={CORAL} />
-      <Head s={s} at={c(4)} kicker="Years later" title="LICENSE *CANCELLED*" color={CORAL} size={96} />
-      <Paper s={s} at={c(4) + 0.3} x={160} y={470} w={760} rot={-2} lines={[
-        { text: "FOREIGN CONTRIBUTION", mono: true, center: true, size: 26, color: "#6B5A3A", gap: 0 },
-        { text: "Certificate of Registration", center: true, size: 46, weight: 600 },
-        { text: "Seva Trust", center: true, size: 64, weight: 700, gap: 22 },
-        { text: "Schools · Hospitals · Relief", center: true, size: 32, color: "#5A4A30" },
-        { text: "VALID FOR 5 YEARS", mono: true, center: true, size: 24, color: "#6B5A3A", gap: 26 },
-      ]} />
-      <Stamp text="CANCELLED" s={s} at={c(5) + 0.6} x={540} y={720} size={96} />
-      <div style={{ position: "absolute", left: 0, right: 0, top: 1000, textAlign: "center", opacity: on(s, c(5) + 1.0, 0.4) }}><M size={28} color="rgba(255,255,255,0.8)">Rules not followed</M></div>
-    </>
-  ) },
-  { id: "whose", from: 6, render: (s) => {
-    const q = pop(s, c(6), 0.7);
+  { id: "cancelled", from: 3, render: (s) => {
+    const hit = w(3, "license") + 0.25;
+    return (
+      <Shake s={s} at={[hit]}>
+        <Stage s={s} hue={CORAL} />
+        <Particles s={s} hue={CORAL} seed={2} />
+        <Head s={s} at={c(3)} kicker="Years later" title="LICENSE *CANCELLED*" color={CORAL} size={96} />
+        <Paper s={s} at={c(3) + 0.2} x={160} y={470} w={760} rot={-2} lines={[
+          { text: "FOREIGN CONTRIBUTION", mono: true, center: true, size: 26, color: "#6B5A3A", gap: 0 },
+          { text: "Certificate of Registration", center: true, size: 46, weight: 600 },
+          { text: "Seva Trust", center: true, size: 64, weight: 700, gap: 22 },
+          { text: "Schools · Hospitals · Relief", center: true, size: 32, color: "#5A4A30" },
+          { text: "VALID FOR 5 YEARS", mono: true, center: true, size: 24, color: "#6B5A3A", gap: 26 },
+        ]} />
+        <Burst s={s} at={hit} x={540} y={720} color={CORAL} />
+        <Stamp text="CANCELLED" s={s} at={hit - 0.2} x={540} y={720} size={96} />
+        <div style={{ position: "absolute", left: 0, right: 0, top: 1000, textAlign: "center", opacity: on(s, w(3, "rules"), 0.4) }}><M size={28} color="rgba(255,255,255,0.8)">Rules not followed</M></div>
+      </Shake>
+    );
+  } },
+  { id: "whose", from: 4, render: (s, _p, t0) => {
+    const q = pop(s, c(4), 0.7);
     return (
       <>
         <Stage s={s} hue={GOLD} />
-        <Head s={s} at={c(6)} kicker="The question" title="EVARIDI *IPPUDU?*" color={GOLD} size={100} />
-        <Scene3D cam={frame([0, 1.4, 0], 24, 0.25, sway(s, 0.35), 540)} shadowSize={6} ground={0.3}>
-          <group scale={Math.max(0.01, q)} position={[0, 0.2, 0]} rotation={[0, sway(s, 0.5, 0.9), 0]}><Text3D text="?" size={2.6} depth={0.5} bevel={0.05} color={GOLD} /></group>
+        <Particles s={s} hue={GOLD} seed={3} />
+        <Head s={s} at={c(4)} kicker="The question" title="EVARIDI *IPPUDU?*" color={GOLD} size={100} />
+        <Scene3D cam={fly(s, t0, [0, 1.4, 0], 24, 0.25, 0, 540, 0.05)} shadowSize={6} ground={0.3}>
+          <group scale={Math.max(0.01, q)} position={[0, 0.2 + 0.15 * Math.sin(s * 2), 0]} rotation={[0, 0.55 * Math.sin(s * 1.2), 0]}><Text3D text="?" size={2.6} depth={0.5} bevel={0.05} color={GOLD} /></group>
           <group position={[-2.6, 0, -0.6]} scale={0.8}><Building w={1.6} d={1.1} h={1.2} color="#F2E2C2" /></group>
           <group position={[2.5, 0, -0.6]}><Coins n={6} /></group>
         </Scene3D>
-        <Tile s={s} at={c(6) + 0.6} x={90} y={900} w={280} h={200} icon="school" label="School?" color={SKY} />
-        <Tile s={s} at={c(6) + 2.6} x={400} y={900} w={280} h={200} icon="hospital" label="Hospital?" color={CORAL} />
-        <Tile s={s} at={c(7) + 0.4} x={710} y={900} w={280} h={200} icon="rupee" label="Money?" color={GOLD} />
+        <Tile s={s} at={w(4, "school")} x={90} y={900} w={280} h={200} icon="school" label="School?" color={SKY} />
+        <Tile s={s} at={w(4, "hospital")} x={400} y={900} w={280} h={200} icon="hospital" label="Hospital?" color={CORAL} />
+        <Tile s={s} at={w(4, "migilina")} x={710} y={900} w={280} h={200} icon="rupee" label="Money?" color={GOLD} />
       </>
     );
   } },
-  { id: "title", from: 8, render: (s) => {
-    const a = easeOut((s - c(8)) / 1.0);
+  { id: "title", from: 5, render: (s, _p, t0) => {
+    const at = w(5, "FCRA") - 0.15, a = easeOut((s - at) / 1.0);
     return (
       <>
         <Stage s={s} hue={SKY} />
-        <Chip text="Winter Session · Parliament" s={s} at={c(8) + 1.0} y={250} color={GOLD} solid size={32} />
-        <Scene3D cam={frame([0, 1.2, 0], 26, 0.12, sway(s, 0.18, 0.5), 500)} shadowSize={6} ground={0.3}>
-          <group rotation={[0, lerp(-1.2, 0, a) + sway(s, 0.12, 0.6), 0]} scale={Math.max(0.01, a)} position={[0, 0.25, 0]}><Text3D text="FCRA" size={1.55} depth={0.45} bevel={0.04} color="#8FDCFF" /></group>
+        <Particles s={s} hue={SKY} seed={4} n={60} />
+        <Burst s={s} at={at + 0.7} x={540} y={500} color={SKY} />
+        <Chip text="Winter Session · Parliament" s={s} at={w(5, "2026")} y={250} color={GOLD} solid size={32} />
+        <Scene3D cam={fly(s, t0, [0, 1.2, 0], 26, 0.12, 0, 500, 0.03)} shadowSize={6} ground={0.3}>
+          <group rotation={[0, lerp(-2.6, 0, a) + sway(s, 0.12, 0.6), 0]} scale={Math.max(0.01, a)} position={[0, 0.25, 0]}><Text3D text="FCRA" size={1.55} depth={0.45} bevel={0.04} mat={metal("#7FD4FF", 0.22, 0.32)} /></group>
         </Scene3D>
-        <Kinetic text="Amendment Bill, *2026*" s={s} at={c(8) + 0.5} y={810} size={84} />
-        <div style={{ position: "absolute", left: 0, right: 0, top: 950, textAlign: "center", opacity: on(s, c(8) + 1.4, 0.4) }}><M size={28}>NGO foreign funds · after registration ends</M></div>
+        <Kinetic text="Amendment Bill, *2026*" s={s} at={w(5, "Amendment")} y={810} size={84} />
+        <Sweep s={s} at={w(5, "2026") + 0.3} y={800} h={110} />
+        <div style={{ position: "absolute", left: 0, right: 0, top: 950, textAlign: "center", opacity: on(s, w(5, "2026") + 0.4, 0.4) }}><M size={28}>NGO foreign funds · after registration ends</M></div>
       </>
     );
   } },
-  { id: "acronym", from: 9, render: (s) => (
+  { id: "acronym", from: 6, render: (s) => (
     <>
       <Stage s={s} hue={VIOLET} />
-      <Head s={s} at={c(9)} kicker="Basics · Act of 2010" title="FCRA *ANTE?*" color={VIOLET} size={100} />
-      {([["F", "Foreign", "Videsi nunchi", SKY], ["C", "Contribution", "Donation", GOLD], ["R", "Regulation", "Control · rules", GREEN]] as const).map(([l, w, m, col], i) => (
-        <Box key={l} s={s} at={c(10) + [0, 1.6, 4.5][i]} x={CARD_X} y={430 + i * 170} w={CARD_W} h={150} color={col} row from={[-60, 0]} bg="rgba(5,8,15,0.8)">
-          <div style={{ width: 110, textAlign: "center", fontFamily: SANS, fontWeight: 900, fontSize: 110, lineHeight: 1, color: col, textShadow: `0 0 30px ${col}88` }}>{l}</div>
-          <div><T size={56}>{w}</T><M color={col} size={24}>{m}</M></div>
-        </Box>
-      ))}
-      <Box s={s} at={c(11)} x={CARD_X} y={950} w={CARD_W} h={110} color={VIOLET} bg="rgba(5,8,15,0.85)"><T size={38}>Videsi donations meeda <span style={{ color: VIOLET }}>government rules</span></T></Box>
+      <Particles s={s} hue={VIOLET} seed={5} />
+      <Head s={s} at={c(6)} kicker="Basics · Act of 2010" title="FCRA *ANTE?*" color={VIOLET} size={100} />
+      {([["F", "Foreign", "Videsi nunchi", SKY, "Foreign"], ["C", "Contribution", "Donation", GOLD, "Contribution"], ["R", "Regulation", "Control · rules", GREEN, "Regulation"]] as const).map(([l, wd, m, col, cue], i) => {
+        const at = w(6, cue) - 0.1, b = pop(s, at + 0.15, 0.5);
+        return (
+          <Box key={l} s={s} at={at} x={CARD_X} y={430 + i * 170} w={CARD_W} h={150} color={col} row from={[-60, 0]} bg="rgba(5,8,15,0.85)">
+            <div style={{ width: 110, textAlign: "center", fontFamily: SANS, fontWeight: 900, fontSize: 110, lineHeight: 1, color: col, textShadow: `0 0 ${30 + 40 * (1 - clamp01(s - at))}px ${col}`, transform: `scale(${Math.max(0, b)}) rotateY(${lerp(180, 0, clamp01(b))}deg)` }}>{l}</div>
+            <div><T size={56}>{wd}</T><M color={col} size={24}>{m}</M></div>
+          </Box>
+        );
+      })}
+      <Box s={s} at={w(6, "videsi")} x={CARD_X} y={950} w={CARD_W} h={110} color={VIOLET} bg="rgba(5,8,15,0.88)"><T size={38}>Videsi donations meeda <span style={{ color: VIOLET }}>government rules</span></T></Box>
     </>
   ) },
-  { id: "registration", from: 12, render: (s) => (
-    <>
-      <Stage s={s} hue={GREEN} />
-      <Head s={s} at={c(12)} kicker="The rule" title="FCRA *REGISTRATION*" color={GREEN} size={92} />
-      <Paper s={s} at={c(12) + 0.4} x={170} y={440} w={740} rot={1.5} lines={[
-        { text: "FOREIGN CONTRIBUTION", mono: true, center: true, size: 26, color: "#6B5A3A", gap: 0 },
-        { text: "Certificate of Registration", center: true, size: 46, weight: 600 },
-        { text: "NGO · Trust · Association", center: true, size: 34, color: "#5A4A30", gap: 20 },
-        { text: "VALID FOR 5 YEARS", mono: true, center: true, size: 24, color: "#6B5A3A", gap: 26, hiAt: c(13) },
-      ]} />
-      <Stamp text="APPROVED" s={s} at={c(13) - 0.4} x={700} y={760} color={GREEN} rot={8} size={64} />
-      <IconCard s={s} at={c(13) + 3.2} x={CARD_X} y={930} w={CARD_W} h={120} icon="lock" title={<>No registration → <span style={{ color: CORAL }}>no foreign rupee</span></>} size={40} small color={CORAL} />
-    </>
-  ) },
-  { id: "gap", from: 14, render: (s) => (
-    <>
-      <Stage s={s} hue={CORAL} />
-      <Head s={s} at={c(14)} kicker="The problem" title="THE *GAP*" color={CORAL} size={120} />
-      <Scene3D cam={frame([0, 1.0, 0], 34, 0.45, sway(s, 0.3), 640)} shadowSize={7} ground={0.3}>
-        <Campus s={s} dim={1} />
-        <group position={[0, 2.6 + 0.12 * Math.sin(s * 2), 0]} rotation={[0, sway(s, 0.5, 0.9), 0]} scale={Math.max(0.01, pop(s, c(16), 0.6))}><Text3D text="?" size={1.4} depth={0.3} color={CORAL} /></group>
-      </Scene3D>
-      <IconCard s={s} at={c(15) + 0.3} x={CARD_X} y={780} w={CARD_W} h={95} icon="rupee" title="Left-over foreign funds" size={36} small color={GOLD} />
-      <IconCard s={s} at={c(15) + 2.6} x={CARD_X} y={885} w={CARD_W} h={95} icon="building" title="Buildings made with them" size={36} small color={SKY} />
-      <Stamp text="NO CLEAR RULES" s={s} at={c(16) + 0.4} x={540} y={1050} size={52} rot={-4} />
-    </>
-  ) },
-  { id: "authority", from: 17, render: (s) => (
+  { id: "registration", from: 7, render: (s) => {
+    const hit = w(7, "registration") + 0.2;
+    return (
+      <Shake s={s} at={[hit + 0.12]}>
+        <Stage s={s} hue={GREEN} />
+        <Particles s={s} hue={GREEN} seed={6} />
+        <Head s={s} at={c(7)} kicker="The rule" title="FCRA *REGISTRATION*" color={GREEN} size={92} />
+        <Paper s={s} at={c(7) + 0.2} x={170} y={440} w={740} rot={1.5} lines={[
+          { text: "FOREIGN CONTRIBUTION", mono: true, center: true, size: 26, color: "#6B5A3A", gap: 0 },
+          { text: "Certificate of Registration", center: true, size: 46, weight: 600 },
+          { text: "NGO · Trust · Association", center: true, size: 34, color: "#5A4A30", gap: 20 },
+          { text: "VALID FOR 5 YEARS", mono: true, center: true, size: 24, color: "#6B5A3A", gap: 26, hiAt: hit },
+        ]} />
+        <Burst s={s} at={hit + 0.12} x={700} y={760} color={GREEN} />
+        <Stamp text="APPROVED" s={s} at={hit} x={700} y={760} color={GREEN} rot={8} size={64} />
+        <IconCard s={s} at={w(7, "compulsory")} x={CARD_X} y={930} w={CARD_W} h={120} icon="lock" title={<>No registration → <span style={{ color: CORAL }}>no foreign rupee</span></>} size={40} small color={CORAL} />
+      </Shake>
+    );
+  } },
+  { id: "gap", from: 8, render: (s, _p, t0) => {
+    const hit = w(8, "clear") + 0.35;
+    return (
+      <Shake s={s} at={[hit + 0.1]}>
+        <Stage s={s} hue={CORAL} />
+        <Particles s={s} hue={CORAL} seed={7} />
+        <Head s={s} at={c(8)} kicker="The problem" title="THE *GAP*" color={CORAL} size={120} />
+        <Scene3D cam={fly(s, t0, [0, 1.0, 0], 34, 0.45, 0, 640, 0.04)} shadowSize={7} ground={0.3}>
+          <Campus s={s} dim={1} />
+          <group position={[0, 2.6 + 0.12 * Math.sin(s * 2), 0]} rotation={[0, 0.5 * Math.sin(s * 1.4), 0]} scale={Math.max(0.01, pop(s, w(8, "clear"), 0.6))}><Text3D text="?" size={1.4} depth={0.3} color={CORAL} /></group>
+        </Scene3D>
+        <IconCard s={s} at={w(8, "migilina")} x={CARD_X} y={780} w={CARD_W} h={95} icon="rupee" title="Left-over foreign funds" size={36} small color={GOLD} />
+        <IconCard s={s} at={w(8, "buildings")} x={CARD_X} y={885} w={CARD_W} h={95} icon="building" title="Buildings made with them" size={36} small color={SKY} />
+        <Burst s={s} at={hit + 0.1} x={540} y={1050} color={CORAL} />
+        <Stamp text="NO CLEAR RULES" s={s} at={hit} x={540} y={1050} size={52} rot={-4} />
+      </Shake>
+    );
+  } },
+  { id: "authority", from: 9, render: (s, _p, t0) => (
     <>
       <Stage s={s} hue={GOLD} />
-      <Steps s={s} at={c(18)} n={1} color={GOLD} />
-      <div style={{ opacity: until(s, c(18) - 0.1) }}><Kinetic text="*4* STEPS" s={s} at={c(17) + 1.4} y={520} size={200} hi={GOLD} /></div>
-      <Head s={s} at={c(18)} kicker="Step 1 · New office" title="DESIGNATED / *AUTHORITY*" color={GOLD} size={92} />
-      <Scene3D cam={frame([0, 1.5, 0], 28, 0.2, 0.3 + sway(s, 0.2), 660)} shadowSize={6} ground={0.3}>
-        {s > c(18) - 0.1 ? <Classical dome k={on(s, c(18), 1.4)} scale={0.95} /> : <group />}
+      <Particles s={s} hue={GOLD} seed={8} />
+      <Steps s={s} at={c(10)} n={1} color={GOLD} />
+      <div style={{ opacity: until(s, c(10) - 0.1), transform: `scale(${lerp(0.9, 1.08, clamp01((s - c(9)) / Math.max(0.5, c(10) - c(9))))})` }}><Kinetic text="*4* STEPS" s={s} at={w(9, "4") - 0.1} y={520} size={200} hi={GOLD} /></div>
+      <Head s={s} at={c(10)} kicker="Step 1 · New office" title="DESIGNATED / *AUTHORITY*" color={GOLD} size={92} />
+      <Scene3D cam={fly(s, Math.max(t0, c(10) - 0.2), [0, 1.5, 0], 28, 0.2, 0.3, 660)} shadowSize={6} ground={0.3}>
+        {s > c(10) - 0.1 ? <Classical dome k={on(s, c(10), 1.4)} scale={0.95} /> : <group />}
+        {s > c(10) - 0.1 ? <Pulse s={s} at={c(10) + 1.2} color={GOLD} r={3.4} every={1.8} /> : null}
       </Scene3D>
-      <IconCard s={s} at={c(19)} x={CARD_X} y={880} w={CARD_W} h={95} icon="badge" title="Appointed by the Centre" size={38} small color={GOLD} />
-      <IconCard s={s} at={c(19) + 1.2} x={CARD_X} y={985} w={CARD_W} h={95} icon="doc" title="New Chapter IIIA in the FCRA" size={36} small color={SKY} />
+      <IconCard s={s} at={w(10, "appoint")} x={CARD_X} y={880} w={CARD_W} h={95} icon="badge" title="Appointed by the Centre" size={38} small color={GOLD} />
+      <IconCard s={s} at={w(10, "appoint") + 0.9} x={CARD_X} y={985} w={CARD_W} h={95} icon="doc" title="New Chapter IIIA in the FCRA" size={36} small color={SKY} />
     </>
   ) },
-  { id: "locker", from: 20, render: (s) => {
-    const k = easeOut((s - c(22)) / 1.4);
+  { id: "locker", from: 11, render: (s, _p, t0) => {
+    const close = w(11, "Authority") + 0.1;
+    const open = 1 - easeOut((s - close) / 0.7);
+    const kIn = easeOut((s - c(12)) / 1.0), turn = easeOut((s - c(12) - 1.1) / 0.5);
     return (
       <>
         <Stage s={s} hue={SKY} />
-        <Steps s={s} at={c(20)} n={2} color={SKY} />
-        <Head s={s} at={c(20)} kicker="Step 2 · Provisional" title="*TEMPORARY*" color={SKY} size={120} />
-        <Scene3D cam={frame([0, 1.3, 0], 22, 0.22, sway(s, 0.3), 580)} shadowSize={6} ground={0.3}>
-          <Vault position={[-0.6, 0, 0]} rotation={[0, 0.35, 0]} scale={0.95} />
-          <Key3D position={[lerp(3.4, 1.3, k), 2.0 + 0.1 * Math.sin(s * 2), 0.8]} rotation={[0.2, -0.5, lerp(0.8, 0, k)]} scale={Math.max(0.01, k) * 0.9} />
+        <Particles s={s} hue={SKY} seed={9} />
+        <Steps s={s} at={c(11)} n={2} color={SKY} />
+        <Head s={s} at={c(11)} kicker="Step 2 · Provisional" title="*TEMPORARY*" color={SKY} size={120} />
+        <Scene3D cam={fly(s, t0, [0, 1.3, 0], 22, 0.22, 0, 580, 0.03)} shadowSize={6} ground={0.3}>
+          <Vault position={[-0.6, 0, 0]} rotation={[0, 0.35, 0]} scale={0.95} open={open} />
+          {Array.from({ length: 6 }, (_, i) => s < close + 0.3 ? <FlyCoin key={i} s={s} at={w(11, "dabbu") + i * 0.16} dur={0.9} from={[3.6, 0.1, 2.2]} to={[-0.28, 1.0, 0.3]} h={1.4} /> : null)}
+          {kIn > 0 ? <Key3D position={[lerp(3.6, 1.15, kIn), 1.3 + 0.08 * Math.sin(s * 2), lerp(1.6, 1.25, kIn)]} rotation={[turn * Math.PI / 2, -0.35, lerp(0.9, 0, kIn)]} scale={Math.max(0.01, kIn) * 0.85} /> : null}
+          {turn > 0 ? <Pulse s={s} at={c(12) + 1.4} color={SKY} r={3.0} every={1.6} /> : null}
         </Scene3D>
-        <IconCard s={s} at={c(20) + 1.0} x={CARD_X} y={870} w={CARD_W} h={95} icon="building" title="Funds + school + hospital → Authority" size={34} small color={SKY} />
-        <IconCard s={s} at={c(22)} x={CARD_X} y={975} w={CARD_W} h={95} icon="key" title="Key with the government" size={36} small color={GOLD} />
+        <IconCard s={s} at={w(11, "dabbu")} x={CARD_X} y={870} w={CARD_W} h={95} icon="building" title="Funds + school + hospital → Authority" size={34} small color={SKY} />
+        <IconCard s={s} at={c(12) + 0.3} x={CARD_X} y={975} w={CARD_W} h={95} icon="key" title="Key with the government" size={36} small color={GOLD} />
       </>
     );
   } },
-  { id: "returned", from: 23, render: (s) => {
-    const o = easeOut((s - c(23) - 0.6) / 1.4);
+  { id: "returned", from: 13, render: (s, _p, t0) => {
+    const o = easeOut((s - w(13, "malli")) / 1.0), out = w(13, "assets");
     return (
       <>
         <Stage s={s} hue={GREEN} />
-        <Steps s={s} at={c(23)} n={3} color={GREEN} />
-        <Head s={s} at={c(23)} kicker="Step 3 · Registration back" title="*RETURNED*" color={GREEN} size={120} />
-        <Scene3D cam={frame([0, 1.3, 0], 22, 0.22, sway(s, 0.3), 580)} shadowSize={6} ground={0.3}>
-          <Vault position={[-0.6, 0, 0]} rotation={[0, 0.35, 0]} scale={0.95} open={o} />
-          <group position={[lerp(-0.4, 2.2, easeOut((s - c(24)) / 1.2)), 0, 1.6]}><Coins n={5} /></group>
+        <Particles s={s} hue={GREEN} seed={10} />
+        <Steps s={s} at={c(13)} n={3} color={GREEN} />
+        <Head s={s} at={c(13)} kicker="Step 3 · Registration back" title="*RETURNED*" color={GREEN} size={120} />
+        <Scene3D cam={fly(s, t0, [0.75, 1.2, 0], 26, 0.24, 0, 580, 0.03)} shadowSize={6} ground={0.3}>
+          <Vault position={[-1.0, 0, 0]} rotation={[0, 0.35, 0]} scale={0.95} open={o} />
+          <group position={[2.9, 0, -0.1]}>
+            <Building w={1.4} d={1.1} h={1.1} color="#F2E2C2" />
+            <mesh position={[0, 1.38, 0]} rotation={[0, Math.PI / 4, 0]} material={matte("#C2553D", 0.6)} castShadow><coneGeometry args={[1.05, 0.45, 4]} /></mesh>
+            <Text3D text="NGO" size={0.36} depth={0.1} color={GREEN} position={[0, 1.85, 0]} />
+          </group>
+          {Array.from({ length: 6 }, (_, i) => <FlyCoin key={i} s={s} at={out + i * 0.16} dur={1.0} from={[-0.68, 1.0, 0.5]} to={[2.9, 0.06, 1.0]} h={1.6} i={i} />)}
         </Scene3D>
-        <IconCard s={s} at={c(23) + 0.4} x={CARD_X} y={870} w={CARD_W} h={95} icon="badge" title="Renewed · restored · fresh registration" size={34} small color={GREEN} />
-        <IconCard s={s} at={c(24) + 0.3} x={CARD_X} y={975} w={CARD_W} h={95} icon="transfer" title="Unused funds + assets → back to NGO" size={34} small color={GREEN} />
+        <IconCard s={s} at={c(13) + 0.4} x={CARD_X} y={870} w={CARD_W} h={95} icon="badge" title="Renewed · restored · fresh registration" size={34} small color={GREEN} />
+        <IconCard s={s} at={w(13, "tirigi")} x={CARD_X} y={975} w={CARD_W} h={95} icon="transfer" title="Unused funds + assets → back to NGO" size={34} small color={GREEN} />
       </>
     );
   } },
-  { id: "permanent", from: 25, render: (s) => (
-    <>
-      <Stage s={s} hue={GOLD} />
-      <Steps s={s} at={c(25)} n={4} color={GOLD} />
-      <Head s={s} at={c(25)} kicker="Step 4 · No registration" title="*PERMANENT*" color={GOLD} size={120} />
-      <Scene3D cam={frame([0, 1.0, 0], 36, 0.45, sway(s, 0.3), 650)} shadowSize={7} ground={0.3}>
-        <Campus s={s} />
-        <group position={[0, 3.0, -0.4]} scale={Math.max(0.01, pop(s, c(26), 0.6))}><Text3D text="PUBLIC USE" size={0.6} depth={0.16} color={GOLD} /></group>
-      </Scene3D>
-      <IconCard s={s} at={c(25) + 1.2} x={CARD_X} y={870} w={CARD_W} h={95} icon="lock" title="Assets stay with the Authority" size={36} small color={GOLD} />
-      <IconCard s={s} at={c(26) + 0.8} x={CARD_X} y={975} w={CARD_W} h={95} icon="people" title="School stays a school — for the public" size={34} small color={GREEN} />
-    </>
-  ) },
-  { id: "safeguards", from: 27, render: (s) => (
+  { id: "permanent", from: 14, render: (s, _p, t0) => {
+    const pu = w(14, "public"), r = easeOut((s - pu) / 0.9);
+    return (
+      <>
+        <Stage s={s} hue={GOLD} />
+        <Particles s={s} hue={GOLD} seed={11} />
+        <Steps s={s} at={c(14)} n={4} color={GOLD} />
+        <Head s={s} at={c(14)} kicker="Step 4 · No registration" title="*PERMANENT*" color={GOLD} size={120} />
+        <Scene3D cam={fly(s, t0, [0, 1.0, 0], 36, 0.45, 0, 650, 0.035)} shadowSize={7} ground={0.3}>
+          <Campus s={s} />
+          <Pulse s={s} at={pu} color={GOLD} r={4.6} every={1.5} />
+          <group position={[0, lerp(1.2, 3.0, r), -0.4]} scale={Math.max(0.01, r)}><Text3D text="PUBLIC USE" size={0.6} depth={0.16} color={GOLD} /></group>
+        </Scene3D>
+        <IconCard s={s} at={w(14, "permanent")} x={CARD_X} y={870} w={CARD_W} h={95} icon="lock" title="Assets stay with the Authority" size={36} small color={GOLD} />
+        <IconCard s={s} at={pu + 0.5} x={CARD_X} y={975} w={CARD_W} h={95} icon="people" title="School stays a school — for the public" size={34} small color={GREEN} />
+      </>
+    );
+  } },
+  { id: "safeguards", from: 15, render: (s) => (
     <>
       <Stage s={s} hue={VIOLET} />
-      <Head s={s} at={c(27)} kicker="Inka rendu points" title="TWO *RULES*" color={VIOLET} size={110} />
-      <Box s={s} at={c(28)} x={CARD_X} y={420} w={CARD_W} h={300} color={GOLD} bg="rgba(5,8,15,0.82)">
-        <div style={{ display: "flex", gap: 60, marginBottom: 22 }}>{["temple", "church", "mosque"].map((n, i) => <div key={n} style={{ opacity: on(s, c(28) + 0.8 + i * 0.4, 0.4) }}><Icon name={n} size={96} color={GOLD} /></div>)}</div>
+      <Particles s={s} hue={VIOLET} seed={12} />
+      <Head s={s} at={c(15)} kicker="Two safeguards" title="TWO *RULES*" color={VIOLET} size={110} />
+      <Box s={s} at={c(15) + 0.1} x={CARD_X} y={420} w={CARD_W} h={300} color={GOLD} bg="rgba(5,8,15,0.85)">
+        <div style={{ display: "flex", gap: 60, marginBottom: 22 }}>{["temple", "church", "mosque"].map((n, i) => { const b = pop(s, c(15) + 0.5 + i * 0.3, 0.5); return <div key={n} style={{ opacity: clamp01(b), transform: `translateY(${lerp(30, 0, clamp01(b))}px) scale(${Math.max(0, b)})`, filter: `drop-shadow(0 0 ${12 * (1 - clamp01(s - c(15) - 1.5))}px ${GOLD})` }}><Icon name={n} size={96} color={GOLD} /></div>; })}</div>
         <T size={44}>Place of worship?</T><T size={38} color={GOLD}>Religious character stays the same</T>
       </Box>
-      <Box s={s} at={c(29)} x={CARD_X} y={760} w={CARD_W} h={260} color={SKY} bg="rgba(5,8,15,0.82)">
-        <div style={{ marginBottom: 16 }}><Icon name="search" size={90} color={SKY} /></div>
+      <Box s={s} at={c(16)} x={CARD_X} y={760} w={CARD_W} h={260} color={SKY} bg="rgba(5,8,15,0.85)">
+        <div style={{ marginBottom: 16, transform: `translate(${10 * Math.sin(s * 2.4)}px, ${6 * Math.cos(s * 3.1)}px)` }}><Icon name="search" size={90} color={SKY} /></div>
         <T size={44}>FCRA investigation</T><T size={38} color={SKY}>needs the Centre's prior approval</T>
       </Box>
     </>
   ) },
-  { id: "status", from: 30, render: (s) => {
-    const ks = [on(s, c(31), 0.8), on(s, c(32), 0.8), on(s, c(33), 0.8), on(s, c(33) + 3.3, 0.8)];
-    const cells: [string, string, string, number][] = [["25 March 2026", "Introduced · Lok Sabha", SKY, c(31)], ["JPC · 31 MPs", "21 Lok Sabha + 10 Rajya Sabha", VIOLET, c(32)], ["Report due", "Winter Session · week 1", GOLD, c(33)], ["Then", "Debate & vote", GREEN, c(33) + 3.3]];
+  { id: "status", from: 17, render: (s, _p, t0) => {
+    const at = [w(17, "March"), w(17, "JPC"), w(17, "Winter"), c(17) + span(17) * 0.82];
+    const ks = at.map((t) => on(s, t, 0.8));
+    const n = ks.reduce((a, k) => a + clamp01(k), 0), st = Math.max(0, n - 1), fr0 = st - Math.floor(st);
+    const cells: [string, string, string, number][] = [["25 March 2026", "Introduced · Lok Sabha", SKY, at[0]], ["JPC · 31 MPs", "21 Lok Sabha + 10 Rajya Sabha", VIOLET, at[1]], ["Report due", "Winter Session · week 1", GOLD, at[2]], ["Next", "Debate & vote", GREEN, at[3]]];
     return (
       <>
         <Stage s={s} hue={SKY} />
-        <Head s={s} at={c(30)} kicker="Status" title="BILL *EKKADA?*" color={SKY} size={104} />
-        <Scene3D cam={frame([0, 1.0, 0], 22, 0.3, sway(s, 0.2), 600)} shadowSize={6} ground={0.3}>
+        <Particles s={s} hue={SKY} seed={13} />
+        <Head s={s} at={c(17)} kicker="Status" title="BILL *EKKADA?*" color={SKY} size={104} />
+        <Scene3D cam={fly(s, t0, [0, 1.0, 0], 22, 0.3, 0, 600, 0.03)} shadowSize={6} ground={0.3}>
           <Stairs labels={["LS", "JPC", "REPORT", "VOTE"]} ks={ks} color="#2F6FA8" position={[0, 0, 0]} stepW={1.25} labelSize={0.24} />
+          {n > 0.3 ? <mesh position={[(st - 1.5) * 1.25, (st + 1) * 0.45 + 0.75 + 0.45 * Math.sin(Math.PI * fr0), 0.7]} material={glow(SKY, 2.4)}><sphereGeometry args={[0.16, 24, 16]} /></mesh> : null}
         </Scene3D>
-        {cells.map(([t, sub, col, at], i) => (
-          <Box key={t} s={s} at={at} x={i % 2 ? 555 : 90} y={i < 2 ? 790 : 945} w={435} h={140} color={col} bg="rgba(5,8,15,0.85)"><T size={38}>{t}</T><div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 25, color: "rgba(255,255,255,0.75)", marginTop: 8 }}>{sub}</div></Box>
+        {cells.map(([t, sub, col, a], i) => (
+          <Box key={t} s={s} at={a} x={i % 2 ? 555 : 90} y={i < 2 ? 790 : 945} w={435} h={140} color={col} bg="rgba(5,8,15,0.88)"><T size={38}>{t}</T><div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 25, color: "rgba(255,255,255,0.75)", marginTop: 8 }}>{sub}</div></Box>
         ))}
       </>
     );
   } },
-  { id: "government", from: 34, render: (s) => (
+  { id: "government", from: 18, render: (s, _p, t0) => (
     <>
       <Stage s={s} hue={GREEN} />
-      <Head s={s} at={c(34)} kicker="Two sides · 1" title="GOVERNMENT *SIDE*" color={GREEN} size={92} />
-      <Scene3D cam={frame([0, 1.8, 0], 22, 0.12, sway(s, 0.2), 580)} ground={0.3}>
-        <Balance tilt={lerp(0, -0.22, on(s, c(35), 1.2)) + 0.03 * Math.sin(s * 1.4)} color={GREEN} />
+      <Particles s={s} hue={GREEN} seed={14} />
+      <Head s={s} at={c(18)} kicker="Two sides · 1" title="GOVERNMENT *SIDE*" color={GREEN} size={92} />
+      <Scene3D cam={fly(s, t0, [0, 1.8, 0], 22, 0.12, 0, 580, 0.025)} ground={0.3}>
+        <Balance tilt={-0.24 * spring(s - w(18, "misuse"), 8, 2.6) + 0.02 * Math.sin(s * 1.4)} color={GREEN} />
       </Scene3D>
-      <IconCard s={s} at={c(35)} x={CARD_X} y={800} w={CARD_W} h={110} icon="people" title="Donation came for the people" size={38} small color={GREEN} />
-      <IconCard s={s} at={c(36)} x={CARD_X} y={925} w={CARD_W} h={110} icon="lock" title="No misuse after de-registration" size={38} small color={GREEN} />
+      <IconCard s={s} at={w(18, "videsi")} x={CARD_X} y={800} w={CARD_W} h={110} icon="people" title="Donation came for the people" size={38} small color={GREEN} />
+      <IconCard s={s} at={w(18, "misuse")} x={CARD_X} y={925} w={CARD_W} h={110} icon="lock" title="No misuse after de-registration" size={38} small color={GREEN} />
     </>
   ) },
-  { id: "critics", from: 37, render: (s) => (
-    <>
-      <Stage s={s} hue={CORAL} />
-      <Head s={s} at={c(37)} kicker="Two sides · 2" title="CRITICS *SIDE*" color={CORAL} size={100} />
-      <Scene3D cam={frame([0, 1.8, 0], 26, 0.12, sway(s, 0.2), 545)} ground={0.3}>
-        <Balance tilt={lerp(-0.22, 0.22, on(s, c(37), 1.2)) + 0.03 * Math.sin(s * 1.4)} color={CORAL} />
-      </Scene3D>
-      <IconCard s={s} at={c(37) + 1.0} x={CARD_X} y={700} w={CARD_W} h={95} icon="crown" title="Cancels + takes assets = full power" size={34} small color={CORAL} />
-      <IconCard s={s} at={c(39)} x={CARD_X} y={805} w={CARD_W} h={95} icon="pressure" title="Could be a tool against NGOs" size={36} small color={CORAL} />
-      <Stamp text="“DRACONIAN”" s={s} at={c(40) + 0.3} x={540} y={965} size={60} rot={-5} />
-      <Chip text="Christian organisations opposed" s={s} at={c(41) + 0.5} y={1050} color={GOLD} solid size={28} />
-    </>
-  ) },
-  { id: "end", from: 42, render: (s) => (
-    <>
-      <Stage s={s} />
-      <div style={{ position: "absolute", left: 0, right: 0, top: 330, display: "flex", justifyContent: "center", alignItems: "center", gap: 30, opacity: until(s, c(43) - 0.1) }}>
-        {[["eye", "TRANSPARENCY", GREEN], ["lock", "CONTROL", CORAL]].map(([icon, t, col], i) => {
-          const a = pop(s, c(42) + 1.4 + i * 1.3, 0.5);
-          return <React.Fragment key={t}>{i ? <T size={60} color="rgba(255,255,255,0.6)">vs</T> : null}<div style={{ ...glass, width: 400, height: 360, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, border: `3px solid ${col}`, opacity: clamp01(a), transform: `scale(${Math.max(0, a)})` }}><Icon name={icon} size={140} color={col} /><T size={44}>{t}</T></div></React.Fragment>;
-        })}
-      </div>
-      <div style={{ opacity: until(s, c(43) - 0.1) }}><Chip text="Comment lo cheppandi" s={s} at={c(42) + 4.4} y={780} color={SKY} solid size={34} /></div>
-      <IndiaMap x={190} y={240} w={700} s={s} draw={on(s, c(43), 1.6)} base="#0D1521" strokeOp={0.2} glow={0.7} opacity={0.4 * on(s, c(43), 0.5)} />
-      <div style={{ opacity: on(s, c(43), 0.3) }}><Kinetic text="FOLLOW" s={s} at={c(43)} y={330} size={90} spacing="0.2em" weight={600} /></div>
-      <Kinetic text="UPSC UNIQUE / *RANGER*" s={s} at={c(43) + 0.3} y={460} size={130} />
-      <Chip text="for more content" s={s} at={c(43) + 1.0} y={860} color={GOLD} solid size={40} />
-    </>
-  ) },
+  { id: "critics", from: 19, render: (s, _p, t0) => {
+    const hit = w(19, "draconian") + 0.25;
+    return (
+      <Shake s={s} at={[hit + 0.1]}>
+        <Stage s={s} hue={CORAL} />
+        <Particles s={s} hue={CORAL} seed={15} />
+        <Head s={s} at={c(19)} kicker="Two sides · 2" title="CRITICS *SIDE*" color={CORAL} size={100} />
+        <Scene3D cam={fly(s, t0, [0, 1.8, 0], 26, 0.12, 0, 545, 0.025)} ground={0.3}>
+          <Balance tilt={-0.24 + 0.48 * spring(s - w(19, "full"), 8, 2.6) + 0.02 * Math.sin(s * 1.4)} color={CORAL} />
+        </Scene3D>
+        <IconCard s={s} at={w(19, "NGOs")} x={CARD_X} y={720} w={CARD_W} h={100} icon="crown" title="Govt cancels + takes assets = full power" size={34} small color={CORAL} />
+        <Burst s={s} at={hit + 0.1} x={540} y={890} color={CORAL} />
+        <Stamp text="“DRACONIAN”" s={s} at={hit} x={540} y={890} size={64} rot={-5} />
+        <Chip text="Christian organisations opposed" s={s} at={c(20) + 0.2} y={1010} color={GOLD} solid size={30} />
+      </Shake>
+    );
+  } },
+  { id: "end", from: 21, render: (s) => {
+    const tl = w(21, "Transparency") - 0.1, tr = w(21, "control") - 0.1, hit = tr + 0.32;
+    const kl = spring(s - tl, 9, 4), kr = spring(s - tr, 9, 4);
+    const bump = s > hit ? 16 * Math.exp(-(s - hit) * 9) * Math.sin((s - hit) * 40) : 0;
+    const vs = pop(s, hit, 0.4);
+    const cards: [string, string, string, number, number][] = [["eye", "TRANSPARENCY", GREEN, kl, 70], ["lock", "CONTROL", CORAL, kr, 610]];
+    return (
+      <>
+        <Stage s={s} />
+        <Particles s={s} hue={SKY} seed={16} n={60} />
+        <div style={{ opacity: until(s, c(22) - 0.1) }}>
+          {cards.map(([icon, t, col, k, x], i) => (
+            <div key={t} style={{ ...glass, position: "absolute", left: x, top: 330, width: 400, height: 360, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, border: `3px solid ${col}`, background: "rgba(5,8,15,0.85)", boxShadow: `0 0 60px ${col}55`, opacity: clamp01(k * 3), transform: `perspective(1200px) translateX(${lerp(i ? 700 : -700, 0, k) + (i ? bump : -bump)}px) rotateY(${lerp(i ? -50 : 50, 0, clamp01(k))}deg)` }}><Icon name={icon} size={140} color={col} /><T size={44}>{t}</T></div>
+          ))}
+          <div style={{ position: "absolute", left: 0, right: 0, top: 450, textAlign: "center", opacity: clamp01(vs), transform: `scale(${Math.max(0, vs) * 1.2})` }}><T size={90} color="#fff">vs</T></div>
+          <Burst s={s} at={hit} x={540} y={510} color="#ffffff" />
+          <Chip text="Comment lo cheppandi" s={s} at={w(21, "Comment")} y={780} color={SKY} solid size={34} />
+        </div>
+        <IndiaMap x={190} y={240} w={700} s={s} draw={on(s, c(22), 1.6)} base="#0D1521" strokeOp={0.2} glow={0.7} opacity={0.4 * on(s, c(22), 0.5)} />
+        <div style={{ opacity: on(s, c(22), 0.3) }}><Kinetic text="FOLLOW" s={s} at={c(22)} y={330} size={90} spacing="0.2em" weight={600} /></div>
+        <Kinetic text="UPSC UNIQUE / *RANGER*" s={s} at={c(22) + 0.3} y={460} size={130} />
+        <Sweep s={s} at={c(22) + 1.1} y={450} h={300} />
+        <Chip text="for more content" s={s} at={c(22) + 1.0} y={860} color={GOLD} solid size={40} />
+      </>
+    );
+  } },
 ];
 
 // ---------- timeline ----------
@@ -479,26 +606,57 @@ const start = (i: number) => (i === 0 ? 0 : c(SHOTS[i].from) - 0.05);
 const end = (i: number) => (i + 1 < SHOTS.length ? start(i + 1) : VO_SECONDS);
 export const SHOT_FRAMES = SHOTS.map((sh, i) => ({ id: sh.id, from: fr(start(i)), dur: fr(end(i)) - fr(start(i)) }));
 
-const rich = (t: string) => t.split("*").map((part, i) => (i % 2 ? <O key={i}>{part}</O> : <React.Fragment key={i}>{part}</React.Fragment>));
+/** Karaoke caption: each word rises in when spoken (timed by character position); *key words* glow sky blue. */
 const CaptionBand: React.FC<{ s: number }> = ({ s }) => {
   let i = -1;
   for (let k = 0; k < TIMES.length; k++) if (TIMES[k] <= s + 1e-6) i = k;
   if (i < 0) return null;
-  const k = clamp01((s - TIMES[i]) / 0.1);
+  const line = LINES[i], total = plain(line).length, sp = span(i) * 0.94;
+  let pos = 0;
+  const words: React.ReactNode[] = [];
+  line.split("*").forEach((part, j) => {
+    const hi = j % 2 === 1;
+    part.split(/(\s+)/).forEach((tok, m) => {
+      if (!tok) return;
+      if (/^\s+$/.test(tok)) { words.push(<React.Fragment key={`${j}-${m}`}>{" "}</React.Fragment>); pos += tok.length; return; }
+      const tw = c(i) + (pos / total) * sp - 0.05, a = clamp01((s - tw) / 0.18), g = hi ? 1 - clamp01((s - tw) / 0.7) : 0;
+      pos += tok.length;
+      words.push(
+        <span key={`${j}-${m}`} style={{ display: "inline-block", opacity: 0.12 + 0.88 * a, transform: `translateY(${lerp(16, 0, easeOut(a))}px) scale(${1 + 0.14 * g * a})`, color: hi ? "#5CC8FF" : "#fff", textShadow: hi ? `0 0 ${8 + 26 * g}px rgba(92,200,255,${0.35 + 0.6 * g}), 0 2px 18px rgba(0,0,0,0.45)` : undefined }}>{tok}</span>,
+      );
+    });
+  });
   return (
     <>
-      <div style={{ position: "absolute", left: 0, right: 0, top: 1110, height: 420, background: "linear-gradient(rgba(5,8,15,0), rgba(5,8,15,0.55) 30%, rgba(5,8,15,0.55) 70%, rgba(5,8,15,0))" }} />
-      <Caption opacity={k}>{rich(LINES[i])}</Caption>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 1110, height: 420, background: "linear-gradient(rgba(5,8,15,0), rgba(5,8,15,0.6) 30%, rgba(5,8,15,0.6) 70%, rgba(5,8,15,0))" }} />
+      <Caption opacity={clamp01((s - TIMES[i]) / 0.08)}>{words}</Caption>
     </>
   );
 };
 const Watermark: React.FC = () => <div style={{ position: "absolute", right: 56, top: 92, fontFamily: SANS, fontWeight: 600, fontSize: 30, letterSpacing: "0.03em", color: "rgba(255,255,255,0.55)", textShadow: "0 1px 6px rgba(0,0,0,0.5)" }}>UPSC Unique Ranger</div>;
 
+/** Entering shot: whip-zoom in (scale 1.08 → 1, blur 14 px → 0). */
 const ShotView: React.FC<{ i: number }> = ({ i }) => {
   const f = useCurrentFrame();
   const { from, dur } = SHOT_FRAMES[i];
-  const s = (from + f) / FPS;
-  return <AbsoluteFill style={{ background: INK, opacity: clamp01(f / 4 + 0.25) }}>{SHOTS[i].render(s, clamp01(f / Math.max(1, dur - 1)))}</AbsoluteFill>;
+  const s = (from + f) / FPS, k = i === 0 ? 1 : easeOut(clamp01(f / 10));
+  return (
+    <AbsoluteFill style={{ background: INK, opacity: i === 0 ? clamp01(f / 6) : clamp01(f / 4 + 0.3), transform: `scale(${lerp(1.08, 1, k)})`, filter: k < 1 ? `blur(${(1 - k) * 14}px)` : undefined }}>
+      {SHOTS[i].render(s, clamp01(f / Math.max(1, dur - 1)), from / FPS)}
+    </AbsoluteFill>
+  );
+};
+/** Diagonal light flash across the frame at every cut. */
+const CutFlash: React.FC<{ f: number }> = ({ f }) => {
+  let k = -1;
+  for (let i = 1; i < SHOT_FRAMES.length; i++) { const d = f - SHOT_FRAMES[i].from; if (d >= 0 && d < 14) k = d / 14; }
+  if (k < 0) return null;
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden", mixBlendMode: "screen" }}>
+      <div style={{ position: "absolute", top: -400, bottom: -400, left: lerp(-700, 1500, easeOut(k)), width: 420, transform: "rotate(18deg)", background: "linear-gradient(90deg, rgba(92,200,255,0), rgba(190,235,255,0.55), rgba(92,200,255,0))", opacity: Math.sin(Math.PI * k) }} />
+      <AbsoluteFill style={{ background: "#BFE9FF", opacity: 0.16 * (1 - k) }} />
+    </AbsoluteFill>
+  );
 };
 export const FcraFilm: React.FC = () => {
   const f = useCurrentFrame();
@@ -507,6 +665,7 @@ export const FcraFilm: React.FC = () => {
       {SHOTS.map((sh, i) => (
         <Sequence key={sh.id} from={SHOT_FRAMES[i].from} durationInFrames={SHOT_FRAMES[i].dur} name={sh.id}><ShotView i={i} /></Sequence>
       ))}
+      <CutFlash f={f} />
       <Grain frame={f} opacity={0.06} />
       <CaptionBand s={f / FPS} />
       <Watermark />
@@ -519,7 +678,7 @@ export const FcraShotStill: React.FC<{ shot: number }> = ({ shot }) => {
   const s = (from + dur - 3) / FPS;
   return (
     <AbsoluteFill style={{ background: INK }}>
-      <AbsoluteFill>{SHOTS[shot].render(s, 1)}</AbsoluteFill>
+      <AbsoluteFill>{SHOTS[shot].render(s, 1, from / FPS)}</AbsoluteFill>
       <CaptionBand s={s} />
       <Watermark />
     </AbsoluteFill>
